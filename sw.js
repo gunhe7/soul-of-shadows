@@ -1,0 +1,181 @@
+// 설치한 앱이 인터넷 없이도 열리도록 게임 파일을 모두 저장해 둔다.
+// 파일마다 내용에서 뽑은 짧은 이름표(해시)를 붙여 저장하므로, 새 버전이 나오면 바뀐 파일만 다시 받고 옛것과 섞이지 않는다.
+// 아래 목록은 node tools/stamp.mjs 가 적는다. 파일을 고쳤으면 올리기 전에 꼭 돌린다.
+'use strict';
+/* 목록 시작 */
+const FILES = {
+  'assets/bgm-home.m4a': '11e9689b09',
+  'assets/bgm.m4a': 'ac74ce2d73',
+  'assets/cards.webp': '0eaf30c992',
+  'assets/faces.webp': '0ad617a484',
+  'assets/fonts/cinzel-latin-500-normal.woff2': '2864b2c9db',
+  'assets/fonts/cinzel-latin-700-normal.woff2': '8efa224fe7',
+  'assets/fonts/nanum-myeongjo-korean-400-normal.woff2': '561e9193a6',
+  'assets/fonts/nanum-myeongjo-korean-700-normal.woff2': 'f2c95c35d7',
+  'assets/fonts/nanum-myeongjo-latin-400-normal.woff2': 'e1c889a6e7',
+  'assets/fonts/nanum-myeongjo-latin-700-normal.woff2': '84a60324a3',
+  'assets/guide/aim.webp': 'ce43ac3145',
+  'assets/guide/bush.webp': 'f99b6dc83b',
+  'assets/guide/cover.webp': 'f07c237083',
+  'assets/guide/crack.webp': 'dd0e20aacd',
+  'assets/guide/draw.webp': '819fed531c',
+  'assets/guide/fit.webp': 'dd467168da',
+  'assets/guide/gap.webp': '5d99bc4bcd',
+  'assets/guide/gaze.webp': 'cda4efb280',
+  'assets/guide/goal.webp': 'dba3d5b957',
+  'assets/guide/golden.webp': '9a5660bff9',
+  'assets/guide/golem.webp': 'a7638642c0',
+  'assets/guide/hound.webp': 'a5b6cb5675',
+  'assets/guide/kill.webp': '4e19280b41',
+  'assets/guide/last.webp': '2ee5253a41',
+  'assets/guide/merge.webp': 'e672348593',
+  'assets/guide/shaman.webp': '189d6edf79',
+  'assets/guide/soul.webp': '3ed83ab25a',
+  'assets/guide/tower.webp': '7b11a18f86',
+  'assets/guide/wheel.webp': 'ff30175f52',
+  'assets/guide/wyvern.webp': 'c0cbb7ed7b',
+  'assets/icons/apple-touch-180.png': 'a007fa730b',
+  'assets/icons/icon-192.png': '5fba8c5021',
+  'assets/icons/icon-32.png': '2f37c6022c',
+  'assets/icons/icon-512.png': 'd8aea82497',
+  'assets/icons/icon-64.png': '3ca0495b8a',
+  'assets/icons/maskable-512.png': '08ee0000d3',
+  'assets/intro.m4a': '0953ec7cda',
+  'assets/kit-amber.webp': '931233d362',
+  'assets/kit-gold.webp': 'ed35e3b0a7',
+  'assets/kit-plate-blue.webp': 'ac3a1108d7',
+  'assets/kit-plate-red.webp': '12d655cc52',
+  'assets/kit-red.webp': '0970e15edb',
+  'assets/kit-stone.webp': '5ee1e67bdf',
+  'assets/kit-tag-dark.webp': '8435549663',
+  'assets/kit-tag-gold.webp': 'c4a47598bd',
+  'assets/kit-violet.webp': 'f07737ed25',
+  'assets/logo-soul.webp': 'd41dab55a3',
+  'assets/orbs-20-s.webp': '5476a613a6',
+  'assets/orbs-20.webp': '134cff3dd0',
+  'assets/ui-band.webp': '78424dacae',
+  'assets/ui-crest.webp': 'c95a3fc4cf',
+  'assets/ui-frame.webp': '6a2c479b3a',
+  'assets/ui-round.webp': 'e17751bdf6',
+  'assets/ui-tab.webp': '68c672f77a',
+  'assets/ui/console.webp': '8d7e8b33ba',
+  'assets/ui/forts.webp': '80e8d0f0f5',
+  'assets/ui/icons.webp': 'f60189ea05',
+  'assets/ui/score.webp': '34365dc877',
+  'assets/ui/studs.webp': '4bb3d07cd1',
+  'assets/ui/tabs.webp': '46ca5a267d',
+  'assets/ui/until.webp': 'f705274176',
+  'assets/ui/vials.webp': 'eaf0daa624',
+  'css/guide.css': 'aab0fc5874',
+  'css/style.css': '26a51bc132',
+  'js/ai.js': '9ff75513b8',
+  'js/app.js': '40f7df47ba',
+  'js/arena.js': '34dc341a84',
+  'js/beastmotion.js': 'c155bd3c4f',
+  'js/beasts.js': 'e178ad0856',
+  'js/cards.js': 'bc64aec4da',
+  'js/desk3d.js': '7928298d83',
+  'js/deskwasm.js': '935661f986',
+  'js/engrave.js': '3563ba850b',
+  'js/fate.js': '598ee6a078',
+  'js/fatetex.js': '977ff9222c',
+  'js/forge.js': '697ab3052a',
+  'js/forgewasm.js': '5d493eb06b',
+  'js/glbridge.js': 'f747ae3db5',
+  'js/guide.js': 'a40dd839ab',
+  'js/heroes.js': '13cf5356ea',
+  'js/heroglsl.js': 'c72d2042ba',
+  'js/hud.js': '9aa377a343',
+  'js/main.js': 'f17e70ea4c',
+  'js/map.js': '068f0e289f',
+  'js/mesh.js': '273075e592',
+  'js/motion.js': '3aa6bec2fe',
+  'js/net.js': '0879fceec4',
+  'js/orbart.js': '59afcedb20',
+  'js/orbtex.js': '4638114a78',
+  'js/peerjs.min.js': '7604d8c31b',
+  'js/render.js': 'b828e8da5d',
+  'js/rift.js': '68cd9a2d96',
+  'js/shaders.js': '4c08ad5fcc',
+  'js/sim.js': 'f222889f44',
+  'js/skills.js': '26f68a1d52',
+  'js/sound.js': 'cab3ef4c70',
+  'js/synth.js': '013b7e057b',
+  'js/util.js': '018fef9d05',
+  'js/view.js': '23e02f1d35',
+  'js/wheelart.js': '7348af350e',
+  'js/wheelglsl.js': '801569eadc',
+  'manifest.webmanifest': 'e977791c7b',
+  'index.html': '9b82392a27',
+};
+/* 목록 끝 */
+
+const CACHE = 'soul-of-shadows'; // 같은 주소를 쓰는 다른 게임의 저장소는 건드리지 않는다
+const BASE = new URL('./', self.location).pathname, keyOf = (path, v) => `${BASE}${path}?v=${v}`;
+
+async function hash(buf) {
+  const d = new Uint8Array(await crypto.subtle.digest('SHA-256', buf));
+  return [...d.subarray(0, 5)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+/** 내용이 이름표와 맞을 때만 저장한다. 중간에 남아 있던 옛 파일이 새 이름표로 저장되는 일을 막는다 */
+async function save(c, path, v, res) {
+  if (res.status !== 200) return false;
+  const type = res.headers.get('Content-Type') || 'application/octet-stream', buf = await res.arrayBuffer();
+  if ((await hash(buf)) !== v) return false;
+  await c.put(keyOf(path, v), new Response(buf, { headers: { 'Content-Type': type, 'Content-Length': String(buf.byteLength) } }));
+  return true;
+}
+/** 아직 없는 파일을 네 개씩 받아 채운다. 방금 게임이 받은 파일은 브라우저에 남은 것을 그대로 쓴다 */
+async function fill() {
+  const c = await caches.open(CACHE), have = new Set((await c.keys()).map((r) => { const u = new URL(r.url); return u.pathname + u.search; }));
+  const list = Object.entries(FILES).filter(([p, v]) => !have.has(new URL(keyOf(p, v), self.location).pathname + `?v=${v}`));
+  const one = async () => {
+    for (let f; (f = list.shift()); ) {
+      const [path, v] = f, url = /\.(js|css)$/.test(path) ? keyOf(path, v) : BASE + path;
+      try { (await save(c, path, v, await fetch(url))) || (await save(c, path, v, await fetch(url, { cache: 'reload' }))); } catch { /* 못 받은 것은 다음에 열 때 다시 받는다 */ }
+    }
+  };
+  await Promise.all([one(), one(), one(), one()]);
+}
+async function clean() {
+  const c = await caches.open(CACHE), keep = new Set(Object.entries(FILES).map(([p, v]) => new URL(keyOf(p, v), self.location).href));
+  await Promise.all((await c.keys()).filter((r) => !keep.has(r.url)).map((r) => c.delete(r)));
+}
+
+self.addEventListener('install', (e) => e.waitUntil(fill().then(() => self.skipWaiting())));
+self.addEventListener('activate', (e) => e.waitUntil(clean().then(() => self.clients.claim())));
+
+/** 첫 페이지: 늘 새것을 먼저 찾고, 인터넷이 없거나 너무 느리면 저장해 둔 것으로 연다 */
+async function page() {
+  const old = async () => (await caches.open(CACHE)).match(keyOf('index.html', FILES['index.html']));
+  const net = fetch(BASE + 'index.html', { cache: 'no-store' }).then((r) => (r.ok ? r : Promise.reject(r.status)));
+  net.catch(() => {});
+  const late = new Promise((r) => setTimeout(r, 4000)).then(old).then((r) => r || net);
+  return Promise.race([net.catch(async () => (await old()) || Response.error()), late]);
+}
+/** 배경음은 브라우저가 조각으로 나눠 달라고 한다 */
+async function part(res, range) {
+  const m = /bytes=(\d+)-(\d*)/.exec(range), buf = await res.arrayBuffer(), n = buf.byteLength, a = m ? +m[1] : 0, b = m && m[2] ? Math.min(+m[2], n - 1) : n - 1;
+  const type = res.headers.get('Content-Type');
+  if (a >= n) return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${n}` } });
+  return new Response(buf.slice(a, b + 1), { status: 206, headers: { 'Content-Type': type, 'Accept-Ranges': 'bytes', 'Content-Length': String(b - a + 1), 'Content-Range': `bytes ${a}-${b}/${n}` } });
+}
+async function serve(q, path, v) {
+  const range = q.headers.get('range'), c = await caches.open(CACHE), hit = await c.match(keyOf(path, v));
+  if (hit) return range ? part(hit, range) : hit;
+  return fetch(q);
+}
+
+self.addEventListener('fetch', (e) => {
+  const q = e.request, u = new URL(q.url);
+  if (q.method !== 'GET' || u.origin !== self.location.origin || !u.pathname.startsWith(BASE)) return;
+  const path = decodeURIComponent(u.pathname.slice(BASE.length));
+  if (q.mode === 'navigate') {
+    if (path && path !== 'index.html') return;
+    e.respondWith(page());
+    e.waitUntil(fill()); // 빠진 것이 있으면 뒤에서 채운다
+    return;
+  }
+  const v = u.searchParams.get('v') || FILES[path];
+  if (v) e.respondWith(serve(q, path, v));
+});

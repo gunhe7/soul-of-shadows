@@ -502,6 +502,7 @@ const App = (() => {
     how: showHow,
     settings: () => Modal.open('설정', options(), { slim: true }),
     hall: () => Modal.close(),
+    install: () => Install.open(),
     mute: () => quiet(!hall.mute),
     rename: () => $('#myname').select(),
   };
@@ -546,7 +547,7 @@ const App = (() => {
     await Promise.race([enterHall(), wait(1500)]);
     await wait(80);
     $('#load').classList.add('gone');
-    setTimeout(() => Desk.load($('#shop')), 600); // 상점의 3D 는 홈이 뜬 다음에 미리 준비해 둔다
+    setTimeout(() => (Desk.load($('#shop')), Install.keep()), 600); // 상점의 3D 는 홈이 뜬 다음에 미리 준비해 둔다
     // 가려진 창에서도 방장의 계산을 잇는다. 타이머는 일꾼(Worker)에서 돌려야 느려지지 않는다
     try {
       const w = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),50)'], { type: 'text/javascript' })));

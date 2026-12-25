@@ -201,7 +201,7 @@ body[data-cur=hit] { cursor: crosshair; } body[data-cur=aim] { cursor: cell; }
 #count { position: fixed; inset: 0; display: grid; place-items: center; font: 700 calc(190 * var(--u)) var(--num); color: transparent; background: linear-gradient(180deg, #fff6dc 42%, #f1d28e 48%, #c99a4a 53%, #8f5e22 57%, #e9c77f 60%); -webkit-background-clip: text; background-clip: text; filter: drop-shadow(0 calc(4 * var(--u)) 0 #2b1404) drop-shadow(0 0 calc(26 * var(--u)) rgba(140, 80, 255, .8)); pointer-events: none; }
 
 /* 창 */
-#modal { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(5, 2, 14, .72); }
+#modal .link { color: var(--hi); font-weight: 700; } #modal { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(5, 2, 14, .72); }
 .box { position: relative; width: min(calc(940 * var(--u)), 95vw); max-height: 92vh; display: flex; flex-direction: column; padding: calc(6 * var(--u)) calc(18 * var(--u)); border: solid transparent; border-width: calc(22 * var(--u)); border-image: url(../assets/ui-frame.webp) 40 fill / calc(26 * var(--u)) / 0 stretch; background: linear-gradient(#1b1038, #0c0720) padding-box; }
 .box.slim { width: min(calc(560 * var(--u)), 95vw); }
 .box .x { position: absolute; right: calc(6 * var(--u)); top: 0; font-size: calc(24 * var(--u)); color: var(--gold); padding: calc(6 * var(--u)); z-index: 1; }

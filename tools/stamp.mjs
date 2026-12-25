@@ -1,5 +1,5 @@
 // 올리기 전에 돌린다: node tools/stamp.mjs
-// index.html 의 코드와 스타일 주소에 내용에서 뽑은 이름표를 붙이고, sw.js 에 저장할 파일 목록을 적는다.
+// index.html 의 코드와 스타일, 앱 아이콘의 주소에 내용에서 뽑은 이름표를 붙이고, sw.js 에 저장할 파일 목록을 적는다.
 // node tools/stamp.mjs --check 는 고치지 않고 맞는지만 본다. test/all.ps1 이 함께 돌린다.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -12,8 +12,11 @@ const files = Object.fromEntries([...walk('js'), ...walk('css'), ...walk('assets
 
 let bad = 0;
 const write = (f, now, next) => { if (now === next) return; bad++; if (!check) fs.writeFileSync(at(f), next), console.log('고침', f); };
+// 아이콘을 바꾸면 주소도 달라져야 이미 설치한 앱의 아이콘이 새것으로 바뀐다
+const mani = fs.readFileSync(at('manifest.webmanifest'), 'utf8'), app = mani.replace(/"src": "(assets\/[^"?]+)(?:\?v=\w+)?"/g, (all, f) => `"src": "${f}?v=${files[f]}"`);
+write('manifest.webmanifest', mani, app), (files['manifest.webmanifest'] = hash(Buffer.from(app)));
 const html = fs.readFileSync(at('index.html'), 'utf8');
-const page = html.replace(/(src|href)="((?:js|css)\/[^"?]+)(?:\?v=\w+)?"/g, (all, k, f) => { if (!files[f]) throw new Error('없는 파일: ' + f); return `${k}="${f}?v=${files[f]}"`; });
+const page = html.replace(/(src|href)="((?:js|css|assets)\/[^"?]+|manifest\.webmanifest)(?:\?v=\w+)?"/g, (all, k, f) => { if (!files[f]) throw new Error('없는 파일: ' + f); return `${k}="${f}?v=${files[f]}"`; });
 write('index.html', html, page);
 files['index.html'] = hash(Buffer.from(page));
 const sw = fs.readFileSync(at('sw.js'), 'utf8'), body = Object.entries(files).map(([f, h]) => `  '${f}': '${h}',`).join('\n');

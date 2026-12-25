@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Soul of Shadows</title>
+<meta name="description" content="SHADOWS의 세계에서 펼쳐지는 5대5 전략 액션. 당신은 그림자 사이를 옮겨 다니는 영혼입니다.">
+<link rel="icon" href="assets/icon.png">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/guide.css">
+</head>
+<body data-screen="home">
+
+<canvas id="scene"></canvas>
+<canvas id="over"></canvas>
+
+<main id="home">
+  <div class="hall-shade" aria-hidden="true"></div>
+  <div class="lb">
+    <header class="lb-top fp">
+      <button class="lb-play fp" data-do="play"><span class="ft">플레이</span></button>
+      <nav class="lb-tabs">
+        <button class="lb-tab on" data-do="hall" aria-current="page"><span class="ft">홈</span></button>
+        <button class="lb-tab" data-do="orbs"><span class="ft">구슬 도감</span></button>
+        <button class="lb-tab" data-do="how"><span class="ft">게임 방법</span></button>
+      </nav>
+      <div class="lb-tools">
+        <button class="v-round fp" data-do="mute" id="mute" aria-label="소리" title="소리 켜기/끄기"></button>
+        <button class="v-round fp" data-do="settings" aria-label="설정" title="설정"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l1.6 2.3 2.700-.7.6 2.700 2.600 1-1 2.600 1.800 2.100-2.300 1.600.2 2.800-2.800.2-1.100 2.600-2.500-1.300-2.500 1.300-1.100-2.600-2.800-.2.2-2.800L4 13.800l1.800-2.100-1-2.600 2.600-1 .6-2.700 2.700.7z" fill="currentColor"/><circle cx="12" cy="12" r="3.2" fill="#0d0a18"/></svg></button>
+      </div>
+    </header>
+    <div class="lb-main">
+      <h1 aria-label="Soul of Shadows"><span class="logo-en ft" aria-hidden="true">SHADOWS</span></h1>
+      <p class="tagline ft">다섯 그림자를 옮겨 다니며 적의 본진을 무너뜨려라.</p>
+    </div>
+    <aside class="lb-side fp">
+      <div class="lb-me">
+        <span class="lb-face"><i class="face" id="myface"></i></span>
+        <span class="lb-who">
+          <span class="lb-id"><input id="myname" maxlength="10" autocomplete="off" spellcheck="false" aria-label="이름"><button class="lb-edit" data-do="rename" aria-label="이름 바꾸기" title="이름 바꾸기"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19l1-4L16 5l3 3L9 18z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 7l3 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button></span>
+          <small id="myrec"></small>
+        </span>
+      </div>
+      <div class="lb-box"><p id="facename"></p><div id="faces"></div></div>
+      <div class="sd-tabs" id="foe" role="radiogroup" aria-label="상대"><button class="sd-tab" role="radio" data-foe="ai">컴퓨터</button><button class="sd-tab" role="radio" data-foe="net">온라인</button></div>
+      <div id="foebox"></div>
+      <h3 class="lb-h">최근 전적</h3>
+      <ol class="lb-log" id="log"></ol>
+      <button class="v-btn fp lb-friend" data-do="friend"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8.5" cy="9" r="3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="16.5" cy="10" r="2.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M3.5 19c0-3 2-5 5-5s5 2 5 5M15 14.5c3 0 5 1.700 5 4.500" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="ft">친구와 대전</span></button>
+    </aside>
+  </div>
+</main>
+
+<section id="hud" hidden>
+  <div id="top"><div class="crest"><b id="n0"></b><b id="k0"></b><b id="clock"></b><b id="k1"></b><b id="n1"></b><span id="f0"></span><span id="f1"></span></div><div id="untils"><div id="u-soul" class="until"><i class="icon soul"></i><span></span><b></b></div><div id="u-wheel" class="until"><i class="icon wheel"></i><span></span><b></b></div><div id="u-rift" class="until"><i class="icon rift"></i><span></span><b></b></div></div><p id="band"></p></div>
+  <div id="news"><b></b><p></p></div>
+  <div id="allies" class="mates"></div>
+  <div id="foes" class="mates"></div>
+  <ol id="feed"></ol>
+  <div id="console"></div>
+  <div id="b0" class="boons"></div><div id="b1" class="boons"></div>
+  <div id="mapbox"><canvas id="mini" aria-label="작은 지도"></canvas><i class="art"></i></div>
+  <p id="hint"></p>
+  <p id="toast"></p>
+</section>
+
+<section id="shop" class="win" hidden>
+  <button class="x" aria-label="닫기">✕</button>
+  <header><h2>구슬 상점</h2><p id="shopnote"></p><i class="icon coin"></i><b id="shopgold"></b></header>
+  <div class="cols">
+    <div class="left">
+      <button id="b-draw" aria-label="구슬 뽑기"><b>구슬 뽑기</b><small></small></button>
+      <div id="picked"></div>
+      <h3>보유 구슬<small id="bagn"></small></h3>
+      <div id="bag"></div>
+      <div class="row"><button class="btn gold small" id="b-merge">합성 <small></small></button><button class="btn stone small" id="b-sell">팔기 <small></small></button></div>
+    </div>
+    <div id="fit"></div>
+  </div>
+</section>
+<section id="board" class="win" hidden><div class="body"></div></section>
+<div id="tip" hidden></div>
+
+<section id="prep" hidden>
+  <header><h2>처음 깃들 유닛을 고르세요</h2><b id="prepclock"></b></header>
+  <div id="roles"></div>
+  <div id="kit"></div>
+  <footer><button class="btn stone small" id="prepmore">구슬 도감</button><button class="btn gold" id="prepgo">준비 완료</button><span id="prepfoe"></span></footer>
+</section>
+
+<section id="banner" hidden><h1></h1><p></p><div class="stat"></div><div class="acts"></div></section>
+<div id="count" hidden></div>
+
+<div id="cutin" class="cutin" hidden></div>
+<div id="modal" hidden><div class="box"><button class="x" aria-label="닫기">✕</button><h2></h2><div class="body"></div></div></div>
+<div id="fade"></div>
+<div id="load"></div>
+
+<script src="js/util.js"></script>
+<script src="js/map.js"></script>
+<script src="js/mesh.js"></script>
+<script src="js/arena.js"></script>
+<script src="js/shaders.js"></script>
+<script src="js/heroglsl.js"></script>
+<script src="js/heroes.js"></script>
+<script src="js/motion.js"></script>
+<script src="js/beasts.js"></script>
+<script src="js/beastmotion.js"></script>
+<script src="js/orbart.js"></script>
+<script src="js/orbtex.js"></script>
+<script src="js/skills.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/rift.js"></script>
+<script src="js/fate.js"></script>
+<script src="js/fatetex.js"></script>
+<script src="js/engrave.js"></script>
+<script src="js/wheelglsl.js"></script>
+<script src="js/wheelart.js"></script>
+<script src="js/render.js"></script>
+<script src="js/synth.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/glbridge.js"></script>
+<script src="js/forgewasm.js"></script>
+<script src="js/forge.js"></script>
+<script src="js/deskwasm.js"></script>
+<script src="js/desk3d.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/view.js"></script>
+<script src="js/peerjs.min.js"></script>
+<script src="js/net.js"></script>
+<script src="js/hud.js"></script>
+<script src="js/guide.js"></script>
+<script src="js/cards.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

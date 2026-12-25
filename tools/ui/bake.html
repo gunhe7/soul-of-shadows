@@ -1,0 +1,177 @@
+<!doctype html>
+<!-- 화면 부품을 3D로 굽는 도구. 게임에는 들어가지 않는다.
+     parts.js 에 적은 그림(윤곽, 금 돋을새김, 보석 자리)을 거리장으로 바꿔 깎고, 경로 추적으로 비춘다.
+     개발 서버에서 /tools/ui/bake.html 을 열고 콘솔에서 await sheet('play', 200) 처럼 부르면 화면에 그림이 남는다. -->
+<html lang="ko">
+<meta charset="utf-8" />
+<title>부품 굽기</title>
+<style>
+  @font-face { font-family: Cz; font-weight: 700 900; src: url(/assets/fonts/cinzel-latin-700-normal.woff2); }
+  @font-face { font-family: NM; font-weight: 700 900; src: url(/assets/fonts/nanum-myeongjo-korean-700-normal.woff2); }
+  body { margin: 0; background: #1c1236; }
+</style>
+<body>
+<script src="parts.js"></script>
+<script>
+'use strict';
+const cv = document.createElement('canvas');
+const gl = cv.getContext('webgl2', { antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: true });
+gl.getExtension('EXT_color_buffer_float'), gl.getExtension('EXT_float_blend'), gl.getExtension('OES_texture_float_linear');
+const par = gl.getExtension('KHR_parallel_shader_compile');
+const nap = (ms) => new Promise((r) => setTimeout(r, ms));
+const VS = '#version 300 es\nvoid main(){ vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2); gl_Position=vec4(p*2.-1.,0.,1.); }';
+async function program(fs) {
+  const p = gl.createProgram(), hs = [];
+  for (const [t, s] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, fs]]) { const h = gl.createShader(t); gl.shaderSource(h, s), gl.compileShader(h), hs.push(h), gl.attachShader(p, h); }
+  gl.linkProgram(p);
+  while (par && !gl.getProgramParameter(p, par.COMPLETION_STATUS_KHR)) await nap(50);
+  for (const h of hs) if (!gl.getShaderParameter(h, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(h));
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('link: ' + gl.getProgramInfoLog(p));
+  return p;
+}
+function texture(w, h, fmt, data) {
+  const t = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, t), gl.texStorage2D(gl.TEXTURE_2D, 1, fmt, w, h);
+  if (data) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, h, gl.RGBA, gl.FLOAT, data);
+  for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+  return t;
+}
+function target(w, h) {
+  const t = texture(w, h, gl.RGBA32F), f = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, f), gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+  return { t, f, w, h, free: () => (gl.deleteTexture(t), gl.deleteFramebuffer(f)) };
+}
+const POST = `#version 300 es
+precision highp float; out vec4 o; uniform sampler2D uT,uB; uniform vec2 uPx,uDir; uniform float uN,uBloom,uExp; uniform int uMode;
+vec3 aces(vec3 x){ return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.); }
+void main(){ vec2 uv=gl_FragCoord.xy*uPx;
+  if(uMode==0){ vec4 s=vec4(0.); float w=0.; for(int i=-24;i<=24;i++){ float g=exp(-float(i*i)/190.); vec4 c=texture(uT,uv+uDir*float(i))/uN; s+=vec4(max(min(c.rgb,vec3(18.))-(uN>1.?.85:0.),0.),c.a)*g; w+=g; } o=s/w; return; }
+  if(uMode==2){ // 잡티 지우기: 밝기와 색이 비슷한 이웃끼리만 섞는다
+    vec4 s=vec4(0.); float w=0.; ivec2 I=ivec2(gl_FragCoord.xy); vec4 q=vec4(0.); for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++) q+=texelFetch(uT,I+ivec2(i,j),0); q/=9.*uN;
+    for(int y=-3;y<=3;y++) for(int x=-3;x<=3;x++){ vec4 c=vec4(0.); for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++) c+=texelFetch(uT,I+ivec2(x+i,y+j),0); c/=9.*uN; vec4 p=texelFetch(uT,I+ivec2(x,y),0)/uN;
+      vec3 d=log(c.rgb+.02)-log(q.rgb+.02); float k=exp(-dot(d,d)*uExp-float(x*x+y*y)*.12-abs(c.a-q.a)*9.); s+=p*k; w+=k; } o=s/w*uN; return; }
+  vec4 c=texture(uT,uv)/uN; vec3 b=texture(uB,uv).rgb*uBloom; vec3 h=(c.rgb/max(c.a,.02)+b)*uExp; float g=clamp(max(b.r,max(b.g,b.b))*1.2,0.,1.); vec3 k=pow(aces(h),vec3(1./2.2))*c.a+pow(aces(b*uExp),vec3(1./2.2))*(1.-c.a)*g; o=vec4(k,max(c.a,c.a+(1.-c.a)*g)); }`;
+
+// ---------------------------------------------------------------- 그림 -> 거리장
+function edt(f, W, H) {
+  const n = Math.max(W, H), v = new Uint32Array(n), z = new Float64Array(n + 1), a = new Float64Array(n);
+  const line = (o, st, len) => {
+    for (let q = 0; q < len; q++) a[q] = f[o + q * st];
+    let k = 0; (v[0] = 0), (z[0] = -1e20), (z[1] = 1e20);
+    for (let q = 1; q < len; q++) { let s; do { const r = v[k]; s = (a[q] - a[r] + q * q - r * r) / (q - r) / 2; } while (s <= z[k] && --k > -1); k++; (v[k] = q), (z[k] = s), (z[k + 1] = 1e20); }
+    k = 0;
+    for (let q = 0; q < len; q++) { while (z[k + 1] < q) k++; const r = v[k]; f[o + q * st] = a[r] + (q - r) * (q - r); }
+  };
+  for (let x = 0; x < W; x++) line(x, W, H);
+  for (let y = 0; y < H; y++) line(y * W, 1, W);
+}
+/** 그린 것의 거리장(장면 단위). 안쪽이 음수 */
+function field(draw, W, H, sx, sy, unit, soft = 1) {
+  const c = Object.assign(document.createElement('canvas'), { width: W, height: H }), g = c.getContext('2d', { willReadFrequently: true });
+  g.setTransform(sx, 0, 0, sy, W / 2, H / 2), (g.fillStyle = g.strokeStyle = '#fff'), draw(g);
+  const px = g.getImageData(0, 0, W, H).data, N = W * H, A = new Float32Array(N), B = new Float32Array(N), INF = 1e10;
+  const al = (i) => px[i * 4 + 3];
+  /** 반쯤 덮인 점에서 진짜 가장자리까지의 거리. 비스듬한 변의 계단을 없앤다 */
+  const near = (i, a) => {
+    const x = i % W;
+    if (x < 1 || x > W - 2 || i < W || i >= N - W) return 0.5 - a;
+    let gx = Math.abs(al(i + 1 - W) + 1.4142 * al(i + 1) + al(i + 1 + W) - al(i - 1 - W) - 1.4142 * al(i - 1) - al(i - 1 + W)), gy = Math.abs(al(i - 1 + W) + 1.4142 * al(i + W) + al(i + 1 + W) - al(i - 1 - W) - 1.4142 * al(i - W) - al(i + 1 - W));
+    const l = Math.hypot(gx, gy);
+    if (!l || !gx || !gy) return 0.5 - a;
+    (gx /= l), (gy /= l); if (gx < gy) [gx, gy] = [gy, gx];
+    const k = (0.5 * gy) / gx;
+    return a < k ? 0.5 * (gx + gy) - Math.sqrt(2 * gx * gy * a) : a < 1 - k ? (0.5 - a) * gx : -0.5 * (gx + gy) + Math.sqrt(2 * gx * gy * (1 - a));
+  };
+  for (let i = 0; i < N; i++) { const a = px[i * 4 + 3] / 255, d = a > 0 && a < 1 ? near(i, a) : 0.5 - a; (A[i] = a >= 1 ? 0 : a <= 0 ? INF : d > 0 ? d * d : 0), (B[i] = a <= 0 ? 0 : a >= 1 ? INF : d < 0 ? d * d : 0); }
+  edt(A, W, H), edt(B, W, H);
+  for (let i = 0; i < N; i++) A[i] = Math.min(400, Math.sqrt(A[i])) - Math.min(4000, Math.sqrt(B[i]));
+  for (let n = 0; n < soft; n++) { // 계단을 고른다
+    for (let y = 0; y < H; y++) for (let x = 1, i = y * W + 1; x < W - 1; x++, i++) B[i] = (A[i - 1] + 2 * A[i] + A[i + 1]) / 4;
+    for (let y = 1; y < H - 1; y++) for (let x = 1, i = y * W + 1; x < W - 1; x++, i++) A[i] = (B[i - W] + 2 * B[i] + B[i + W]) / 4;
+  }
+  for (let i = 0; i < N; i++) A[i] *= unit;
+  return A;
+}
+
+let src = null, post = null;
+const cache = {};
+async function setup() {
+  if (src) return;
+  await Promise.all(['Cz', 'NM'].map((n) => document.fonts.load(`700 20px ${n}`, '가A').catch(() => 0)));
+  const get = (f) => fetch(f, { cache: 'no-store' }).then((r) => r.text());
+  src = [await get('trace.glsl'), await get('ui.glsl')], (post = await program(POST));
+}
+const tick = () => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = () => (c.port1.close(), r()); c.port2.postMessage(0); });
+const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
+/** 부품 하나를 픽셀마다 spp 줄씩 그린다 */
+async function bake(name, spp = 160, scale = 1) {
+  await setup();
+  const s = { tilt: 0.42, px: 2, part: 0, D: 0.16, k: 0.62, floor: 20, puff: 0.07, gold: [1.1, 0.09], second: [1.1, 0.08, 27], glow: 0, deep: 0, ring: 0, split: 0, discs: [], gems: [], tint: [0, 0, 0], hot: [0.6, 0.35, 1], exp: 1.1, bloom: 0.12, soft: 2, top: 0.5, gemz: 0.05, denoise: 22, ...PARTS[name] };
+  const t0 = performance.now(), ct = Math.cos(s.tilt), st = Math.sin(s.tilt), key = [s.part, s.gemz, s.gemc ? 1 : 0].join();
+  const f = (x) => (Number.isInteger(x) ? x + '.' : String(x));
+  const p = await (cache[key] ||= program(`#version 300 es\n#define STEPS 110\n#define BOUNCES 5\n#define CLAMP 9.\n#define PART ${s.part}\n#define GEMZ ${f(s.gemz)}\n#define GEMC ${s.gemc ? '1.' : '0.'}\n` + src[0] + src[1]));
+  // 거리장
+  const res = s.px * (s.fine || 2), W = Math.round(s.w * res), H = Math.round((s.h / ct) * res), unit = 1 / res / ONE, data = new Float32Array(W * H * 4).fill(4);
+  const gemPath = (g) => { for (const [x, y, a, b] of s.gems) g.beginPath(), g.moveTo(x, y - b), g.lineTo(x + a, y), g.lineTo(x, y + b), g.lineTo(x - a, y), g.fill(); };
+  [s.draw.plate, s.draw.gold, s.draw.second, s.part ? s.draw.light : s.gems.length ? gemPath : null].forEach((d, ch) => {
+    if (!d) return;
+    const a = field(d, W, H, res, res / ct, unit, s.soft);
+    for (let y = 0, i = 0; y < H; y++) for (let x = 0, j = ((H - 1 - y) * W + x) * 4 + ch; x < W; x++, i++, j += 4) data[j] = a[i];
+  });
+  const shape = texture(W, H, gl.RGBA32F, data), tf = performance.now() - t0;
+  const w = Math.round(s.w * s.px * scale), h = Math.round(s.h * s.px * scale);
+  (cv.width = w), (cv.height = h);
+  let acc = target(w, h);
+  gl.clearColor(0, 0, 0, 0), gl.clear(gl.COLOR_BUFFER_BIT), gl.useProgram(p);
+  const u = (n) => gl.getUniformLocation(p, n), four = (a, n) => { const o = new Float32Array(n * 4); a.slice(0, n).forEach((v, i) => o.set(v, i * 4)); return o; };
+  gl.uniform2f(u('uRes'), w, h), gl.uniform3f(u('uEye'), 0, -st * 9, ct * 9), gl.uniform3f(u('uAt'), 0, 0, 0), gl.uniform1f(u('uFov'), s.w / 2 / ONE), gl.uniform1f(u('uTop'), s.top);
+  gl.uniform2f(u('uHalf'), s.w / 2 / ONE, s.h / 2 / ONE / ct), gl.uniform1f(u('uWide'), Math.max(1, s.w / ONE / 7)), gl.uniform1f(u('uSquash'), ct);
+  gl.uniform1fv(u('uP'), s.part ? [s.floor ? 1 : 0, s.cloth?.[1] ?? 0.16, s.cloth?.[0] ?? 0.9, s.gold[0], s.gold[1], s.steel?.[0] ?? 1, s.steel?.[1] ?? 0.2, s.glow || 1, s.back ?? 0.06, s.pattern || 1, s.light ?? 0.16, 0, 0, s.rise ?? 0.03, 0, 0] : [s.D, s.k, s.floor, s.puff, s.gold[0], s.gold[1], s.second[0], s.second[1], s.second[2], s.glow, s.deep, s.ring, s.split, s.rise ?? 0.045, 0, 0]);
+  gl.uniform4fv(u('uDisc'), four(s.discs.map((d) => [d.x / ONE, -d.y / ONE / ct, d.r / ONE, d.z || 0]), 6)), gl.uniform4fv(u('uDiscK'), four(s.discs.map((d) => [d.k, d.D || s.D, d.floor ? 1 : 0, d.floor || 0]), 6));
+  gl.uniform4fv(u('uGem'), four(s.gems.map(([x, y, a, b]) => [x / ONE, -y / ONE / ct, a / ONE, b / ONE / ct]), 10)), gl.uniform1i(u('uGems'), s.gems.length);
+  gl.uniform3f(u('uTint'), ...s.tint), gl.uniform3f(u('uTint2'), ...(s.tint2 || s.tint)), gl.uniform3f(u('uHot'), ...s.hot);
+  gl.activeTexture(gl.TEXTURE2), gl.bindTexture(gl.TEXTURE_2D, shape), gl.uniform1i(u('uS'), 2), gl.activeTexture(gl.TEXTURE0);
+  gl.viewport(0, 0, w, h), gl.enable(gl.BLEND), gl.blendFunc(gl.ONE, gl.ONE), gl.enable(gl.SCISSOR_TEST);
+  const T = 360, one = new Float32Array(4);
+  for (let n = 0; n < spp; n++) {
+    gl.uniform1i(u('uFrame'), n + 1);
+    for (let y = 0; y < h; y += T) for (let x = 0; x < w; x += T) gl.scissor(x, y, T, T), gl.drawArrays(gl.TRIANGLES, 0, 3), gl.flush();
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.FLOAT, one);
+    window.progress = `${name} ${n + 1}/${spp} ${((performance.now() - t0) / 1000).toFixed(0)}s`;
+    if (n % 4 === 3) await tick();
+  }
+  gl.disable(gl.SCISSOR_TEST), gl.disable(gl.BLEND), gl.useProgram(post), gl.deleteTexture(shape);
+  const q = (n) => gl.getUniformLocation(post, n);
+  gl.uniform1i(q('uT'), 0), gl.uniform1i(q('uB'), 1);
+  const pass = (a, d, mode, dir, n, exp = 1) => {
+    const [X, Y] = d ? [d.w, d.h] : [w, h];
+    gl.bindFramebuffer(gl.FRAMEBUFFER, d ? d.f : null), gl.viewport(0, 0, X, Y), gl.activeTexture(gl.TEXTURE0), gl.bindTexture(gl.TEXTURE_2D, a.t);
+    gl.uniform2f(q('uPx'), 1 / X, 1 / Y), gl.uniform2f(q('uDir'), ...dir), gl.uniform1i(q('uMode'), mode), gl.uniform1f(q('uN'), n), gl.uniform1f(q('uExp'), exp), gl.drawArrays(gl.TRIANGLES, 0, 3);
+  };
+  if (s.denoise) { const d = target(w, h); pass(acc, d, 2, [0, 0], spp, s.denoise), acc.free(), (acc = d); }
+  const b1 = target(Math.max(1, w >> 2), Math.max(1, h >> 2)), b2 = target(b1.w, b1.h), sp = (s.px * scale) / 3.2;
+  pass(acc, b1, 0, [sp / w, 0], spp), pass(b1, b2, 0, [0, sp / h], 1);
+  gl.activeTexture(gl.TEXTURE1), gl.bindTexture(gl.TEXTURE_2D, b2.t), gl.uniform1f(q('uBloom'), s.bloom), pass(acc, null, 1, [0, 0], spp, s.exp);
+  [acc, b1, b2].forEach((x) => x.free());
+  const out = canvas(w, h);
+  out.getContext('2d').drawImage(cv, 0, 0);
+  (window.said ||= []).push(`${name} ${w}x${h} ${spp}spp ${(tf / 1000).toFixed(1)}s+${((performance.now() - t0 - tf) / 1000).toFixed(1)}s${gl.getError() ? ' GL오류' : ''}`);
+  return out;
+}
+/** 작게 쓰는 그림은 여러 번에 나눠 곱게 줄인다 */
+function shrink(c, w, h) {
+  while (c.width > w) { const n = canvas(Math.max(w, Math.ceil(c.width / 2)), Math.max(h, Math.ceil(c.height / 2))), g = n.getContext('2d'); (g.imageSmoothingQuality = 'high'), g.drawImage(c, 0, 0, n.width, n.height), (c = n); }
+  return c;
+}
+/** SHEETS 의 한 장을 굽는다: 여러 부품을 격자로 모은다. quick 이면 크기를 줄여 훑어본다 */
+async function sheet(file, spp = 160, quick = 1) {
+  const S = SHEETS[file], list = S.parts, cols = S.cols || list.length, first = PARTS[list[0]], [w, h] = quick < 1 ? [Math.round(first.w * (first.px || 2) * quick), Math.round(first.h * (first.px || 2) * quick)] : S.cell || [first.w * (first.px || 2), first.h * (first.px || 2)];
+  const c = canvas(w * cols, h * Math.ceil(list.length / cols)), g = c.getContext('2d');
+  for (let i = 0; i < list.length; i++) g.drawImage(shrink(await bake(list[i], spp, quick), w, h), (i % cols) * w, Math.floor(i / cols) * h);
+  (c.id = file), (c.style.cssText = 'margin:8px;max-width:98vw'), document.querySelector('#' + file)?.remove(), document.body.append(c);
+  return c;
+}
+document.title = 'ready';
+</script>
+</body>
+</html>

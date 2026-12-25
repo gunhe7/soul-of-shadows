@@ -1,0 +1,26 @@
+<!doctype html>
+<!-- 제목 그림(assets/logo-soul.webp)을 굽는 도구. 게임에는 들어가지 않는다.
+     SHADOWS 원본의 금속 렌더러(forge)로 원본 로고와 같은 글자를 그리고 그 위에 SOUL OF 를 얹는다. 서버에서 이 파일을 열면 window.logoCanvas 에 그림이 남는다. -->
+<html lang="ko">
+<meta charset="utf-8" />
+<title>제목 굽기</title>
+<style>
+@font-face { font-family: Cinzel; font-weight: 700 900; src: url(../assets/fonts/cinzel-latin-700-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Nanum Myeongjo'; font-weight: 700 900; src: url(../assets/fonts/nanum-myeongjo-korean-700-normal.woff2) format('woff2'); }
+</style>
+<body style="margin: 0; padding: 20px; background: #1a1030">
+<script src="../js/orbart.js"></script>
+<script type="module">
+import { loadForge } from './forge/forge.js';
+const f = await loadForge(), [w, h] = [460, 176];
+await f.logoFonts();
+f.still(w, h, 4, ({ logo }) => logo(w / 2, 140, 400, { sub: false, soul: true, glint: 0, glow: [0.16, 0.08, 0.02, 0], gain: 1.7, k: 4 }));
+const c = Object.assign(document.createElement('canvas'), { width: w * 2, height: h * 2 }), g = c.getContext('2d');
+g.imageSmoothingQuality = 'high';
+g.drawImage(f.canvas, 0, 0, c.width, c.height);
+document.body.append(c);
+window.logoCanvas = c;
+document.title = 'ready';
+</script>
+</body>
+</html>

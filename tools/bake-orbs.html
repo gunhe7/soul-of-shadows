@@ -1,0 +1,57 @@
+<!doctype html>
+<!-- 구슬 20종 그림(assets/orbs-20.webp)을 굽는 도구. 게임에는 들어가지 않는다.
+     SHADOWS 원본의 구슬 렌더러(forge)를 그대로 쓴다. 서버에서 /tools/bake-orbs.html 을 열면 C++ 렌더러(cpp/forge.cpp)가 그린 그림이 보이고, window.orbCanvas(orbs-20.webp)와
+     window.orbSmall(orbs-20-s.webp)을 저장해 쓴다.
+     /tools/bake-orbs.html?fates 를 열면 가운데 섬의 원판에 놓인 구슬 일곱(js/fate.js)을 굽는다. window.orbCanvas 를 js/fatetex.js 에 글자로 담아 쓴다. -->
+<html lang="ko">
+<meta charset="utf-8" />
+<title>구슬 굽기</title>
+<body style="margin: 0; background: #1a1030">
+<script src="../js/orbart.js"></script>
+<script src="../js/fate.js"></script>
+<script type="module">
+import { loadForge } from './forge/forge.js';
+import { ORB_ART, ORB_ORDER as ORDER, ORB_COLS as COLS, ORB_ROWS as ROWS } from './forge/orbart.js';
+const fates = location.search === '?fates', { art, cols, rows } = (0, eval)('({ art: FATE_ART, cols: FATE_COLS, rows: FATE_ROWS })');
+if (fates) for (const [id, F] of Object.entries(art)) ORB_ART[id] = { tint: F.orb[0], hot: F.orb[1], s: F.s, f: F.f };
+const ORB_ORDER = fates ? Object.keys(art) : ORDER, ORB_COLS = fates ? cols : COLS, ORB_ROWS = fates ? rows : ROWS;
+const S = 384; // 구슬 하나의 크기 (px)
+const AA = 4;
+const f = await loadForge();
+const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
+const out = canvas(S * ORB_COLS, S * ORB_ROWS);
+const g = out.getContext('2d');
+const one = canvas(S, S);
+const g1 = one.getContext('2d');
+Object.assign(f.canvas, { width: S, height: S });
+for (const [i, type] of ORB_ORDER.entries()) {
+  const tex = f.orbGlyph(type, 640);
+  f.orbColors(type);
+  g1.clearRect(0, 0, S, S);
+  let k = 0;
+  for (let y = 0; y < AA; y++)
+    for (let x = 0; x < AA; x++) {
+      f.x.orb_shot(i, tex, 2.5, (((x + 0.5) / AA - 0.5) * 2) / S, (((y + 0.5) / AA - 0.5) * 2) / S, ((k * 7) % 16) / 16, S);
+      g1.globalAlpha = 1 / ++k;
+      g1.drawImage(f.canvas, 0, 0);
+    }
+  g1.globalAlpha = 1;
+  g.drawImage(one, (i % ORB_COLS) * S, Math.floor(i / ORB_COLS) * S);
+  await new Promise((q) => setTimeout(q, 0));
+}
+document.body.append(out);
+window.orbCanvas = out;
+// 작게 쓰는 그림(orbs-20-s.webp, 한 칸 128px): 한 번에 확 줄이면 무늬 가장자리가 자글거리므로 두 번에 나눠 줄인다
+const shrink = (src, k) => {
+  const c = canvas(Math.round(src.width * k), Math.round(src.height * k));
+  const q = c.getContext('2d');
+  q.imageSmoothingQuality = 'high';
+  q.drawImage(src, 0, 0, c.width, c.height);
+  return c;
+};
+window.orbSmall = shrink(shrink(out, 1 / 2), 2 / 3);
+document.body.append(window.orbSmall);
+document.title = 'ready';
+</script>
+</body>
+</html>

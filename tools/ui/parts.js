@@ -1,0 +1,248 @@
+// 화면 부품의 도면. 캔버스에 흰색으로 그린 모양을 bake.html 이 3D로 깎는다.
+// 자리는 화면 px (1600 x 900 기준), 원점은 그림 한가운데, y 는 아래쪽. css/style.css 의 자리와 짝을 이룬다.
+'use strict';
+const ONE = 50; // 장면의 1.0 = 화면 50px
+const PARTS = {}, SHEETS = {};
+const VIOL = [0.075, 0.014, 0.27], BLUE = [0.02, 0.085, 0.46], RED = [0.42, 0.016, 0.035], AMBER = [0.34, 0.1, 0.008];
+const HOT = { viol: [0.72, 0.5, 1], blue: [0.35, 0.68, 1], red: [1, 0.32, 0.2], amber: [1, 0.62, 0.14] };
+
+// ---------------------------------------------------------------- 그리는 도구
+const poly = (g, pts) => { g.beginPath(), pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))), g.closePath(); };
+/** 네 귀를 딴 네모 */
+const cut = (g, x, y, w, h, c, cy = c) => poly(g, [[x + c, y], [x + w - c, y], [x + w, y + cy], [x + w, y + h - cy], [x + w - c, y + h], [x + c, y + h], [x, y + h - cy], [x, y + cy]]);
+/** 네 귀가 안으로 둥글게 파인 네모 */
+const bay = (g, x, y, w, h, r) => { g.beginPath(), g.moveTo(x + r, y), g.lineTo(x + w - r, y), g.arc(x + w, y, r, Math.PI, Math.PI / 2, true), g.lineTo(x + w, y + h - r), g.arc(x + w, y + h, r, -Math.PI / 2, Math.PI, true), g.lineTo(x + r, y + h), g.arc(x, y + h, r, 0, -Math.PI / 2, true), g.lineTo(x, y + r), g.arc(x, y, r, Math.PI / 2, 0, true), g.closePath(); };
+const ring = (g, x, y, r) => { g.beginPath(), g.arc(x, y, r, 0, 7); };
+const dia = (g, x, y, a, b = a) => poly(g, [[x, y - b], [x + a, y], [x, y + b], [x - a, y]]);
+/** n 갈래 별. 안쪽으로 굽은 변 */
+const star = (g, x, y, R, r, n = 4, turn = 0) => { g.beginPath(); for (let i = 0; i <= n; i++) { const a = turn + (i / n) * Math.PI * 2 - Math.PI / 2, m = a - Math.PI / n, X = x + Math.cos(a) * R, Y = y + Math.sin(a) * R; if (!i) g.moveTo(X, Y); else g.quadraticCurveTo(x + Math.cos(m) * r, y + Math.sin(m) * r, X, Y); } g.closePath(); };
+/** 지금 길을 따라 구슬을 꿴다 */
+const beads = (g, size, gap) => { g.save(), g.setLineDash([0, gap]), (g.lineCap = 'round'), (g.lineWidth = size), g.stroke(), g.restore(); };
+const line = (g, w, ...pts) => { g.beginPath(), pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))), (g.lineWidth = w), (g.lineCap = 'round'), (g.lineJoin = 'round'), g.stroke(); };
+/** 양 끝이 가늘어지는 선 */
+const taper = (g, x0, x1, y, w) => poly(g, [[x0, y], [(x0 + x1) / 2, y - w / 2], [x1, y], [(x0 + x1) / 2, y + w / 2]]);
+const text = (g, s, x, y, size, font = '800 %px NM', gap = 0, fat = 0) => { (g.font = font.replace('%', size)), (g.textAlign = 'center'), (g.textBaseline = 'middle'), (g.letterSpacing = gap + 'px'), g.fillText(s, x + gap / 2, y); if (fat) (g.lineWidth = fat), (g.lineJoin = 'round'), g.strokeText(s, x + gap / 2, y); };
+const erase = (g, f) => { g.save(), (g.globalCompositeOperation = 'destination-out'), f(), g.restore(); };
+
+/** 두건 쓴 그림자. 크기 s 가 반높이 */
+function hood(g, x, y, s) {
+  g.save(), g.translate(x, y), g.scale(s, s), g.beginPath();
+  for (const m of [1, -1]) {
+    g.moveTo(0, -1.02);
+    g.bezierCurveTo(0.3 * m, -0.86, 0.5 * m, -0.5, 0.48 * m, -0.08), g.bezierCurveTo(0.7 * m, 0.04, 0.96 * m, 0.34, 1.0 * m, 0.86);
+    g.lineTo(0.72 * m, 0.7), g.lineTo(0.52 * m, 0.96), g.lineTo(0.26 * m, 0.76), g.lineTo(0, 1.02), g.closePath();
+  }
+  g.fill();
+  erase(g, () => { g.beginPath(), g.moveTo(0, -0.7), g.bezierCurveTo(0.24, -0.5, 0.34, -0.18, 0.2, 0.14), g.quadraticCurveTo(0.08, 0.24, 0, 0.32), g.quadraticCurveTo(-0.08, 0.24, -0.2, 0.14), g.bezierCurveTo(-0.34, -0.18, -0.24, -0.5, 0, -0.7), g.fill(); (g.lineWidth = 0.055), (g.lineCap = 'round'); for (const m of [1, -1]) g.beginPath(), g.moveTo(0.3 * m, 0.3), g.quadraticCurveTo(0.5 * m, 0.46, 0.56 * m, 0.78), g.stroke(); });
+  g.restore();
+}
+const eyes = (g, x, y, s) => { for (const m of [1, -1]) poly(g, [[x + 0.05 * s * m, y - 0.12 * s], [x + 0.2 * s * m, y - 0.24 * s], [x + 0.16 * s * m, y - 0.1 * s]]), g.fill(); };
+
+// ---------------------------------------------------------------- 시작 버튼: 메달과 화살 판
+const playPlate = (g) => poly(g, [[-150, -43], [10, -43], [26, -52], [43, -57], [60, -52], [76, -43], [166, -43], [210, -3], [166, 37], [76, 37], [60, 46], [43, 51], [26, 46], [10, 37], [-150, 37]]);
+const play = (hot) => ({
+  w: 440, h: 140, D: 0.27, k: 0.8, floor: 20, puff: 0.15, ring: 1, tint: hot ? [0.42, 0.1, 1.5] : [0.17, 0.035, 0.66], hot: HOT.viol, glow: hot ? 0.42 : 0.12, fine: 3, soft: 3, bloom: hot ? 0.26 : 0.14, top: 0.7, gold: [1.35, 0.2], second: [1.6, 0.1, 27],
+  discs: [{ x: -153, y: -3, r: 61, z: 0.14, k: 1.12, D: 0.42, floor: 20 }],
+  gems: [[-153, -61, 6.5, 8], [-153, 55, 6.5, 8], [-211, -3, 6.5, 8], [178, -3, 9, 12], [43, -46, 7, 7], [43, 40, 7, 7]],
+  draw: {
+    plate: (g) => (playPlate(g), g.fill()),
+    gold(g) {
+      text(g, '대전 시작', 43, 0, 44, '800 %px NM', 4, 2.4);
+      hood(g, -153, -1, 28);
+      ring(g, -153, -3, 40), beads(g, 3.6, 7.18);
+      for (const s of [-1, 1]) star(g, 43 + s * 116, -3, 10, 2), g.fill();
+    },
+    second: (g) => eyes(g, -153, 0, 28),
+  },
+});
+(PARTS.play = play(false)), (PARTS.playhot = play(true));
+SHEETS.play = { parts: ['play', 'playhot'], cols: 1 };
+// ---------------------------------------------------------------- 아이콘 스무 개
+// 차례는 js/hud.js 의 ICON 과 같다: 유닛 다섯의 스킬과 궁극기, 집합, 귀환, 금화, 영혼, 원판, 균열, 강화 넷(방어, 공격, 회복, 이동)
+const at = (g, x, y, a, f, k = 1) => (g.save(), g.translate(x, y), g.rotate(a), g.scale(k, k), f(), g.restore());
+const TEAL = [0.008, 0.13, 0.17], ROSE = [0.3, 0.01, 0.1], GREEN = [0.012, 0.17, 0.04];
+Object.assign(HOT, { teal: [0.42, 1, 0.92], rose: [1, 0.34, 0.58], green: [0.5, 1, 0.45] });
+const blade = (g, L, w) => (poly(g, [[-w, 0], [-w * 0.9, -L * 0.76], [0, -L], [w * 0.9, -L * 0.76], [w, 0]]), g.fill());
+const hilt = (g, w, n = 17) => (poly(g, [[-w * 2.7, 1], [-w * 1.4, 4], [0, -3], [w * 1.4, 4], [w * 2.7, 1], [w * 1.8, 10], [0, 8], [-w * 1.8, 10]]), g.fill(), line(g, w * 0.95, [0, 8], [0, n]), dia(g, 0, n + 4, w * 0.95), g.fill());
+/** 휘어진 단검. 끝이 위로 */
+const fang = (g, L, w) => { g.beginPath(), g.moveTo(-w, 0), g.quadraticCurveTo(-w * 2.1, -L * 0.55, w * 0.9, -L), g.quadraticCurveTo(w * 0.7, -L * 0.5, w * 0.9, 0), g.closePath(), g.fill(); };
+const buckler = (g, x, y, k) => { g.beginPath(), g.moveTo(x, y - 34 * k), g.quadraticCurveTo(x + 14 * k, y - 26 * k, x + 29 * k, y - 26 * k), g.quadraticCurveTo(x + 31 * k, y + 14 * k, x, y + 38 * k), g.quadraticCurveTo(x - 31 * k, y + 14 * k, x - 29 * k, y - 26 * k), g.quadraticCurveTo(x - 14 * k, y - 26 * k, x, y - 34 * k), g.closePath(); };
+const moon = (g, x, y, R, d, k = 0.86) => { ring(g, x, y, R), g.fill(), erase(g, () => (ring(g, x + d[0], y + d[1], R * k), g.fill())); };
+const flame = (g, x, y, k) => { g.beginPath(), g.moveTo(x + 2 * k, y - 34 * k), g.bezierCurveTo(x + 4 * k, y - 16 * k, x + 24 * k, y - 10 * k, x + 22 * k, y + 10 * k), g.bezierCurveTo(x + 20 * k, y + 30 * k, x - 20 * k, y + 30 * k, x - 22 * k, y + 8 * k), g.bezierCurveTo(x - 23 * k, y - 4 * k, x - 12 * k, y - 8 * k, x - 12 * k, y - 20 * k), g.bezierCurveTo(x - 4 * k, y - 16 * k, x - 3 * k, y - 26 * k, x + 2 * k, y - 34 * k), g.closePath(), g.fill(); };
+const heart = (g, x, y, k) => { g.beginPath(), g.moveTo(x, y + 28 * k); for (const m of [1, -1]) g.bezierCurveTo(x + (m > 0 ? 12 : -38) * k, y + (m > 0 ? 16 : -4) * k, x + (m > 0 ? 38 : -26) * k, y + (m > 0 ? -4 : -36) * k, x + (m > 0 ? 30 : 0) * k, y + (m > 0 ? -18 : -14) * k), m > 0 && g.bezierCurveTo(x + 22 * k, y - 34 * k, x + 6 * k, y - 28 * k, x, y - 14 * k), m > 0 && g.moveTo(x, y + 28 * k); g.fill(); };
+const chev = (g, x, y, k, w) => line(g, w, [x - 7 * k, y - 13 * k], [x + 7 * k, y], [x - 7 * k, y + 13 * k]);
+const wake = (g, list) => list.forEach(([x0, x1, y, w]) => (taper(g, x0, x1, y, w), g.fill()));
+const ico = (tint, hot, draw, o = {}) => ({ part: 1, w: 96, h: 96, px: 2, fine: 3, soft: 2, floor: 1, bloom: 0.26, exp: 1.02, tint, hot: HOT[hot], glow: 1.35, gold: [1.25, 0.12], steel: [1.1, 0.17], cloth: [0.8, 0.14], light: 0.1, draw: Object.fromEntries(Object.entries(draw).map(([k, f]) => [k, (g) => (g.scale(1.07, 1.07), f(g))])), ...o });
+const ICONS = [
+  // 세라포트: 방패 돌진
+  ico(AMBER, 'amber', {
+    second: (g) => (buckler(g, 9, 0, 0.92), g.fill()),
+    gold: (g) => { buckler(g, 9, 0, 0.98), (g.lineWidth = 7), (g.lineJoin = 'round'), g.stroke(), star(g, 9, -2, 17, 5), g.fill(); },
+    light: (g) => wake(g, [[-46, -10, -21, 6], [-48, -16, -2, 8], [-44, -6, 18, 6]]),
+  }, { gems: [[9, -2, 5, 7]], steel: [0.6, 0.12], pattern: 3 }),
+  // 성벽 강림: 땅에 꽂히는 검과 퍼지는 충격
+  ico(AMBER, 'amber', {
+    second: (g) => at(g, 0, -13, Math.PI, () => blade(g, 48, 7.5)),
+    gold: (g) => at(g, 0, -15, Math.PI, () => hilt(g, 8, 19)),
+    light(g) { for (const [r, w] of [[17, 4.5], [31, 3.6]]) g.beginPath(), g.ellipse(0, 27, r, r * 0.34, 0, 0.1, Math.PI - 0.1), (g.lineWidth = w), (g.lineCap = 'round'), g.stroke(); for (const [x, y, a, L] of [[-24, 18, -0.75, 19], [24, 18, 0.75, 19], [-36, 21, -1.15, 11], [36, 21, 1.15, 11]]) at(g, x, y, a, () => (poly(g, [[-3.4, 0], [0, -L], [3.4, 0]]), g.fill())); },
+  }, { gems: [[0, -14, 5, 6]] }),
+  // 블레이드러너: 초승달 베기
+  ico(BLUE, 'blue', {
+    light: (g) => moon(g, -4, 1, 39, [13, -9], 0.94),
+    second: (g) => at(g, -2, 20, 0.62, () => fang(g, 56, 7)),
+    gold: (g) => at(g, -3, 21, 0.62, () => hilt(g, 6, 15)),
+  }),
+  // 천 개의 잔광
+  ico(BLUE, 'blue', {
+    light: (g) => [-1.1, -0.62, 0.62, 1.1, 0].forEach((a, i) => at(g, 0, 0, a, () => (taper(g, -45, 45, 0, i === 4 ? 4 : 6), g.fill()))),
+    second: (g) => [-1, 1].forEach((m) => at(g, m * 17, 20, m * -0.72, () => fang(g, 54, 6 * 1))),
+    gold: (g) => [-1, 1].forEach((m) => at(g, m * 18, 21, m * -0.72, () => hilt(g, 5, 13))),
+  }),
+  // 아카르칸: 룬 결계
+  ico(VIOL, 'viol', {
+    gold: (g) => { g.beginPath(), g.ellipse(0, 18, 38, 19, 0, 0, 7), (g.lineWidth = 5.5), g.stroke(); },
+    light: (g) => { for (const [x, y, a, L, w] of [[0, 21, 0, 62, 8.5], [-13, 24, -0.36, 46, 6.4], [13, 24, 0.36, 46, 6.4], [-24, 21, -0.78, 27, 4.8], [24, 21, 0.78, 27, 4.8]]) at(g, x, y, a, () => (poly(g, [[-w * 0.62, 0], [-w, -L * 0.6], [0, -L], [w, -L * 0.6], [w * 0.62, 0]]), g.fill())); },
+  }, { light: 0.2, bloom: 0.3 }),
+  // 별의 심판: 별에서 쏟아지는 빛기둥
+  ico(VIOL, 'viol', {
+    light: (g) => (poly(g, [[-6, -14], [6, -14], [15, 46], [-15, 46]]), g.fill(), [-1, 1].forEach((m) => (poly(g, [[m * 13, -6], [m * 16, -7], [m * 31, 44], [m * 25, 45]]), g.fill()))),
+    gold: (g) => { star(g, 0, -17, 29, 6), g.fill(), star(g, 0, -17, 17, 5, 4, Math.PI / 4), g.fill(), ring(g, 0, -17, 21), (g.lineWidth = 3), g.stroke(); },
+  }, { gems: [[0, -17, 6, 8]], pattern: 1 }),
+  // 스타스톰: 관통 표창
+  ico(TEAL, 'teal', {
+    light: (g) => at(g, 0, 0, -0.62, () => (taper(g, -58, 8, 0, 11), g.fill(), taper(g, -46, 0, -11, 4), g.fill(), taper(g, -46, 0, 11, 4), g.fill(), taper(g, 10, 54, 0, 4), g.fill())),
+    second: (g) => (star(g, 9, -7, 35, 8, 4, 0.32), g.fill(), erase(g, () => (ring(g, 9, -7, 5), g.fill()))),
+    gold: (g) => (ring(g, 9, -7, 9.5), (g.lineWidth = 5), g.stroke()),
+  }, { gems: [[9, -7, 5, 5]] }),
+  // 유성 표창: 꼬리를 끄는 커다란 별
+  ico(TEAL, 'teal', {
+    light: (g) => { for (const [d, L, w] of [[0, 78, 20], [-14, 58, 9], [14, 58, 9]]) at(g, 12, 12, -0.785, () => (poly(g, [[d - w / 2, 0], [d * 1.5, -L], [d + w / 2, 0]]), g.fill())); },
+    second: (g) => (star(g, 9, 9, 33, 11, 6, 0.2), g.fill()),
+    gold: (g) => (star(g, 9, 9, 20, 6, 6, 0.2), g.fill(), ring(g, 9, 9, 13), (g.lineWidth = 3.4), g.stroke()),
+  }, { gems: [[9, 9, 6, 6]] }),
+  // 섀도우스트라이커: 그림자 이동
+  ico(ROSE, 'rose', {
+    plate: (g) => hood(g, 9, 2, 40),
+    light(g) { eyes(g, 9, 1, 52); wake(g, [[-46, -14, -17, 7], [-47, -20, 2, 9], [-46, -18, 21, 7]]); },
+  }, { cloth: [1.1, 0.24], glow: 1.7 }),
+  // 그림자 처형
+  ico(ROSE, 'rose', {
+    light: (g) => { at(g, 0, 0, 0.79, () => (taper(g, -50, 50, 0, 9), g.fill())), at(g, 0, 0, -0.79, () => (taper(g, -44, 44, 0, 5), g.fill())); },
+    second: (g) => at(g, 0, -12, Math.PI, () => blade(g, 52, 8)),
+    gold: (g) => at(g, 0, -14, Math.PI, () => hilt(g, 8, 18)),
+  }, { gems: [[0, -13, 5, 6]] }),
+  // 집합: 네 방향에서 가운데 별로 모인다
+  ico(AMBER, 'amber', {
+    light: (g) => [0, 1, 2, 3].forEach((i) => at(g, 0, 0, (i * Math.PI) / 2 + Math.PI / 4, () => (line(g, 6, [-9, -37], [0, -27], [9, -37]), line(g, 4, [-6, -47], [0, -41], [6, -47])))),
+    gold: (g) => (star(g, 0, 0, 27, 7), g.fill(), ring(g, 0, 0, 17), (g.lineWidth = 3.4), g.stroke()),
+  }, { gems: [[0, 0, 7, 7]], pattern: 2 }),
+  // 귀환: 빛의 문
+  ico(BLUE, 'blue', {
+    gold: (g) => { g.beginPath(), g.moveTo(-24, 30), g.lineTo(-24, -6), g.arc(0, -6, 24, Math.PI, 0), g.lineTo(24, 30), (g.lineWidth = 7), (g.lineJoin = 'round'), g.stroke(), line(g, 7, [-33, 33], [33, 33]), star(g, 0, -31, 10, 3), g.fill(); },
+    light: (g) => (poly(g, [[0, -20], [15, -1], [6, -1], [6, 25], [-6, 25], [-6, -1], [-15, -1]]), g.fill()),
+  }, { pattern: 2 }),
+  // 금화
+  { w: 96, h: 96, px: 2, fine: 3, soft: 2, D: 0.3, k: 1.05, floor: 24, puff: 0.1, ring: 1, tint: AMBER, hot: HOT.amber, gold: [1.3, 0.15], bloom: 0.08, exp: 1.2, draw: { plate: (g) => (ring(g, 0, 0, 40), g.fill()), gold: (g) => (star(g, 0, 0, 25, 7), g.fill()) } },
+  // 영혼
+  ico(AMBER, 'amber', {
+    light: (g) => (flame(g, 0, 0, 1), erase(g, () => [-1, 1].forEach((m) => (g.beginPath(), g.ellipse(m * 8, 7, 3.6, 5.4, m * 0.3, 0, 7), g.fill())))),
+    gold: (g) => (ring(g, 0, 0, 41), (g.lineWidth = 6), g.stroke()),
+  }, { light: 0.16, bloom: 0.4 }),
+  // 원판
+  ico(VIOL, 'viol', {
+    gold(g) { ring(g, 0, 0, 39), (g.lineWidth = 7), g.stroke(), ring(g, 0, 0, 12), (g.lineWidth = 5), g.stroke(); for (let i = 0; i < 7; i++) at(g, 0, 0, (i / 7) * Math.PI * 2, () => line(g, 3.4, [0, -13], [0, -37])); },
+    light(g) { for (let i = 0; i < 7; i++) { const a = ((i + 0.5) / 7) * Math.PI * 2; ring(g, Math.sin(a) * 26, -Math.cos(a) * 26, 5.4), g.fill(); } },
+  }, { gems: [[0, 0, 8, 8]] }),
+  // 균열
+  ico(VIOL, 'viol', {
+    light(g) { poly(g, [[2, -43], [9, -20], [5, -14], [14, 4], [8, 10], [3, 43], [-6, 18], [-2, 12], [-13, -6], [-6, -12]]), g.fill(); for (const [r, a, b] of [[30, -0.9, 0.7], [30, 2.2, 3.9]]) g.beginPath(), g.arc(0, 0, r, a, b), (g.lineWidth = 3.6), (g.lineCap = 'round'), g.stroke(); },
+    second: (g) => [[-30, -22, -0.7, 15], [31, 21, 2.4, 15], [27, -29, 0.8, 11], [-27, 30, -2.4, 11]].forEach(([x, y, a, L]) => at(g, x, y, a, () => (poly(g, [[0, -L], [L * 0.45, 0], [0, L * 0.6], [-L * 0.45, 0]]), g.fill()))),
+  }, { glow: 1.9, light: 0.05, bloom: 0.4, hot: [0.85, 0.5, 1.2] }),
+  // 강화: 방어, 공격, 회복, 이동
+  ico(BLUE, 'blue', { second: (g) => (buckler(g, 0, -1, 0.9), g.fill()), gold: (g) => (buckler(g, 0, -1, 0.95), (g.lineWidth = 7), (g.lineJoin = 'round'), g.stroke()), light: (g) => (star(g, 0, -2, 17, 5), g.fill()) }, { steel: [0.6, 0.08], light: 0.2 }),
+  ico(RED, 'red', { second: (g) => at(g, 0, 13, 0, () => blade(g, 54, 8.5)), gold: (g) => at(g, 0, 14, 0, () => hilt(g, 8.5, 17)), light: (g) => [-1, 1].forEach((m) => at(g, m * 23, 12, m * 0.2, () => (poly(g, [[-4, 0], [0, -34], [4, 0], [0, 10]]), g.fill()))) }),
+  ico(GREEN, 'green', { light: (g) => (heart(g, 0, 2, 0.98), erase(g, () => (line(g, 9, [0, -10], [0, 14]), line(g, 9, [-12, 2], [12, 2])))), gold: (g) => (line(g, 5, [0, -9], [0, 13]), line(g, 5, [-11, 2], [11, 2])) }, { light: 0.15 }),
+  ico(TEAL, 'teal', { gold: (g) => (chev(g, 5, 0, 1.6, 9), chev(g, 25, 0, 1.6, 9)), light: (g) => (wake(g, [[-46, -8, -18, 6], [-48, -4, 0, 8], [-46, -8, 18, 6]])) }),
+];
+ICONS.forEach((q, i) => (PARTS['ico' + i] = q));
+SHEETS.icons = { parts: ICONS.map((q, i) => 'ico' + i), cols: 5, cell: [160, 160], quality: 0.9 };
+
+// ---------------------------------------------------------------- 조작판: 474 x 92. 싸움터를 가리지 않게 한 줄로 낮게 깐다. 자리는 js/hud.js 의 build 와 짝을 이룬다
+const CX = (x) => x - 237, CY = (y) => y - 46;
+const socket = (g, x, y, w, h, c, lw, out = lw / 2 + 0.3) => { cut(g, CX(x) - out, CY(y) - out, w + out * 2, h + out * 2, c + out * 0.6), (g.lineWidth = lw), (g.lineJoin = 'round'), g.stroke(); };
+PARTS.console = {
+  w: 474, h: 92, px: 3, fine: 1.5, soft: 2, D: 0.2, k: 0.42, floor: 20, puff: 0.04, ring: 0, tint: [0.05, 0.016, 0.17], hot: HOT.viol, glow: 0.02, gold: [1.5, 0.08], bloom: 0.08, top: 0.8, exp: 1.15,
+  discs: [{ x: CX(48), y: CY(46), r: 41, z: 0.08, k: 0.46, D: 0.32, floor: 20 }, { x: CX(300), y: CY(36), r: 23.5, z: 0.02, k: 0.26, D: 0.14, floor: 20 }, ...[0, 1, 2].map((i) => ({ x: CX(356 + 42 * i), y: CY(28), r: 20.5, z: 0.015, k: 0.22, D: 0.14, floor: 20 }))],
+  gems: [[CX(467), 0, 4, 6], [CX(329), CY(46), 3.4, 6]],
+  draw: {
+    plate: (g) => (poly(g, [[-186, -41], [220, -41], [232, -29], [232, 28], [220, 41], [-186, 41]]), g.fill()),
+    gold(g) {
+      socket(g, 104, 12, 48, 48, 3, 3.6), socket(g, 162, 10, 52, 52, 4, 4), socket(g, 224, 12, 48, 48, 3, 3.6), socket(g, 104, 68, 214, 11, 2, 2.8);
+      line(g, 1.6, [CX(329), CY(14)], [CX(329), CY(38)]), line(g, 1.6, [CX(329), CY(54)], [CX(329), CY(78)]);
+    },
+  },
+};
+SHEETS.console = { parts: ['console'], quality: 0.92 };
+
+// ---------------------------------------------------------------- 홈: 양옆 판, 메달, 상대 고르기, 위쪽 시간표
+PARTS.panel = {
+  w: 372, h: 252, px: 2, fine: 2, soft: 2, D: 0.3, k: 1.05, floor: 20, puff: 0.05, ring: 1, tint: [0.04, 0.012, 0.14], hot: HOT.viol, glow: 0.015, gold: [1.5, 0.07], bloom: 0.08, top: 0.7, exp: 1.15,
+  gems: [[-172, 0, 7, 11], [172, 0, 7, 11], [0, -114, 11, 7], [0, 114, 11, 7]],
+  draw: {
+    plate: (g) => (poly(g, [[-172, -96], [-152, -114], [152, -114], [172, -96], [172, 96], [152, 114], [-152, 114], [-172, 96]]), g.fill()),
+    gold(g) { taper(g, -140, 140, -52, 3.4), g.fill(), star(g, 0, -52, 9, 2.4), g.fill(); for (const x of [-1, 1]) for (const y of [-1, 1]) star(g, x * 146, y * 91, 7, 2), g.fill(); },
+  },
+};
+SHEETS.panel = { parts: ['panel'] };
+const medal = (glyph) => ({ w: 56, h: 56, px: 4, fine: 2, soft: 2, D: 0.24, k: 0.62, floor: 20, puff: 0.08, ring: 0, tint: VIOL, hot: HOT.viol, glow: 0.16, gold: [1.5, 0.1], bloom: 0.1, draw: { plate: (g) => (ring(g, 0, 0, 24), g.fill()), gold: glyph } });
+PARTS.medal0 = medal((g) => (line(g, 4.6, [0, -9], [0, 9]), line(g, 4.6, [-9, 0], [9, 0])));
+PARTS.medal1 = medal((g) => { g.beginPath(), g.arc(0, -4.5, 6, -2.9, 0.75), g.quadraticCurveTo(0, 2, 0, 4), (g.lineWidth = 4.2), (g.lineCap = 'round'), g.stroke(), ring(g, 0, 10, 2.6), g.fill(); });
+PARTS.medal2 = medal((g) => { for (let i = 0; i < 8; i++) at(g, 0, 0, (i * Math.PI) / 4, () => (poly(g, [[-2.8, -7], [-2, -12.5], [2, -12.5], [2.8, -7]]), g.fill())); ring(g, 0, 0, 7), (g.lineWidth = 4.4), g.stroke(); });
+SHEETS.medals = { parts: ['medal0', 'medal1', 'medal2'], cols: 3 };
+const chip = (w, h, on) => ({ w, h, px: 3, fine: 2, soft: 2, D: 0.2, k: 0.46, floor: on ? 21 : 20, puff: 0.05, ring: 0, tint: on ? [0.1, 0.025, 0.42] : [0.03, 0.01, 0.1], hot: HOT.viol, glow: on ? 0.2 : 0.02, bloom: 0.1, exp: 1.15, draw: { plate: (g) => (poly(g, [[-w / 2 + 4, 0], [-w / 2 + 13, -h / 2 + 5], [w / 2 - 13, -h / 2 + 5], [w / 2 - 4, 0], [w / 2 - 13, h / 2 - 5], [-w / 2 + 13, h / 2 - 5]]), g.fill()) } });
+(PARTS.tab0 = chip(132, 46, false)), (PARTS.tab1 = chip(132, 46, true));
+SHEETS.tabs = { parts: ['tab0', 'tab1'], cols: 1 };
+const plaque = (o) => ({ w: 150, h: 32, px: 4, fine: 2, soft: 2, D: 0.16, k: 0.27, floor: 20, puff: 0.04, ring: 0, tint: [0.045, 0.014, 0.16], hot: HOT.viol, glow: 0.04, bloom: 0.08, exp: 1.15, gold: [1.6, 0.08], discs: [{ x: -59, y: 0, r: 13.6, z: 0.03, k: 0.2, D: 0.18, floor: 20 }], draw: { plate: (g) => (cut(g, -60, -11.5, 132, 23, 5), g.fill()) }, ...o });
+/** 위쪽 점수판: 460 x 56. 가운데 시계, 그 옆 처치 수, 바깥에 이름과 타워. 자리는 css/style.css 의 .crest 와 짝을 이룬다 */
+PARTS.score = {
+  w: 460, h: 56, px: 3, fine: 1.5, soft: 2, D: 0.2, k: 0.42, floor: 20, puff: 0.04, ring: 0, tint: [0.05, 0.016, 0.17], hot: HOT.viol, glow: 0.02, gold: [1.5, 0.08], bloom: 0.08, top: 0.8, exp: 1.15,
+  gems: [[-44, 0, 3.6, 6.4], [44, 0, 3.6, 6.4]],
+  draw: {
+    plate: (g) => (poly(g, [[-224, 0], [-211, -24], [211, -24], [224, 0], [211, 24], [-211, 24]]), g.fill()),
+    gold(g) { cut(g, -44, -19, 88, 38, 7), (g.lineWidth = 2.8), (g.lineJoin = 'round'), g.stroke(); for (const s of [-1, 1]) line(g, 1.5, [s * 84, -13], [s * 84, 13]); },
+  },
+};
+SHEETS.score = { parts: ['score'], quality: 0.92 };
+/** 타워 표시: 위 줄은 길의 타워와 쌍둥이, 아래 줄은 본진 타워. 왼쪽부터 푸른 편, 붉은 편, 무너진 모습 */
+const fort = (t, big) => ({
+  w: 44, h: 48, px: 4, fine: 2, soft: 1, D: 0.16, k: 0.17, floor: 21, puff: 0.12, ring: 0, tint: [[0.03, 0.12, 0.62], [0.62, 0.03, 0.04], [0.05, 0.045, 0.075]][t], hot: [HOT.blue, HOT.red, HOT.viol][t], glow: t < 2 ? 0.75 : 0, gold: [1.5, 0.08], bloom: 0.1, exp: t < 2 ? 1.5 : 0.8,
+  draw: t > 1 ? {
+    plate: (g) => (poly(g, big ? [[-20, 22], [20, 22], [19, 16], [15, 14], [14, 7], [10, 3], [8, 8], [5, 2], [1, 6], [-3, -3], [-7, 1], [-9, 8], [-13, 6], [-16, 14], [-19, 16]] : [[-14, 22], [14, 22], [13, 17], [9, 15], [8, 6], [4, 1], [1, 6], [-3, -3], [-6, 3], [-9, 3], [-9, 15], [-13, 17]]), g.fill()),
+  } : {
+    plate(g) {
+      if (!big) return poly(g, [[-13, 22], [13, 22], [13, 17], [9, 14.5], [7.5, -4], [12.5, -9], [12.5, -20], [7.4, -20], [7.4, -15], [2.8, -15], [2.8, -20], [-2.8, -20], [-2.8, -15], [-7.4, -15], [-7.4, -20], [-12.5, -20], [-12.5, -9], [-7.5, -4], [-9, 14.5], [-13, 17]]), g.fill();
+      poly(g, [[-20.5, 22], [20.5, 22], [20.5, 17], [18, 14.5], [18, -1], [20, -5], [14.5, -17], [9, -5], [10, 0], [8, 3], [7, -3], [11, -9], [7, -14], [4, -14], [0, -23], [-4, -14], [-7, -14], [-11, -9], [-7, -3], [-8, 3], [-10, 0], [-9, -5], [-14.5, -17], [-20, -5], [-18, -1], [-18, 14.5], [-20.5, 17]]), g.fill();
+    },
+    gold(g) { if (big) line(g, 2.6, [-17, 16], [17, 16]), line(g, 2.2, [-17, -3.4], [-12, -3.4]), line(g, 2.2, [17, -3.4], [12, -3.4]), star(g, 0, 6, 7, 2), g.fill(); else line(g, 2.2, [-9.5, 16], [9.5, 16]), line(g, 2.2, [-10, -9], [10, -9]); },
+  },
+});
+for (const t of [0, 1, 2]) (PARTS['fort' + t] = fort(t, false)), (PARTS['core' + t] = fort(t, true));
+SHEETS.forts = { parts: ['fort0', 'fort1', 'fort2', 'core0', 'core1', 'core2'], cols: 3, quality: 0.95 };
+(PARTS.until0 = plaque({})), (PARTS.until1 = plaque({ tint: [0.36, 0.11, 0.01], floor: 21, hot: HOT.amber, glow: 0.22 }));
+SHEETS.until = { parts: ['until0', 'until1'], cols: 1 };
+
+// ---------------------------------------------------------------- 유닛 위의 체력과 탄창. 자리는 js/view.js 의 BAR 와 짝을 이룬다
+/** 체력: 132 x 24. 금테 홈과 양 끝의 보석. 위에서부터 빈 홈, 금, 파랑, 빨강, 보라, 방벽. 그릴 때 채운 그림을 체력만큼만 잘라 빈 홈 위에 얹는다 */
+const vial = (tint, hot, full = true) => ({
+  w: 132, h: 24, px: 4, fine: 2, soft: 2, D: 0.13, k: 0.165, floor: full ? 21 : 20, puff: full ? 0.1 : 0, ring: 0, tint, hot, glow: full ? 0.5 : 0.01, gold: [1.5, 0.08], bloom: 0.08, exp: full ? 1.45 : 1.15, gemc: 1, gemz: 0.06,
+  gems: [[-60, 0, 4.2, 6.6], [60, 0, 4.2, 6.6]],
+  draw: { plate: (g) => (poly(g, [[-59, 0], [-53, -7], [53, -7], [59, 0], [53, 7], [-53, 7]]), g.fill()) },
+});
+[[[0.03, 0.01, 0.09], HOT.viol, false], [[0.95, 0.36, 0.03], HOT.amber], [[0.04, 0.15, 0.8], HOT.blue], [[0.8, 0.045, 0.04], HOT.red], [[0.26, 0.05, 0.85], HOT.viol], [[0.5, 0.66, 0.9], [0.8, 0.95, 1]]].forEach((a, i) => (PARTS['vial' + i] = vial(...a)));
+SHEETS.vials = { parts: [0, 1, 2, 3, 4, 5].map((i) => 'vial' + i), cols: 1, quality: 0.95 };
+/** 레벨 메달과 탄: 36 x 24. 메달(아군, 조종하는 유닛, 적), 빈 탄 자리, 찬 탄, 바닥난 탄 자리 */
+const stud = (o) => ({ w: 36, h: 24, px: 4, fine: 2, soft: 2, D: 0.13, k: 0.17, floor: 20, puff: 0.05, ring: 0, tint: [0.045, 0.014, 0.16], hot: HOT.viol, glow: 0.03, gold: [1.5, 0.08], bloom: 0.08, exp: 1.2, gemz: 0.05, draw: {}, ...o });
+const coin = { plate: (g) => (ring(g, 0, 0, 10.4), g.fill()) }, seat = { plate: (g) => (dia(g, 0, 0, 16.5, 8.4), g.fill()) };
+(PARTS.stud0 = stud({ draw: coin, tint: [0.02, 0.05, 0.24] })), (PARTS.stud1 = stud({ draw: coin, tint: [0.26, 0.09, 0.01], hot: HOT.amber, glow: 0.12 })), (PARTS.stud2 = stud({ draw: coin, tint: [0.24, 0.012, 0.02] }));
+(PARTS.stud3 = stud({ draw: seat, puff: 0 })), (PARTS.stud4 = stud({ gems: [[0, 0, 15, 7.4]], gemc: 1, tint: [0.96, 0.26, 0.022], hot: [1.5, 0.62, 0.1], exp: 1.5, bloom: 0.16 })), (PARTS.stud5 = stud({ draw: seat, floor: 21, puff: -0.02, tint: [0.5, 0.02, 0.02], hot: HOT.red, glow: 0.35 }));
+SHEETS.studs = { parts: [0, 1, 2, 3, 4, 5].map((i) => 'stud' + i), cols: 3, quality: 0.95 };

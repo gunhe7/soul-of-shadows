@@ -236,11 +236,15 @@ void Match::got(const Json &m) {
     if (v || (ph != "over" && ph != "end")) { // 다시 겨룰 때, 늦게 온 지난 판의 모습은 버린다
       const auto s = std::make_shared<Seen>(Seen::of(m["v"]));
       if (s->u.size() != TEAM * 2 || s->b.size() != D.towers.size()) return;
+      s->mend(p);
       snaps.push_back({nowMs(), s});
       if (!v) v = s;
     }
   } else if (k == "e") {
-    if (v) hear(m["e"].arr); else early.insert(early.end(), m["e"].arr.begin(), m["e"].arr.end());
+    vector<Json> l = m["e"].arr;
+    std::erase_if(l, [](Json &e) { return !fair(e); });
+    if (l.size() > 400) l.resize(400);
+    if (v) hear(l); else if (early.size() < 400) early.insert(early.end(), l.begin(), l.end());
   }
   if (k == "again" && mode != "ranked") again[1 - p] = true, rematch();
 }

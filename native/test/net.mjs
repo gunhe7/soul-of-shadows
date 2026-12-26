@@ -10,7 +10,7 @@ import { startNames } from './names.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), BUILD = path.join(HERE, '../build'), FAKE = path.join(HERE, '../../../four-shadows/tools/fake-firebase.mjs');
 const { startFake } = await import(pathToFileURL(FAKE));
 const args = process.argv.slice(2), si = args.indexOf('--shots'), shots = si >= 0 ? args.splice(si, 2)[1] : '';
-const cloud = await startFake(), names = await startNames();
+const cloud = await startFake(), names = await startNames(0, args.includes('비틀기') ? 0.5 : 0);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms)), kids = new Set();
 process.on('exit', () => kids.forEach((p) => p.kill()));
 let bad = 0, now = '';
@@ -75,6 +75,14 @@ const TESTS = {
     ok('전적이 서버에도 남는다', doc('logs/').length >= 1);
     return [a, b, again];
   },
+  /** 서로 엉뚱한 말을 보낸다. 겨루는 내내 멈추지 않아야 한다 */
+  async 비틀기() {
+    const go = ['click [data-do=play]', 'until #modes', 'wait 0.4', 'click #modes .mode-card:nth-child(2)', 'until body[data-screen=match]', 'until #prep', 'wait 0.5', 'click #prep .btn.gold', 'wait 12'], keys = ['W', 'D', 'S', 'A', 'W', 'D'].flatMap((k) => [`down Key${k}`, 'wait 2', 'tap KeyQ', 'wait 2', 'stat', `up Key${k}`, 'tap KeyB', 'wait 0.7']);
+    const a = play('A', [...go, ...keys, 'quit'], { save: { name: '하늘' } }), b = play('B', ['wait 1.5', ...go, ...keys, 'quit'], { save: { name: '바다' } });
+    const codes = await Promise.all([a.done, b.done]);
+    ok('엉뚱한 말을 받아도 멈추지 않는다', codes.every((c) => !c) && [a, b].every((g) => /끝\s*$/.test(g.log()) || said(g, '판').length >= 6), `${codes} / ${said(a, '판').length} ${said(b, '판').length}`);
+    return [a, b];
+  },
   /** 빠른 대전: 기다리는 사람과 이어진다 */
   async 빠른() {
     const go = ['click [data-do=play]', 'until #modes', 'wait 0.4', 'click #modes .mode-card:nth-child(2)', 'wait 0.5', 'text #pill', 'until body[data-screen=match]', 'until #prep', 'wait 1', 'click #prep .btn.gold', 'wait 12', 'stat'];
@@ -86,7 +94,7 @@ const TESTS = {
   },
 };
 for (const [n, f] of Object.entries(TESTS)) {
-  if (args.length && !args.includes(n)) continue;
+  if (args.length ? !args.includes(n) : n === '비틀기') continue;
   console.log(`— ${n}`), (now = 1 + Object.keys(TESTS).indexOf(n));
   const t = Date.now(), was = bad, games = await f();
   console.log(`  ${((Date.now() - t) / 1000).toFixed(0)}초`);

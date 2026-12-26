@@ -48,3 +48,75 @@ Seen Seen::of(const Json &j) {
   if (r.size()) s.rf = {r[0].i(), r[1].n(), r[2].n(), r[3].n(), r[4].i(-1)};
   return s;
 }
+
+// ------------------------------------------------ 상대의 컴퓨터에서 온 것은 그대로 믿지 않는다. 번호는 모두 표 안에, 자리는 모두 땅 근처에 있게 한다
+static void keep(double &x, double lo, double hi) { x = x >= lo ? std::min(x, hi) : lo; } // 수가 아닌 것(NaN)은 lo 가 된다
+static void keep(int &x, int lo, int hi) { x = std::clamp(x, lo, hi); }
+template <class T> static void cut(vector<T> &l, size_t n) { if (l.size() > n) l.erase(l.begin() + (ptrdiff_t)n, l.end()); }
+constexpr double EDGE = 200;
+void Seen::mend(int me_) {
+  p = me_, keep(t, 0, 1e6), keep(c, 0, 1e6), keep(wave, 0, 1e4), keep(win, -1, 1);
+  for (int i = 0; i < 2; i++) { if (names[i].size() > 80) names[i] = "상대"; keep(kills[i], 0, 9999); for (double &b : bn[i]) keep(b, 0, 999); }
+  keep(fate.in, 0, 9999), keep(fate.k, -1, (int)D.fates.size() - 1), keep(fate.spin, 0, 60);
+  for (double &x : fx) keep(x, 0, 999);
+  cut(me.bag, BAG), keep(me.gold, 0, 1e7), keep(me.sel, 0, TEAM - 1), keep(me.fly, 0, 60), keep(me.so, 0, 999), keep(me.last, -1, TEAM - 1), keep(me.ral, 0, 60), keep(me.cost, 0, 1e6), keep(me.v, 0, 40);
+  for (double &x : me.sp) keep(x, 0, 999);
+  cut(u, TEAM * 2);
+  for (int i = 0; i < (int)u.size(); i++) {
+    UnitSeen &q = u[(size_t)i];
+    q.id = i, q.p = i / TEAM, q.slot = i % TEAM, cut(q.o, SLOTS), keep(q.lv, 1, 30), keep(q.cs, 0, 99999), keep(q.sk[0], 0, 3), keep(q.sk[1], 0, 3), keep(q.fr, 0, 99);
+    for (int &k : q.kda) keep(k, 0, 9999);
+    keep(q.max, 1, 1e6), keep(q.hp, 0, 1e6), keep(q.xp, 0, 1), keep(q.down, 0, 999), keep(q.x, -EDGE, EDGE), keep(q.z, -EDGE, EDGE), keep(q.yaw, -100, 100), keep(q.mx, -60, 60), keep(q.mz, -60, 60);
+    keep(q.cd[0], 0, 999), keep(q.cd[1], 0, 999), keep(q.sh, 0, 1e6), keep(q.sil, 0, 99), keep(q.rec, 0, 99), keep(q.hop, -1, 1), keep(q.am, 0, 99), keep(q.ga, 0, 1);
+  }
+  cut(mm, 1500), mm.resize(mm.size() / 3 * 3), cut(m, 400), cut(w, 8), cut(s, 400), cut(po, D.posts.size());
+  for (int &x : mm) keep(x, -200, 200);
+  std::erase_if(m, [](const MobSeen &q) { return q.id < 100; });
+  for (MobSeen &q : m) keep(q.p, 0, 1), keep(q.type, 0, 3), keep(q.x, -EDGE, EDGE), keep(q.z, -EDGE, EDGE), keep(q.yaw, -100, 100), keep(q.hp, 0, 100), keep(q.kind, 0, TEAM - 1);
+  std::erase_if(w, [](const WildSeen &q) { return q.id < 30 || q.id >= 100; });
+  for (WildSeen &q : w) keep(q.kind, 0, (int)D.beasts.size() - 1), keep(q.x, -EDGE, EDGE), keep(q.z, -EDGE, EDGE), keep(q.yaw, -100, 100), keep(q.max, 1, 1e6), keep(q.hp, 0, q.max), keep(q.hop, -1, 1);
+  for (ShotSeen &q : s) { keep(q.p, 0, 2), keep(q.x, -EDGE, EDGE), keep(q.z, -EDGE, EDGE), keep(q.yaw, -100, 100); if (q.kind.size() > 16) q.kind.clear(); }
+  for (TowerSeen &q : b) keep(q.max, 1, 1e6), keep(q.hp, 0, q.max), keep(q.to, -1, 1 << 30), keep(q.shield, 0, 1e6);
+  for (PostSeen &q : po) keep(q.own, -1, 1), keep(q.by, -1, 1), keep(q.k, 0, 100);
+  keep(rf.st, 0, 2), keep(rf.x, -EDGE, EDGE), keep(rf.z, -EDGE, EDGE), keep(rf.left, 0, 9999), keep(rf.kind, rf.st == 2 ? 0 : -1, (int)D.beasts.size() - 1);
+}
+bool fair(Json &e) {
+  if (e.kind != Json::Obj) return false;
+  const string k = e["k"].str;
+  const auto one = [&](std::initializer_list<const char *> l) { for (const char *n : l) if (k == n) return true; return false; };
+  const bool fated = one({"card", "spin", "fate"}), spot = one({"take", "siege", "warp"}), orb = one({"draw", "merge", "equip", "off", "sell", "armed"});
+  const int most = (fated ? (int)D.fates.size() : spot ? (int)D.posts.size() : (int)D.beasts.size()) - 1;
+  for (auto &[n, v] : e.obj) {
+    if (v.kind == Json::Str) { if (v.str.size() > 200) return false; continue; }
+    if (v.kind == Json::Arr) { if (v.arr.size() > 40) return false; continue; }
+    if (v.kind != Json::Num) continue;
+    const auto in = [&, &x = v.num](double lo, double hi) { keep(x, lo, hi), x = std::trunc(x); };
+    if (n == "id") in(-1, 1 << 30);
+    else if (n == "by") in(-1, 1 << 30), v.num = v.num < TEAM * 2 ? v.num : -1;
+    else if (n == "p") in(0, one({"zone", "boom", "fate", "puff", "ping", "chip"}) ? 2 : 1);
+    else if (n == "i") in(0, most);
+    else if (n == "slot" || n == "from" || (n == "to" && k == "soul")) in(0, TEAM - 1);
+    else if (n == "b") in(0, (double)D.boons.size() - 1);
+    else if (n == "lane") in(-1, (double)D.laneNames.size() - 1);
+    else if (n == "type") in(0, 3);
+    else if (n == "c") in(0, 2);
+    else if (n == "l") in(1, 30);
+    else if (n == "n" && k == "equip") in(0, SLOTS - 1);
+    else if (n == "win" || n == "o") in(-1, 1);
+    else if (n == "t" || n == "r" || n == "arc") keep(v.num, 0, 60);
+    else keep(v.num, n == "x" || n == "z" || n == "x0" || n == "z0" || n == "x1" || n == "z1" || n == "tx" || n == "tz" ? -EDGE : -1e6, n[0] == 'x' || n[0] == 'z' || n[0] == 't' ? EDGE : 1e6);
+  }
+  if (orb && orbOf(e["t"].str) < 0) return false;
+  if (k == "equip" && e["back"].kind == Json::Str && orbOf(e["back"].str) < 0) return false;
+  if (k == "zap") { if (e["pts"].arr.empty()) return false; }
+  const auto unit = [](const Json &j) { return j.kind == Json::Num && j.num >= 0 && j.num < TEAM * 2; };
+  for (const Json &two : e["mx"].arr) if (!unit(two[0]) || !unit(two[1])) return false;
+  if (k == "fate") for (const Json &j : e["ids"].arr) if (!unit(j)) return false;
+  if (k == "fall" && e["lane"].i(-1) < 0 && !e["core"] && !e["twin"]) return false;
+  if (one({"die", "back", "warp", "slash", "cast", "fire", "fall", "soul", "rise", "push", "shade", "cut", "flash"}) && !(e.has("x") && e.has("z"))) return false;
+  if (one({"count", "fight", "end", "over", "no", "merge", "draw", "sell", "omen", "ping", "boom", "cone", "zone", "card", "spin", "fate", "unmix", "wave", "siege", "take", "seal", "spire", "chip", "puff", "soul", "gold"})) return true;
+  const int id = e["id"].i(-1);
+  if (one({"aim", "tshot", "fall"})) return id >= 10 && id < 10 + (int)D.towers.size();
+  if (one({"hit", "daze", "freeze", "hush", "root", "crack", "clone", "hop", "will", "fade", "mdie", "bact", "bdie", "breach", "heat", "pull", "thud"})) return id >= 0;
+  return id >= 0 && id < TEAM * 2;
+}

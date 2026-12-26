@@ -36,6 +36,9 @@ struct Seen {
   vector<PostSeen> po;
   struct { int st = 0; double x = 0, z = 0, left = 0; int kind = -1; } rf;
   static Seen of(const Json &j);
+  void mend(int me);
 };
+/** 상대의 컴퓨터에서 온 소식을 손본다. 쓸 수 없으면 false */
+bool fair(Json &e);
 using SeenP = std::shared_ptr<const Seen>;
 vector<OrbAt> orbsOf(const Json &j);

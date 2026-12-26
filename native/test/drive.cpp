@@ -20,11 +20,12 @@ static vector<int16_t> heard;
 static bool hearing = false, muffled = (Audio::deaf = true, Audio::tap = [](const float *d, int n) { std::lock_guard<std::mutex> l(ear); if (hearing) for (int i = 0; i < n * 2; i++) heard.push_back((int16_t)std::lround(clampd(d[i], -1, 1) * 32767)); }, true);
 #include "../src/server.hpp"
 #include "../src/peer.hpp"
+#include "../src/rtc.hpp"
 #include "../src/play.hpp"
 /** SOUL_CLOUD = 시험용 기록 서버, SOUL_PEER = 시험용 이름표 서버의 주소 (http://127.0.0.1:포트). 없으면 인터넷 없이 돈다 */
 static bool apart = [] {
   const char *c = getenv("SOUL_CLOUD"), *p = getenv("SOUL_PEER");
-  Cloud::cfg.reset(), Net::names.reset();
+  Cloud::cfg.reset(), Net::names.reset(), Net::helpers = {};
   if (c) Cloud::cfg = Cloud::Setting{"fake", "fake", c, c, c, 4000, 300};
   if (p) Net::names = Net::Server{p, "ws" + string(p).substr(4)};
   return true;

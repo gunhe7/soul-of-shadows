@@ -34,7 +34,25 @@ function line(sock, hear, gone) {
   return { send: (m) => frame(1, Buffer.from(JSON.stringify(m))), close: () => sock.destroy() };
 }
 
-export function startNames(port = 0) {
+/** 말의 값 몇 개를 엉뚱한 것으로 바꾼다. 나쁜 마음을 먹은 상대가 보낼 만한 것들이다 */
+const ODD = [-1, 5, 10, 99, 1e9, -1e9, 1e308, 0.5, null, '', '없는것', [], {}, [[]], true, 'x'.repeat(300)];
+function twist(m, rate) {
+  if (Math.random() > rate || !m || typeof m !== 'object') return m;
+  const c = structuredClone(m);
+  for (let n = 1 + Math.floor(Math.random() * 4); n--;) {
+    let o = c;
+    for (let d = 0; d < 7; d++) {
+      const keys = Object.keys(o), key = keys[Math.floor(Math.random() * keys.length)];
+      if (key === undefined) break;
+      if (o[key] && typeof o[key] === 'object' && Math.random() < 0.85) { o = o[key]; continue; }
+      if (d < 2) break; // 연결이 쓰는 번호와 말의 종류는 그대로 둔다
+      if (Math.random() < 0.12) delete o[key]; else o[key] = ODD[Math.floor(Math.random() * ODD.length)];
+      break;
+    }
+  }
+  return c;
+}
+export function startNames(port = 0, twisted = 0) {
   const wires = new Map();
   const people = new Map(), late = []; // 이름 -> { token, line }, 받을 사람이 아직 없는 말
   const log = [];
@@ -52,7 +70,7 @@ export function startNames(port = 0) {
       const key = q.get('key'), w = wires.get(key) || {};
       wires.set(key, w);
       const mine = q.get('side'), yours = mine === 'a' ? 'b' : 'a';
-      w[mine] = line(sock, (m) => w[yours]?.send(m), () => { wires.delete(key), w[yours]?.close(); });
+      w[mine] = line(sock, (m) => w[yours]?.send(twisted ? twist(m, twisted) : m), () => { wires.delete(key), w[yours]?.close(); });
       if (w[yours]) w.a.send({ t: 'open' }), w.b.send({ t: 'open' });
       return;
     }

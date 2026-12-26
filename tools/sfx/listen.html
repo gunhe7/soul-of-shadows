@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>효과음 듣기</title>
+<style>
+:root { color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 32px 40px 60px; background: #0c0818; color: #e6dcf7; font: 15px/1.5 "Malgun Gothic", sans-serif; }
+h1 { margin: 0 0 4px; font-size: 24px; color: #f1d9a0; }
+p { margin: 0 0 20px; color: #a99cc4; }
+h2 { margin: 28px 0 10px; padding-bottom: 6px; border-bottom: 1px solid #4a3a6e; font-size: 16px; color: #d9c2ff; }
+.list { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+button { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 9px 12px; border: 1px solid #4a3a6e; border-radius: 4px; background: #1a1230; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+button:hover, button:focus-visible { border-color: #c9a45c; outline: none; }
+button.on { background: #3a2560; border-color: #f1d9a0; }
+button small { color: #8f82ab; }
+</style>
+</head>
+<body>
+<h1>효과음 듣기</h1>
+<p>누르면 게임에서 나는 크기로 들립니다. 여러 벌이 있는 소리는 누를 때마다 다음 것이 나옵니다.</p>
+<div id="all"></div>
+<script src="../../js/sfx.js"></script>
+<script>
+const NAMES = {
+  '기본 공격': { slash0: '세라포트 공격', slash1: '블레이드러너 공격', slash2: '아카르칸 공격', slash3: '스타스톰 공격', slash4: '섀도우스트라이커 공격', hit0: '맞음', hit1: '세게 맞음', block: '막음', puff: '탄이 터짐', daze: '기절' },
+  '스킬과 궁극기': { guardq: '세라포트 스킬', guardr: '세라포트 궁극기', bladeq: '블레이드러너 스킬', blader: '블레이드러너 궁극기', mageq: '아카르칸 스킬', mageburst: '아카르칸 스킬 폭발', mager: '아카르칸 궁극기', starq: '스타스톰 스킬', starr: '스타스톰 궁극기', starburst: '스타스톰 궁극기 폭발', rogueq: '섀도우스트라이커 스킬', roguer: '섀도우스트라이커 궁극기', flash: '점멸', heal: '회복', recall: '귀환', rally: '집합' },
+  '구슬': { chain: '연쇄 번개', bounce: '도탄 표창', heat: '과열 폭발', shade: '그림자 밟기', rush: '처치 가속', leap: '이탈 도약', ward: '수호 방벽', will: '불굴의 의지', frost: '빙결 장판', vortex: '중력 와류', push: '밀쳐내기 충격파', hush: '침묵 낙인', clone: '그림자 분신', crack: '보호막 깨짐', thud: '내려찍기' },
+  '유닛과 미니언': { die: '유닛 쓰러짐', rise: '유닛 되살아남', level: '레벨 오름', pop0: '미니언 쓰러짐', pop1: '큰 미니언 쓰러짐', wave: '큰 미니언 무리' },
+  '타워와 본대': { tower: '타워 공격', aimed: '타워가 나를 노림', towerfall: '타워 무너짐', corecrack: '본대에 금이 감', corefall: '본대 무너짐', burst: '승리 불꽃' },
+  '영혼과 공용 원판': { soulout: '영혼이 빠져나감', soulin: '영혼이 깃듦', spin: '원판이 돌기 시작', notch: '원판 눈금', fate: '원판이 멈춤', eclipse: '암전', storm: '과부하', rich: '황금 미니언', scramble: '영혼 혼선', titan: '거인화' },
+  '시작 의식': { riteopen: '바닥이 열림', riterise: '원판이 올라옴', seat: '구슬이 박힘', riteglass: '모래시계가 자리 잡음', ritesink: '바닥이 내려감', riteshut: '바닥이 닫힘', count: '셋 세기', fight: '싸움 시작' },
+  '균열과 몬스터': { omen: '균열의 낌새', breach: '균열이 열림', shift: '균열이 닫힘', roar0: '골렘 포효', roar1: '와이번 포효', roar2: '주술사 포효', roar3: '사냥개 포효', bdie0: '골렘 쓰러짐', bdie1: '와이번 쓰러짐', bdie2: '주술사 쓰러짐', bdie3: '사냥개 쓰러짐', slam: '내려치기', swipe: '휘두르기', breath: '불길', gust: '날갯짓', curse: '저주탄', call: '주술', snap: '물기' },
+  '금화와 구슬 장착': { gold0: '금화 조금', gold1: '금화 많이', equip: '구슬 끼움', merge: '구슬 합성' },
+};
+let ctx, buf, lag = 0; const turn = {};
+async function ready() {
+  if (buf) return;
+  ctx = new AudioContext();
+  const s = atob(SFX_BANK.data), b = Uint8Array.from(s, (c) => c.charCodeAt(0));
+  buf = await ctx.decodeAudioData(b.buffer);
+  const d = buf.getChannelData(0); let i = 0; while (i < 11000 && Math.abs(d[i]) < 0.2) i++;
+  lag = i / buf.sampleRate - SFX_BANK.mark;
+}
+async function play(k, el) {
+  await ready();
+  const set = SFX_BANK.map[k], i = (turn[k] = ((turn[k] ?? -1) + 1) % set.length), src = ctx.createBufferSource(), g = ctx.createGain();
+  src.buffer = buf, g.gain.value = set[i][2] * 0.9, src.connect(g).connect(ctx.destination), src.start(0, lag + set[i][0], set[i][1]);
+  el.classList.add('on'), (src.onended = () => el.classList.remove('on'));
+}
+for (const [title, set] of Object.entries(NAMES)) {
+  const list = Object.assign(document.createElement('div'), { className: 'list' });
+  for (const [k, name] of Object.entries(set)) {
+    const n = SFX_BANK.map[k].length, el = document.createElement('button');
+    el.append(name, Object.assign(document.createElement('small'), { textContent: n > 1 ? `${n}벌` : '' })), (el.onclick = () => play(k, el)), list.append(el);
+  }
+  all.append(Object.assign(document.createElement('h2'), { textContent: title }), list);
+}
+</script>
+</body>
+</html>

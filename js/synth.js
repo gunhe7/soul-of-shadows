@@ -623,5 +623,5 @@ const SFX = {
     boom(c, { at: 1.14, vol: 0.8, low: 30, dur: 1.4, rev: 0.5 });
   },
 };
-return { ac, tone, noise, brass, breath, choir, dust, vortex, clink, knock, iron, boom, riser, zap, jaws, N, SFX, volume(v) { sfxVol = v; if (out) out.gain.value = 0.52 * v; } };
+return { ac, route, tone, noise, brass, breath, choir, dust, vortex, clink, knock, iron, boom, riser, zap, jaws, N, SFX, volume(v) { sfxVol = v; if (out) out.gain.value = 0.52 * v; } };
 })();

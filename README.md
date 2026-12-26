@@ -99,12 +99,12 @@
 | `js/hud.js`, `js/guide.js`, `css/` | 화면 표시와 게임 방법 |
 | `js/desk3d.js`, `js/deskwasm.js` | 상점의 3D 주머니와 받침 |
 | `js/forge.js`, `js/forgewasm.js`, `js/cards.js`, `js/glbridge.js` | 인트로, 홈의 단추, 구슬 카드 (SHADOWS의 렌더러) |
-| `js/synth.js`, `js/sound.js` | 소리 |
+| `js/sfx.js`, `js/sound.js`, `js/synth.js` | 효과음 묶음, 소리를 트는 곳, 합성 악기 |
 | `js/main.js`, `js/keys.js`, `js/net.js` | 진행, 입력과 키 설정, 온라인 |
 | `js/cloud.js`, `js/friends.js`, `js/social.js` | 계정과 고유 코드, 친구의 접속과 신청, 친구 화면 |
 | `js/rank.js`, `js/ladder.js`, `js/ranked.js` | 경쟁전의 점수 계산, 서버에 적기, 화면 |
 | `js/app.js`, `sw.js`, `manifest.webmanifest` | 앱 설치와 인터넷 없이 열기 |
-| `tools/` | 유닛, 화면 부품, 상점, 구슬 그림을 만드는 도구. 게임에는 들어가지 않습니다 |
+| `tools/` | 유닛, 화면 부품, 상점, 구슬 그림, 효과음을 만드는 도구. 게임에는 들어가지 않습니다 |
 
 상점의 3D를 고친 뒤에는 Zig로 다시 만듭니다.
 
@@ -120,6 +120,15 @@ node tools\desk\build.mjs '<zig.exe 경로>'
 node tools/stamp.mjs
 ```
 
+## 효과음
+
+싸움, 스킬, 구슬, 타워, 몬스터의 소리는 이 컴퓨터 안에서 도는 AI(Stable Audio 3 Small SFX, [sa3.cpp](https://github.com/betweentwomidnights/sa3.cpp))로 만들었습니다. 부탁한 말과 고른 것, 크기는 `tools/sfx/list.mjs`에 있습니다. `tools/sfx/listen.html`을 브라우저로 열면 하나씩 들어 볼 수 있습니다.
+
+```powershell
+node tools/sfx/make.mjs <낼 폴더> 1 4 slash0,hit0
+node tools/sfx/build.mjs <낼 폴더>
+```
+
 ## 시험
 
 규칙을 하나씩 검사하고 컴퓨터끼리 대전을 돌립니다. Node.js가 필요합니다.
@@ -132,3 +141,4 @@ node tools/stamp.mjs
 
 - 글꼴 Cinzel, 나눔명조: SIL Open Font License (`assets/fonts`)
 - PeerJS: MIT License (`js/peerjs.LICENSE.txt`)
+- 효과음: Stable Audio 3 Small SFX로 만든 소리 (모델은 Stability AI Community License, 게임에는 모델이 들어 있지 않습니다)

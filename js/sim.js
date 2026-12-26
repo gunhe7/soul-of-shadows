@@ -204,7 +204,9 @@ class Sim {
     for (const b of turn(this.beasts)) if (b.hp > 0 && this.phase === 'fight') this.prowl(b, dt);
     for (const t of turn(this.towers)) if (t.alive && this.phase === 'fight') this.guard(t, dt);
     this.fly(dt);
-    this.zones = this.zones.filter((z) => ((z.t -= dt) <= 0 ? (this.phase === 'fight' && z.f(), false) : true));
+    const due = this.zones;
+    this.zones = []; // 먼저 비워 둔다: 터지면서 새로 놓는 것(잇달은 숨과 물기)이 함께 지워지지 않는다
+    for (const z of due) if ((z.t -= dt) > 0) this.zones.push(z); else if (this.phase === 'fight') z.f();
     this.hazards = this.hazards.filter((h) => (h.t -= dt) > 0 && h.b.hp > 0);
     this.minions = this.minions.filter((m) => m.hp > 0), (this.beasts = this.beasts.filter((b) => b.hp > 0));
     this.settle();

@@ -116,7 +116,7 @@ const FILES = {
   'js/keys.js': '0f19277287',
   'js/ladder.js': 'd2f8be35f9',
   'js/lods.js': '1a015c8f67',
-  'js/main.js': '46c45784eb',
+  'js/main.js': '4a9a14b215',
   'js/map.js': '3965f4e6d0',
   'js/mesh.js': '7cc221f686',
   'js/motion.js': '3aa6bec2fe',
@@ -141,7 +141,7 @@ const FILES = {
   'js/wheelart.js': '7348af350e',
   'js/wheelglsl.js': '801569eadc',
   'manifest.webmanifest': 'f6eb45cab3',
-  'index.html': '1a86653f5a',
+  'index.html': 'c57e59fbb9',
 };
 /* 목록 끝 */
 

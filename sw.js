@@ -128,18 +128,18 @@ const FILES = {
   'js/render.js': 'ffa414d01c',
   'js/rift.js': '81a88c2ac1',
   'js/sfx.js': '49106def37',
-  'js/shaders.js': '91b2921c99',
+  'js/shaders.js': '782d1b9583',
   'js/sim.js': '4bc5f9584e',
   'js/skills.js': '9648b61d38',
   'js/social.js': 'a220aec572',
   'js/sound.js': '046d76d1f6',
   'js/synth.js': '5f571fb0bb',
   'js/util.js': '018fef9d05',
-  'js/view.js': 'e999645587',
+  'js/view.js': '1f13bd3de1',
   'js/wheelart.js': '7348af350e',
   'js/wheelglsl.js': '801569eadc',
   'manifest.webmanifest': 'f6eb45cab3',
-  'index.html': '6183c3655f',
+  'index.html': '305f89da84',
 };
 /* 목록 끝 */
 

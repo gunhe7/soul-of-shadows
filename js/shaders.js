@@ -48,16 +48,16 @@ vec3 envMap(vec3 r, float rough){
   c+=vec3(1.5,.62,.2)*n*.7*pow(max(dot(r,normalize(vec3(-.93,.3,.05))),0.),k*.7);
   c+=vec3(1.5,.62,.2)*n*.7*pow(max(dot(r,normalize(vec3(.93,.3,.05))),0.),k*.7);
   // 천장의 금빛 살과 보랏빛 창
-  float a=atan(r.x,-r.z), rib=smoothstep(.90,1.,cos(a*9.))*smoothstep(.15,.6,r.y)*smoothstep(1.,.7,r.y);
-  c+=(vec3(.9,.55,.25)*rib+vec3(.20,.10,.52)*smoothstep(.1,.8,r.y)*(.6+.4*sin(a*9.)))*mix(1.,.35,sqrt(rough));
+  if(r.y>.1){ float a=atan(r.x,-r.z), rib=smoothstep(.90,1.,cos(a*9.))*smoothstep(.15,.6,r.y)*smoothstep(1.,.7,r.y);
+  c+=(vec3(.9,.55,.25)*rib+vec3(.20,.10,.52)*smoothstep(.1,.8,r.y)*(.6+.4*sin(a*9.)))*mix(1.,.35,sqrt(rough)); }
   c+=mix(vec3(.010,.007,.022),vec3(.09,.06,.19),r.y*.5+.5);
   return c;
 }
 float ggx(float nh,float a){ float a2=a*a,d=nh*nh*(a2-1.)+1.; return a2/(PI*d*d); }
 vec3 lit(vec3 L, vec3 col, vec3 N, vec3 V, vec3 alb, vec3 F0, float rough, float metal, float wrap){
-  float nl=max(dot(N,L),0.), nlw=max((dot(N,L)+wrap)/(1.+wrap),0.); vec3 H=normalize(L+V);
+  float nl=max(dot(N,L),0.), nlw=max((dot(N,L)+wrap)/(1.+wrap),0.); if(nlw<=0.) return vec3(0.); vec3 H=normalize(L+V);
   float nh=max(dot(N,H),0.), nv=max(dot(N,V),.03), vh=max(dot(V,H),0.), a=max(rough*rough,.004), k=(rough+1.)*(rough+1.)*.125;
-  vec3 F=F0+(1.-F0)*pow(1.-vh,5.);
+  float u=1.-vh, u2=u*u; vec3 F=F0+(1.-F0)*(u2*u2*u);
   float G=1./((nl*(1.-k)+k)*(nv*(1.-k)+k));
   return col*(alb*(1.-metal)*(1.-F)/PI*nlw + F*min(ggx(nh,a)*G*.25,2.2)*nl);
 }
@@ -142,6 +142,8 @@ const QUARTER = (list) => list.filter((o) => o.x <= 0 && o.z <= 0).map((o) => ({
 const F = (n) => n.toFixed(3);
 /** 대륙마다의 어귀를 이어 놓은 것과, 대륙의 첫 어귀와 끝 */
 const GATE_LIST = [...GATES].sort((a, b) => a.i - b.i), GATE_SPAN = ISLES.map((_, i) => [GATE_LIST.filter((q) => q.i < i).length, GATE_LIST.filter((q) => q.i <= i).length]);
+/** 바닥 셰이더에 넘기는 표: 대륙의 자리와 크기와 종류, 어귀의 묶음, 어귀의 방향 */
+const FLOOR_MAP = { isle: ISLES.flatMap((s) => [+F(s.x), +F(s.z), +F(s.r), ['home', 'tower', 'wild', 'moon', 'spring'].indexOf(s.kind)]), span: GATE_SPAN.flat(), gate: GATE_LIST.flatMap((q) => [+F(q.dx), +F(q.dz)]) };
 const MIN_OF = (list, f) => list.reduce((s, o) => `min(${s},${f(o)})`, '99.');
 GLSL.PLACE = `
 float bx(vec2 p,vec2 c,vec2 h){ vec2 d=abs(p-c)-h; return length(max(d,0.))+min(max(d.x,d.y),0.); }
@@ -161,9 +163,9 @@ float rune(vec2 p){ vec2 id=floor(p), f=fract(p)-.5; float h=hash12(id+3.); if(h
   return 1.-smoothstep(.02,.055,d); }
 `;
 GLSL.FLOOR_FS = GLSL.NOISE + GLSL.LIGHT + GLSL.PLACE + GLSL.RUNE + `
-in vec3 vP; out vec4 o; uniform sampler2D uA,uB,uRefl,uPlace; uniform vec2 uRes; uniform float uGlow,uTile,uAltar; uniform vec3 uAltarCol; flat in int vI;
-const vec3 ISLE[${ISLES.length}]=vec3[](${ISLES.map((s) => `vec3(${F(s.x)},${F(s.z)},${F(s.r)})`)}); const int KIND[${ISLES.length}]=int[](${ISLES.map((s) => ['home', 'tower', 'wild', 'moon', 'spring'].indexOf(s.kind))});
-const ivec2 GATE_SPAN[${ISLES.length}]=ivec2[](${GATE_SPAN.map((q) => `ivec2(${q})`)}); const vec4 GATE[${GATES.length}]=vec4[](${GATE_LIST.map((q) => `vec4(${F(q.i)},${F(q.dx)},${F(q.dz)},${F(q.g)})`)});
+in vec3 vP; out vec4 o; uniform sampler2D uA,uB,uRefl,uPlace; uniform mat4 uReflVP; uniform float uGlow,uTile,uAltar; uniform vec3 uAltarCol; flat in int vI;
+uniform vec4 uIsle[${ISLES.length}]; uniform vec2 uSpan[${ISLES.length}]; uniform vec2 uGate[${GATES.length}]; // 대륙의 자리와 크기와 종류, 어귀의 묶음, 어귀의 방향 (셰이더 안의 표는 읽는 데 오래 걸린다)
+
 float px; // 화면 한 점의 크기
 float L(float d,float w){ return (1.-smoothstep(w-px,w+px,abs(d)))*min(1.,w/px*1.2); }
 float I(float d){ return 1.-smoothstep(-px,px,d); }
@@ -176,20 +178,20 @@ void main(){
   vec3 V=normalize(uEye-vP), N; Surf s; s.emis=vec3(0.); s.wrap=0.; s.spec=.62; s.ao=1.;
   vec2 uv=p/(uTile*8.); vec4 A=texture(uA,uv), B=texture(uB,uv); vec2 n=B.xy*2.-1.; n*=abs(n);
   float big=fbm3(p*.13+3.); s.alb=A.rgb*A.rgb*mix(.70,1.30,big); s.rough=A.a; s.metal=B.a;
-  vec3 IS=ISLE[vI]; int kind=KIND[vI]; vec2 l=p-IS.xy; float R=IS.z, r=length(l), sd=r-R, an=atan(l.x,l.y), pol=0.; if(kind==0||kind==4){ vec3 J=ISLE[kind==0?(vI==0?11:12):(vI==11?0:7)]; float o2=length(p-J.xy)-J.z; if(kind==4&&o2<0.) discard; sd=min(sd,o2); } /* 본진과 집은 한 덩어리의 바닥이다 */ vec3 polC=vec3(0.), T=IS.x*uSide<0.?vec3(.16,.36,1.):vec3(1.,.13,.10); // pol = 줄눈 없이 갈아 낸 돌
-  float deepN=fbm3(p*1.1+vec2(fbm3(p*.8)*2.)); vec3 deepC=mix(vec3(.020,.012,.046),vec3(.070,.040,.150),smoothstep(.30,.75,deepN));
+  vec4 IS=uIsle[vI]; int kind=int(IS.w); vec2 l=p-IS.xy; float R=IS.z, r=length(l), sd=r-R, an=atan(l.x,l.y), pol=0.; if(kind==0||kind==4){ vec4 J=uIsle[kind==0?(vI==0?11:12):(vI==11?0:7)]; float o2=length(p-J.xy)-J.z; if(kind==4&&o2<0.) discard; sd=min(sd,o2); } /* 본진과 집은 한 덩어리의 바닥이다 */ vec3 polC=vec3(0.), T=IS.x*uSide<0.?vec3(.16,.36,1.):vec3(1.,.13,.10); // pol = 줄눈 없이 갈아 낸 돌
   // 1. 다리에서 대륙 가운데로 이어지는 길과 어귀의 문턱
   float way=9.; { float inner=kind==3?${F(WELL_R + 2.6)}:kind==2?4.6:kind==1?4.4:kind==4?3.95:6.4;
     if(kind==0||kind==4){ float al=l.x*((IS.x<0.)==(kind==0)?-1.:1.); if(al>0.) way=max(abs(l.y)-1.7,inner-al); if(kind==4&&l.y<0.) way=min(way,max(abs(l.x)-1.9,inner+l.y)); } // 본진 타워에서 집으로, 집에서 상점으로 가는 길
-    for(int k=GATE_SPAN[vI].x;k<GATE_SPAN[vI].y;k++){ vec2 d=GATE[k].yz; float al=dot(l,d), ac=abs(l.x*d.y-l.y*d.x); if(al<0.) continue;
+    vec2 d=vec2(0.,1.); float al=-1.; ivec2 span=ivec2(uSpan[vI]); for(int k=span.x;k<span.y;k++){ vec2 e=uGate[k]; float t=dot(l,e); if(t>al) al=t, d=e; }
+    if(al>=0.){ float ac=abs(l.x*d.y-l.y*d.x);
       way=min(way,max(ac-1.7,inner-al)); float th=max(abs(sd+.30)-.17,ac-${F(BRIDGE_W - 0.12)}), ch=abs(fract((al-ac*.55-uTime*.35)/.8)-.5)-.07;
       if(max(ac-1.2,inner+.25-al)<0.&&sd<-.75) s.emis+=vec3(.30,.42,1.5)*I(ch*.8)*.52*smoothstep(inner,inner+.8,al);
       if(sd>-1.1){ gold(th,.028); float ru=rune(vec2((l.x*d.y-l.y*d.x)*2.4+32.,(sd+.47)/.34)); s.emis+=vec3(.45,.62,1.8)*I(th)*(ru*.9+.06)*(.8+.2*sin(uTime*2.+al)); } }
-    float in0=I(way); pol=in0; polC=deepC; if(way<.4&&sd<-.62){ gold(way+.10,.036); if(way<0.) gold(way+.24,.011); } }
+    float in0=I(way); pol=in0; polC=vec3(.045,.026,.098); if(in0>0.) polC=mix(vec3(.020,.012,.046),vec3(.070,.040,.150),smoothstep(.30,.75,fbm3(p*1.1+vec2(fbm3(p*.8)*2.)))); if(way<.4&&sd<-.62){ gold(way+.10,.036); if(way<0.) gold(way+.24,.011); } }
   { float bc=kind==0?9.3:kind==1?6.6:kind==2?7.4:kind==3?12.7:99., bw=kind==3?.78:kind==0?.62:.5, e0=kind==0?6.4:kind==1?4.5:kind==2?4.9:8.3, e=r-bc, open=smoothstep(.02,.10,way);
     if(open>0.&&kind!=4&&r>e0-.1&&r<bc+bw+.1){ // 고리: 별과 마름모가 번갈아 놓인 띠, 안쪽으로 뻗는 금빛 빛살
       float cnt=kind==3?40.:kind==0?28.:24., k=an/6.2831853*cnt+cnt, id=floor(k), h=(fract(k)-.5)*6.2831853/cnt*bc, od=mod(id,2.), in0=I(abs(e)-bw)*open; vec2 c=vec2(h,e);
-      pol=max(pol,in0); polC=mix(polC,vec3(.013,.009,.030)+T*(kind<2?.020:0.)*fbm3(p*1.9)+vec3(.020,.012,.045)*fbm3(p*2.7),in0); g*=1.-in0; gr*=1.-in0; g=max(g,(L(abs(e)-bw,.045)+L(abs(e)-bw+.12,.012))*open);
+      pol=max(pol,in0); if(in0>0.) polC=mix(polC,vec3(.013,.009,.030)+(kind<2?T*.020*fbm3(p*1.9):vec3(0.))+vec3(.020,.012,.045)*fbm3(p*2.7),in0); g*=1.-in0; gr*=1.-in0; g=max(g,(L(abs(e)-bw,.045)+L(abs(e)-bw+.12,.012))*open);
       float a=star4(c,bw*.66,.5), d=(abs(c.x)+abs(c.y))*.7071-bw*.26; g=max(g,(od<.5?I(a):L(d,.02))*open); vec3 em=kind<2?T:vec3(.42,.36,1.2); s.emis+=em*in0*(od<.5?0.:I(d+.05))*(.20+.08*sin(uTime*1.5+id));
       float q=abs(fract(an/6.2831853*16.+.5)-.5)*6.2831853/16.*r, ray=max(q-.055*smoothstep(bc-bw,e0,r)-.012,max(e0-r,r-bc+bw)); g=max(g,I(ray)*.85*open*step(r,bc-bw)); } }
   // 2. 섬마다 다른 문장
@@ -216,12 +218,12 @@ void main(){
   // 4. 달풀 둘레
   vec2 far=texture(uPlace,q/vec2(${F(ARENA.hw + 8)},${F(ARENA.hd + 8)})).xy*4.; float rd=far.x<.9?reedSd(q):9.; if(rd<.5){ gold(rd-.14,.032); gold(rd-.27,.010); float in0=I(rd-.12); g*=1.-I(rd-.10); gr*=1.-I(rd-.10); pol=max(pol,in0); float so=fbm3(p*3.4); polC=mix(polC,vec3(.006,.007,.016)+vec3(.010,.022,.050)*so,in0); s.rough=mix(s.rough,.85,in0); s.emis+=vec3(.05,.10,.42)*in0*so*so*(.5+.3*sin(uTime*1.3+p.x)); }
   // 갈아 낸 돌과 금을 얹는다
-  float keep=1.-pol; s.alb=mix(s.alb,polC,pol); s.metal*=keep; n*=mix(1.,.10,pol); if(rd>.12) s.rough=mix(s.rough,.085+.10*fbm3(p*4.+7.),pol);
-  s.alb*=1.-.72*gr*(1.-g); float gn=fbm3(p*5.), worn=.78+.22*smoothstep(.25,.5,fbm3(p*2.3+11.)); s.alb=mix(s.alb,mix(vec3(.56,.34,.12),vec3(1.,.72,.34),gn),g*worn); s.metal=mix(s.metal,1.,g*worn); s.rough=mix(s.rough,.20+.14*gn,g);
+  float keep=1.-pol; s.alb=mix(s.alb,polC,pol); s.metal*=keep; n*=mix(1.,.10,pol); if(rd>.12&&pol>0.) s.rough=mix(s.rough,.085+.10*fbm3(p*4.+7.),pol);
+  s.alb*=1.-.72*gr*(1.-g); if(g>0.){ float gn=fbm3(p*5.), worn=.78+.22*smoothstep(.25,.5,fbm3(p*2.3+11.)); s.alb=mix(s.alb,mix(vec3(.56,.34,.12),vec3(1.,.72,.34),gn),g*worn); s.metal=mix(s.metal,1.,g*worn); s.rough=mix(s.rough,.20+.14*gn,g); }
   // 구조물이 드리우는 어둠
   float so=far.y<1.3?min(solidSd(q),roundSd(q)):9.; s.ao*=mix(.30,1.,smoothstep(-.05,.85,so)); s.alb*=mix(.55,1.,smoothstep(.0,.5,so));
   N=normalize(vec3(n.x*1.1,sqrt(max(1.-dot(n,n),.05)),n.y*1.1));
-  vec2 sc=gl_FragCoord.xy/uRes+N.xz*vec2(.05,-.05); vec4 rf=textureLod(uRefl,sc,s.rough*5.); vec3 refl=rf.rgb/max(rf.a,.004); float ra=clamp(rf.a,0.,1.);
+  vec4 rq=uReflVP*vec4(vP,1.); vec2 sc=rq.xy/rq.w*.5+.5+N.xz*vec2(.05,-.05); vec4 rf=textureLod(uRefl,sc,s.rough*5.); vec3 refl=rf.rgb/max(rf.a,.004); float ra=clamp(rf.a,0.,1.);
   float sh=shadowAt(vP,vec3(0.,1.,0.));
   s.emis*=uGlow; vec3 c=shade(s,vP,N,V,sh,refl,ra);
   { vec3 Nc=normalize(mix(vec3(0.,1.,0.),N,.22)); float f=.04+.96*pow(1.-max(dot(Nc,V),0.),5.); vec3 e=envMap(reflect(-V,Nc),.09)*(f*1.5+.02)*mix(.5,1.,sh)*mix(1.,.16,uNight); e=mix(e,refl*(.24+f),ra); c=c*(1.-f)*(1.-.35*ra)+e*s.ao; }
@@ -231,7 +233,7 @@ void main(){
 `;
 /** 원판의 우물을 덮은 두꺼운 유리 여덟 장. 위에 선 것들이 비치고 그림자가 얹히며, 테두리로 갈수록 유리의 두께가 푸르게 드러난다 */
 GLSL.LID_FS = GLSL.NOISE + GLSL.LIGHT + `
-in vec3 vP; flat in int vI; out vec4 o; uniform sampler2D uRefl; uniform vec2 uRes; uniform float uLid; // 1 닫힘, 0 열림. 테두리에서 가운데로 닫힌다
+in vec3 vP; flat in int vI; out vec4 o; uniform sampler2D uRefl; uniform mat4 uReflVP; uniform float uLid; // 1 닫힘, 0 열림. 테두리에서 가운데로 닫힌다
 void main(){
   float r=length(vP.xz), px=max(fwidth(r),.002), iris=mix(6.5,1.1,uLid); if(r<iris) discard; vec3 V=normalize(uEye-vP); float an=atan(vP.x,vP.z)*8./6.2831853+.5-.5, id=floor(an+.5), k=(an-id); // 금살은 반 칸 어긋나 있다
   float rib=(.5-abs(k))*6.2831853/8.*r-.05, edge=min(rib,min(r-${F(1.38 + 0.18)},${F(6.3 - 0.05)}-r)); // 유리 가장자리까지의 거리
@@ -239,7 +241,7 @@ void main(){
   float bev=smoothstep(.17,.0,edge); // 갈아 낸 모서리는 안쪽으로 기울어 빛을 잡는다
   vec2 dir=normalize(vP.xz); vec3 Nb=normalize(vec3(-dir.x*.55,1.,-dir.y*.55)); N=normalize(mix(N,Nb,bev*step(edge,.17)*.6));
   float f=.04+.96*pow(1.-max(dot(N,V),0.),5.), sh=shadowAt(vP,vec3(0.,1.,0.));
-  vec4 rf=textureLod(uRefl,gl_FragCoord.xy/uRes+N.xz*.06,0.); vec3 refl=rf.rgb/max(rf.a,.004);
+  vec4 rq=uReflVP*vec4(vP,1.), rf=textureLod(uRefl,rq.xy/rq.w*.5+.5+N.xz*.06,0.); vec3 refl=rf.rgb/max(rf.a,.004);
   vec3 e=envMap(reflect(-V,N),.03)*(f*1.7+.035)*mix(1.,.25,uNight); e=mix(e,refl*(.40+f),clamp(rf.a,0.,1.));
   // 비스듬히 스치는 빛 두 줄: 판유리의 광택
   float d=dot(vP.xz,vec2(.80,-.60))+id*1.7, q=fract(d*.16+.1), sheen=smoothstep(.0,.02,q)*smoothstep(.19,.17,q)+.6*smoothstep(.23,.24,q)*smoothstep(.285,.275,q);
@@ -288,7 +290,7 @@ void marble(inout Surf s, vec3 P, float k){
   s.alb=mix(vec3(.013,.009,.028),vec3(.062,.038,.124),smoothstep(.28,.72,w)); s.alb=mix(s.alb,vec3(.16,.105,.29),smoothstep(.56,.86,w2)*.55);
   float vein=(1.-smoothstep(.0,.020,abs(w-.5)))*smoothstep(.35,.6,w1), fine=1.-smoothstep(.0,.014,abs(w2-.52));
   s.alb=mix(s.alb,vec3(.42,.33,.66),vein*.6); s.alb=mix(s.alb,vec3(.28,.20,.38),fine*.25);
-  float gv=(1.-smoothstep(.0,.007,abs(fbm(q*1.05+w2*.8+21.)-.47)))*smoothstep(.52,.62,w1); s.alb=mix(s.alb,vec3(.86,.56,.22),gv); s.metal=gv; s.rough=.09+.30*w2*w2+.10*w; }
+  float gv=0.; if(w1>.52) gv=(1.-smoothstep(.0,.007,abs(fbm(q*1.05+w2*.8+21.)-.47)))*smoothstep(.52,.62,w1); s.alb=mix(s.alb,vec3(.86,.56,.22),gv); s.metal=gv; s.rough=.09+.30*w2*w2+.10*w; }
 float star4(vec2 p,float r){ p=abs(p)/r; return (pow(pow(p.x+1e-4,.55)+pow(p.y+1e-4,.55),1./.55)-1.)*r; }
 void main(){
   if(uMirror>.5&&vP.y<.0) discard;
@@ -296,7 +298,7 @@ void main(){
   if(uMirror>.5) V=normalize(vec3(uEye.x,-uEye.y,uEye.z)-vP);
   if(ghost>0.){ float q=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); if(q<ghost) discard; }
   bool front=gl_FrontFacing!=(uMirror>.5);
-  float dn=noise3(vL*vec3(9.,7.,9.)+vA.w*31.)*.75+vL.y*.22; if(dz>0.&&dn<dz*1.1) discard;
+  float dn=1.; if(dz>0.){ dn=noise3(vL*vec3(9.,7.,9.)+vA.w*31.)*.75+vL.y*.22; if(dn<dz*1.1) discard; }
   vec3 team=vA.rgb, teamHi=mix(team,vec3(1.),.30), cloth=team*.115+vec3(.008,.007,.012), GOLD=vec3(1.,.70,.33);
   Surf s; s.emis=vec3(0.); s.wrap=0.; s.metal=0.; s.ao=vMat.z; s.alb=cloth; s.rough=.7; s.spec=1.; vec3 extra=vec3(0.);
   vec3 SP=vD.z>1.5&&vD.z<2.5?vL+vA.w*vec3(37.,0.,37.):vP; // 움직이는 땅에서는 무늬가 땅에 붙어 다닌다
@@ -389,6 +391,9 @@ GLSL.PIECE_EDGE_FS = GLSL.NOISE + `
 in vec3 vP,vN,vMat,vL; in vec2 vUv; flat in vec4 vA,vI,vD; out vec4 o; uniform float uTime;
 void main(){ float m=floor(vMat.x+.5); if(vI.w>.5) discard; if((m==0.||m==1.||m==12.)&&noise3(vec3(vL.x*9.,vL.y*6.+uTime*1.1,vL.z*9.)+vA.w*20.)<smoothstep(.40,.10,vL.y)*.78) discard; o=vec4(1.05,.028,.022,1.); }
 `;
+/** 땅만 칠하는 셰이더. 위와 똑같이 칠하되, 땅에는 없는 것(유닛, 비침, 구멍)을 들어내 가려진 점을 그래픽 장치가 미리 건너뛸 수 있다 */
+GLSL.LAND_FS = GLSL.PIECE_FS.replaceAll('discard;', '{}').replaceAll('uMirror>.5', 'false').replaceAll('vI.', 'LI.').replaceAll('vD.', 'LD.').replace('void main(){', 'const vec4 LI=vec4(0.),LD=vec4(0.,0.,2.,0.); void main(){');
+GLSL.LAND_DEPTH_FS = `void main(){}`;
 GLSL.DEPTH_FS = GLSL.NOISE + `
 in vec3 vP,vN,vMat,vL; in vec2 vUv; flat in vec4 vA,vI,vD;
 void main(){ if(vI.w>.5||vMat.x==23.||vMat.x>32.5) discard; float dz=vI.y; if(dz>0.&&noise3(vL*vec3(9.,7.,9.)+vA.w*31.)*.75+vL.y*.22<dz*1.1) discard; }

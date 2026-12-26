@@ -303,3 +303,6 @@ function buildOrrery() {
   b.lathe([...Array(11)].map((_, i) => [0.46 * Math.sin((i * Math.PI) / 10), 1.78 - 0.46 * Math.cos((i * Math.PI) / 10)]), M.GEM, 20);
   return b;
 }
+/** 이 게임의 모든 모양 */
+const MESHES = { piece: buildPiece, minion: buildMinion, sword: buildSword, dagger: () => buildSword(0.55, 0.07), lance: buildLance, shuriken: buildShuriken, staff: buildStaff, shield: buildShield, crystal: buildBarrier, column: buildColumn, reed: buildReed, tower: buildTower, core: buildCore, halo: buildHalo, portal: buildPortal, ruin: buildRuin, ...NECKS, chunk: buildChunk, frame: buildGlassFrame, sand: buildSand, glass: buildGlass, rib: buildRib, collar: buildCollar, lamp: buildLamp, orrery: buildOrrery, env: buildArena };
+const buildAll = () => Object.fromEntries(Object.entries(MESHES).map(([k, f]) => [k, f().data()]));

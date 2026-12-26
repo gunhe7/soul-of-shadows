@@ -373,7 +373,7 @@ const App = (() => {
       this.held = v.ho ? (this.held || 0) + 1 : 0;
       if (this.held % 3 !== 2 && this.held > 1) return; // 발동 카드가 떠 있는 동안 전장은 멈춰 있다. 세 장면에 한 번만 다시 그려 카드가 매끄럽게 움직이게 한다
       View.frame(v, this.paused || v.ho ? 0 : Math.min(dt, this.stat ? 0.25 : 0.05), { aim, zoom: cam.zoom, fire: firing, look, range: mouse.r || mouse.pin, way: mouse.r || mouse.pin ? View.way(mouse.x, mouse.y) : 0 });
-      HUD.draw(v, dt, aim?.k);
+      if ((this.inkT = (this.inkT ?? 1) + dt) > 0.03 || this.inkPh !== v.ph) HUD.draw(v, Math.min(this.inkT, 0.1), aim?.k), (this.inkT = 0), (this.inkPh = v.ph); // 판의 글자와 막대는 1초에 서른 번이면 충분하다
       if (v.ph === 'prep') Prep.update(v);
       const c = $('#count');
       c.hidden = v.ph !== 'count' || v.c > 3;
@@ -463,7 +463,8 @@ const App = (() => {
     mid: { auto: false, res: 0.85, shadow: 1024, refl: true, bloom: true, aa: 2 },
     low: { auto: false, res: 0.65, shadow: 1024, refl: false, bloom: true, aa: 0 },
   };
-  const gfx = { ...GFX.auto, cap: 0, fps: false, ...Store.get('gfx', {}) };
+  const gfx = { ...GFX.auto, cap: -1, fps: false, ...Store.get('gfx', {}) }; // cap: 프레임 제한. -1 자동, 0 없음
+  if (gfx.v !== 2) (gfx.v = 2), gfx.cap || (gfx.cap = -1); // '자동'이 생기기 전에 저장된 '없음'은 자동으로 옮긴다
   const setGfx = (q) => { Object.assign(gfx, q), Store.set('gfx', gfx), R.quality({ auto: gfx.auto, res: gfx.res, shadow: gfx.shadow, refl: gfx.refl, bloom: gfx.bloom, aa: gfx.aa }), ($('#fps').hidden = !gfx.fps); };
 
   let page = 'base'; // 보고 있던 설정 쪽
@@ -480,7 +481,7 @@ const App = (() => {
         line('그림자', picks([[2048, '높음'], [1024, '보통'], [0, '끄기']], gfx.shadow, (v) => (setGfx({ shadow: v }), redo()))),
         line('바닥에 비친 모습', picks(ONOFF, gfx.refl, (v) => (setGfx({ refl: v }), redo()))),
         line('빛 번짐', picks(ONOFF, gfx.bloom, (v) => (setGfx({ bloom: v }), redo()))),
-        line('프레임 제한', picks([[0, '없음'], [144, '144'], [60, '60']], gfx.cap, (v) => setGfx({ cap: v }))),
+        line('프레임 제한', picks([[-1, '자동'], [144, '144'], [60, '60'], [0, '없음']], gfx.cap, (v) => setGfx({ cap: v }))),
         line('프레임 보기', picks(ONOFF, gfx.fps, (v) => setGfx({ fps: v }))),
       ];
     },
@@ -967,6 +968,7 @@ const App = (() => {
     await intro(await forge);
     // 어둠 뒤에서 홈을 다 그린 다음 어둠을 걷는다
     Sound.music('home');
+    document.hidden || await findBeat();
     requestAnimationFrame(loop);
     await Promise.race([enterHall(), wait(1500)]);
     await wait(80);
@@ -999,20 +1001,57 @@ const App = (() => {
     } catch (e) { console.warn('intro', e); }
     removeEventListener('keydown', key, true);
   }
+  /** 프레임 제한 '자동': 모니터 신호 n 번에 한 장을 그린다(n = 4/3 이면 네 번에 세 장). 그래픽 장치를 꽉 채워 돌리면 조금만 무거워져도 끊기므로, 대전은 1초에 165장, 홈은 125장까지만 그린다.
+      그래도 밀리면 한 단계 늦추고, 한동안 밀리지 않으면 다시 당겨 본다. 당겼다가 곧 밀리면 다음에는 두 배 오래 기다린다 */
+  const beat = { at: null, n: 1, tick: 17, gaps: [], was: 0, drawn: 0, phase: 0, sum: 0, count: 0, late: 0, bad: 0, calm: 0, hold: 12000, tried: 0 };
+  /** 고를 수 있는 단계: 빠른 것부터 */
+  const paces = () => { const s = [1, 4 / 3, 1.5, 2, 2.5, 3, 4, 5, 6].filter((n) => n * beat.tick >= (match ? 6 : 8) - 0.3 && n * beat.tick < 17.5); return s.length ? s : [1]; };
+  /** 아무것도 그리지 않는 동안 모니터의 주기를 잰다 */
+  async function findBeat() {
+    const g = [];
+    for (let i = 0, was = 0; i < 12; i++) { const t = await new Promise((r) => requestAnimationFrame(r)); if (was) g.push(t - was); was = t; }
+    beat.tick = clamp(g.sort((a, b) => a - b)[5], 2, 17);
+  }
+  function onBeat(t) {
+    const gap = t - beat.was, list = paces();
+    if (beat.at !== match) Object.assign(beat, { at: match, n: list[0], sum: 0, count: 0, late: 0, bad: 0, calm: 0, hold: 12000, tried: 0 }); // 홈과 대전은 무게가 다르므로 새로 고른다
+    beat.was = t;
+    if (gap > 1 && gap < 60 && beat.gaps.push(gap) >= 90) { // 매번 그리면서 밀리는 동안에는 주기가 실제보다 길게 재어지므로, 짧아졌을 때만 믿는다
+      const g = beat.gaps.sort((a, b) => a - b)[18];
+      if (g < beat.tick || beat.n > 1) beat.tick = g;
+      beat.gaps = [];
+    }
+    const { tick } = beat, ms = t - beat.drawn;
+    if (!list.includes(beat.n)) beat.n = list.find((n) => n > beat.n) || list.at(-1); // 주기를 새로 재어 단계가 달라졌을 때
+    beat.phase += Math.max(1, Math.round(gap / tick));
+    if (beat.phase < beat.n - 0.01) return false;
+    beat.phase = Math.min(beat.phase - beat.n, 1), (beat.drawn = t);
+    if (ms > 90) return true; // 화면을 옮기거나 창이 가려졌던 것
+    beat.sum += ms, beat.count++, (beat.late += ms > Math.ceil(beat.n - 0.01) * tick + Math.max(4, tick * 0.6) ? ms : 0);
+    if (beat.sum < 1000) return true;
+    const bad = Math.max(beat.late / beat.sum, 0.9 - (beat.count * beat.n * tick) / beat.sum), i = list.indexOf(beat.n); // 늦은 장면이 차지한 몫과, 그리지 못한 장면의 몫(주기를 잰 값이 조금 틀릴 수 있어 1할은 봐준다) 가운데 큰 것
+    beat.bad = bad > 0.12 ? beat.bad + 1 : 0; // 한 번 버벅인 것은 넘기고, 이어서 밀릴 때만 늦춘다
+    beat.calm = bad < 0.05 ? beat.calm + beat.sum : 0, (beat.tried -= beat.sum), (beat.sum = beat.late = beat.count = 0);
+    if (beat.bad > 1 && i < list.length - 1) (beat.n = list[i + 1]), (beat.bad = beat.calm = 0), (beat.hold = beat.tried > 0 ? Math.min(beat.hold * 2, 600000) : 12000);
+    else if (beat.calm > beat.hold && i > 0) (beat.n = list[i - 1]), (beat.calm = 0), (beat.tried = 6000);
+    return true;
+  }
+  const wish = () => Math.max(gfx.cap > 0 ? 1000 / gfx.cap : gfx.cap ? beat.n * beat.tick : 0, 16); // 이 간격보다 자주 밀리면 해상도를 낮춘다
   let due = 0, seen = 0, seenAt = 0;
   function loop(t) {
     requestAnimationFrame(loop);
-    if (gfx.cap) { if (t < due - 1) return; due = Math.max(due + 1000 / gfx.cap, t); } // 프레임 제한
+    if (gfx.cap < 0) { if (!onBeat(t)) return; }
+    else if (gfx.cap) { if (t < due - 1) return; due = Math.max(due + 1000 / gfx.cap, t); }
     const ms = last ? t - last : 16;
     last = t;
     if (gfx.fps && (seen++, t - seenAt > 500)) setText($('#fps'), `${Math.round((seen * 1000) / (t - seenAt))} FPS`), (seen = 0), (seenAt = t);
     if (!match) {
       if (document.body.dataset.screen !== 'home') return;
-      R.pace(ms);
+      R.pace(ms, wish());
       try { hallTick(Math.min(ms / 1000, 0.05)); } catch (e) { if (!loop.said) console.error((loop.said = e)); }
       return;
     }
-    if (!match.v?.ho) R.pace(ms);
+    if (!match.v?.ho) R.pace(ms, wish());
     try { match.tick(Math.min(ms / 1000, 0.25)); } catch (e) { if (!loop.said) console.error((loop.said = e)); }
   }
   function hallTick(dt) {
@@ -1022,6 +1061,6 @@ const App = (() => {
     hall.side = $('.lb-side').offsetWidth;
     View.home(dt, hall);
   }
-  return { boot, begin, home, mouse, key, push, cast, spell, soul, gaze, get look() { return look; }, cam, opt, hall, hallTick, find, view, get seek() { return seek; }, get pair() { return pair; }, get match() { return match; } };
+  return { boot, begin, home, mouse, key, push, cast, spell, soul, gaze, get look() { return look; }, cam, opt, hall, hallTick, find, view, beat, get seek() { return seek; }, get pair() { return pair; }, get match() { return match; } };
 })();
 App.boot();

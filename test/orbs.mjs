@@ -204,6 +204,26 @@ S0: {
   { const q = stage(), S = q.S; S.side[0].boons[1] = 9; S.hurt(q.e, 1000, q.a, 'atk'); const x = q.e.max - q.e.hp; S.side[1].boons[0] = 9; q.e.hp = q.e.max; S.hurt(q.e, 1000, q.a, 'atk'); ok('균열: 공격 강화와 방어 강화', near(x, 1200) && near(q.e.max - q.e.hp, 960), `${x} / ${q.e.max - q.e.hp}`); }
   { const q = stage(), S = q.S; S.rift.at = RIFT.WARN; q.run(RIFT.WARN + 0.5); const n = S.beasts.length; q.run(RIFT.STAY + 7); ok('균열: 아무도 싸우지 않으면 닫힌다', n > 0 && !S.beasts.length && q.saw('seal').length === 1); }
 }
+// ------------------------------------------------ 거점
+{
+  const at = (i, z = 0) => ({ x: POSTS[i].x, z: POSTS[i].z + z }), own = (S) => S.posts.map((q) => q.own).join(), away = { x: 30, z: 0 };
+  ok('거점: 가운데 세 대륙에 하나씩, 두 진영에서 똑같이 멀고 서 있을 수 있는 땅이다', POSTS.length === 3 && POSTS.every((q) => { const g = new Sim({ rng }).g, f = g.free(q.x, q.pz + 1.9); return q.x === 0 && Math.hypot(f[0] - q.x, f[1] - q.pz - 1.9) < 0.1; }));
+  ok('거점: 집마다 포탈 셋이 마주 보게 놓인다', DOORS[0].every((d, i) => d.x === -DOORS[1][i].x && d.z === DOORS[1][i].z && dist(d, { x: -SPRING_X, z: 0 }) < SPRING_R));
+  { const q = stage(), S = q.S; Object.assign(q.a, at(2)), Object.assign(q.e, away); q.run(POST.TAKE - 0.4); const k = S.posts[2].k; ok('거점: 혼자 서 있으면 10초에 찬다', k > 90 && own(S) === '-1,-1,-1', k.toFixed(0)); q.run(0.6); ok('거점: 100%가 되면 점령한다', own(S) === '-1,-1,0' && q.saw('take').length === 1 && q.saw('take')[0].p === 0);
+    q.a.x = -30; Object.assign(q.e, at(2)); q.run(POST.TAKE - 0.4); ok('거점: 빼앗기 전까지는 주인이 그대로다', own(S) === '-1,-1,0' && q.saw('siege').length === 1); q.run(0.6); ok('거점: 상대가 100%를 채우면 빼앗는다', own(S) === '-1,-1,1' && q.saw('take')[1].o === 0); }
+  { const q = stage(), S = q.S, b = S.units[2]; Object.assign(q.a, at(0)), Object.assign(b, at(0, 1.5)), Object.assign(q.e, away); q.run(POST.TAKE / (1 + POST.MORE) + 0.1); ok('거점: 둘이 서면 더 빨리 찬다', own(S) === '0,-1,-1'); }
+  { const q = stage(), S = q.S; Object.assign(q.a, at(2)), Object.assign(q.e, away); q.run(5); const k = S.posts[2].k; Object.assign(q.e, at(2, 3)), (q.a.hp = q.a.max = q.e.hp = q.e.max = 1e6); q.run(2); ok('거점: 두 편이 함께 있으면 멈춘다', near(S.posts[2].k, k, 0.01) && S.posts[2].busy && S.view(0).po[2][3] === 1, k.toFixed(0));
+    q.a.x = -30; q.run(1); const d = S.posts[2]; ok('거점: 상대가 채운 만큼 먼저 걷어 낸다', d.by === 0 && d.k < k - 15, d.k.toFixed(0)); q.run(2.5); ok('거점: 다 걷어 내면 제 것을 채운다', d.by === 1 && d.k > 0 && d.own === -1); q.e.x = 30; const j = d.k; q.run(1); ok('거점: 아무도 없으면 천천히 빠진다', d.k < j && d.k > j - 8); }
+  { const q = stage(), S = q.S; q.a.x = -30, q.e.x = 30; const m = q.foe(0, 33); q.run(3); ok('거점: 미니언은 점령하지 못한다', S.posts[2].k === 0 && m.hp > 0); q.a.veil = 9; Object.assign(q.a, at(1)); q.run(1); ok('거점: 은신한 유닛은 세지 않는다', S.posts[1].k === 0); }
+  { const go = (o, i, u = 1, t = POST.WAIT + 0.1) => { const q = stage(), w = q.S.units[u]; q.S.posts.forEach((p, n) => (p.own = o[n])); Object.assign(w, DOORS[w.p][i]); q.run(t); return [q, w]; }, near2 = (w, i) => dist(w, { x: POSTS[i].x, z: POSTS[i].pz }) < 3.5;
+    ok('거점: 집의 포탈 셋은 저마다 짝이 되는 거점으로 간다', [0, 1, 2].every((i) => { const [q, w] = go([0, 0, 0], i); return near2(w, i) && q.saw('warp').length === 1; }) && [0, 1, 2].every((i) => near2(go([1, 1, 1], i, 6)[1], i)));
+    ok('거점: 점령하지 못한 거점의 포탈은 닫혀 있다', dist(go([-1, 1, 1], 0)[1], DOORS[0][0]) < 0.5 && dist(go([1, 1, 1], 1)[1], DOORS[0][1]) < 0.5); ok('거점: 스치기만 하면 옮겨 가지 않는다', dist(go([0, 0, 0], 2, 1, POST.WAIT - 0.2)[1], DOORS[0][2]) < 0.5);
+    const [q, w] = go([0, 0, 0], 2); Object.assign(w, { x: 0, z: POSTS[2].pz }); q.run(3); ok('거점: 거점에서 집으로는 오지 못한다', Math.abs(w.x) < 1 && q.saw('warp').length === 1); }
+  { const q = stage(), S = q.S, seen = (p, i) => 'x' in S.view(p).u[i]; S.side[0].sel = 1; q.a.x = -60; Object.assign(q.e, at(2, 5)); q.run(0.02); const no = seen(0, 6); S.posts[2].own = 0; q.run(0.02); ok('거점: 점령하면 화면 밖에 있어도 둘레가 보인다', !no && seen(0, 6)); ok('거점: 상대에게는 내 유닛이 보이지 않는다', !seen(1, 1));
+    q.e.z = POSTS[2].z - POST.SEE - 3; q.run(0.02); ok('거점: 둘레 밖의 적은 보이지 않는다', !seen(0, 6)); S.dark = 5; Object.assign(q.e, at(2, RULE.TOWER_R - 1)); q.run(0.02); const lit = seen(0, 6); Object.assign(q.e, at(2, RULE.TOWER_R + 1)); q.run(0.02); ok('거점: 암전 때는 타워의 빛만큼만 보인다', lit && !seen(0, 6)); S.dark = 0;
+    const g = BUSHES.find((b) => dist(b, POSTS[2]) < POST.SEE - 1); Object.assign(q.e, { x: g.x, z: g.z }); q.run(0.2); ok('거점: 달풀에 숨은 적은 거점의 시야로도 보이지 않는다', !seen(0, 6)); }
+  { const S = new Sim({ rng }); S.phase = 'fight'; S.posts[0].own = 0; ok('거점: AI 는 가까운 거점의 포탈을 고른다', S.door(0, 2, -30) === 0 && S.door(0, -70, 0) === -1 && S.door(1, 2, -30) === -1); }
+}
 for (const t of ORB_IDS) for (let l = 1; l <= 3; l++) if (/undefined|NaN/.test(orbText(t, l))) ok(`설명 ${t}`, false);
-console.log(bad ? `\n${bad}가지가 어긋났습니다` : `\n구슬 ${ORB_IDS.length}종과 공격, 지갑, 성장, 영혼, 타워, 시야, 땅, 원판, 균열의 규칙 ${all}가지가 모두 맞습니다`);
+console.log(bad ? `\n${bad}가지가 어긋났습니다` : `\n구슬 ${ORB_IDS.length}종과 공격, 지갑, 성장, 영혼, 타워, 시야, 땅, 원판, 균열, 거점의 규칙 ${all}가지가 모두 맞습니다`);
 process.exit(bad ? 1 : 0);

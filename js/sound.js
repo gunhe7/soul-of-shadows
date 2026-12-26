@@ -234,6 +234,13 @@ const Sound = (() => {
       noise(c, { dur: 0.16, vol: 0.3 * v, freq: 700, to: 2400, q: 1.6, attack: 0.02, pan }), tone(c, { freq: 190, to: 110, dur: 0.14, type: 'sawtooth', cut: 1100, vol: 0.12 * v, pan });
     }, 'beast-' + a + kind, 0.1),
     boon: (own) => play((c) => (own ? (brass(c, [N.D4, N.Fs4, N.A4], { dur: 1, vol: 0.13 }), choir(c, [N.D4, N.A4, N.D5], { dur: 1.6, vol: 0.14, attack: 0.05 }), [0, 1, 2, 3].forEach((i) => tone(c, { freq: 440 * [1, 1.25, 1.5, 2][i], dur: 0.4, type: 'triangle', vol: 0.09, at: 0.05 + i * 0.08, rev: 0.8 }))) : (brass(c, [N.D3, N.F3, N.Bb3], { dur: 0.9, vol: 0.1 }), boom(c, { vol: 0.5, dur: 0.7 }))), 'boon', 1),
+    // -- 거점 --
+    /** 점령: 돌이 솟는 울림에 합창. 빼앗기면 낮고 어둡다 */
+    take: (own) => play((c) => {
+      samp(c, 'riterise', { vol: own ? 0.75 : 0.6, rate: own ? 1.15 : 0.85, rev: 0.4, wide: 0 }) || boom(c, { vol: 0.7, low: 30, dur: 1.2, rev: 0.6 });
+      own ? (brass(c, [N.D3, N.A3, N.D4], { dur: 1, vol: 0.09, at: 0.15 }), choir(c, [N.D4, N.A4, N.D5], { dur: 1.7, vol: 0.12, at: 0.15, attack: 0.1 })) : choir(c, [N.D3, N.F3, N.Bb3], { dur: 1.6, vol: 0.1, vowel: 'oo', at: 0.1, attack: 0.15 });
+    }, 'take', 0.4),
+    warp: (pan, v) => at(v, (c) => { samp(c, 'flash', { vol: 0.8 * v, pan, rate: 0.82, rev: 0.3 }), samp(c, 'rise', { vol: 0.7 * v, pan, at: 0.12, rev: 0.4 }) || breath(c, 262, { to: 523, dur: 0.8, vol: 0.09 * v, pan }); }, 'warp', 0.2),
     // -- 금화와 구슬 --
     gold: (big) => play((c) => samp(c, big ? 'gold1' : 'gold0', { rev: 0.08, wide: 0.08 }) || (clink(c, { base: 2500, vol: big ? 0.16 : 0.08, dur: 0.5 }), big && clink(c, { base: 3300, vol: 0.13, at: 0.07, dur: 0.6 })), big ? 'gold1' : 'gold0', 0.07),
     draw: (tier) => play((c) => {

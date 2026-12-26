@@ -19,7 +19,7 @@ const View = (() => {
   let hearth = 0, tilt = [0.98, 0], lift0 = 0; // 마지막 장면에서 카메라가 기우는 정도와 바라보는 높이
   let shine = 1; // 빛의 세기: 의식과 홈에서는 1, 싸움에서는 유닛이 잘 보이도록 낮춘다
   let rite = null, left0 = false; // 시작 의식의 상태, 홈의 유닛들이 흩어지기 시작했는지
-  let fate = null, wild = new Map(), corpses = [], newborn = new Set(), gate = null;
+  let fate = null, wild = new Map(), corpses = [], newborn = new Set(), gate = null, posts = [];
   const BEAST_S = [2.35, 2.2, 2, 2.1], GATE_S = 2.05, GATE_Z = 3.4; // 몬스터의 크기, 돌문의 크기, 문이 균열보다 뒤에 서는 거리
   const K = 0.86, K0 = 1.12, CORE_Y = 5.9, CAM = 31; // 유닛의 크기, 효과의 크기를 맞춘 기준, 본진 수정의 높이, 카메라의 거리
   const sizeOf = (u) => K * KINDS[u.k].size * u.big;
@@ -33,7 +33,7 @@ const View = (() => {
     units = Array.from({ length: RULE.TEAM * 2 }, (_, i) => ({ id: i, p: Math.floor(i / RULE.TEAM), k: i % RULE.TEAM, mo: Motion.make(i % RULE.TEAM), seed: ((i * 7.31) % 10) / 10, x: 0, z: 0, yaw: 0, fresh: true, flash: 0, real: 0, big: 1, rec: 0, recA: 0, puff: Math.random(), lift: 0, hp: 1, hpLag: 1, vx: 0, vz: 0, gone: 0, toss: 1, leap: null, wt: 0, foot: 0 }));
     towers = TOWERS.map((t) => ({ ...t, flash: 0, hot: 0, lag: 0, dead: false }));
     fate = { yaw, from: 0, to: 0, t: 1, T: 0, slot: -1, hot: 0, last: 0, sp: 0, lit: 0 };
-    mobs.clear(), shots.clear(), wild.clear(), newborn.clear(), (corpses = []), (gate = { k: 0, mark: 0, x: 0, z: 0, mo: Beasts.make('gate') });
+    mobs.clear(), shots.clear(), wild.clear(), newborn.clear(), (corpses = []), (gate = { k: 0, mark: 0, x: 0, z: 0, mo: Beasts.make('gate') }), (posts = POSTS.map(() => ({ own: -1, e: 0, k: 0 })));
     (bodies = []), keep || (fx = []), (jobs = []), (rite = null), (left0 = false), (nums = []), (props = []), (echoes = []), (zones = []), range.fill(0), (shake = stop = flash = hurt = gray = nightK = 0), (cine = soul = lastV = null), (wreck = []), (snap = true);
   }
 
@@ -255,6 +255,25 @@ const View = (() => {
         for (const [a, b] of [[e.x0, e.z0], [x, z]]) if (near(a, b, 1.15)) pillar(a, b, c, 1, 3.4, 0.8, 1.2), ring(a, b, c, 1.6, 0.3, 0.4), motes(a, b, c, 18);
         u.fresh = true;
         if (e.id === mineId) (snap = true), Sound.rise(0, 0.9);
+        break;
+      }
+      // -- 거점 --
+      case 'take': {
+        const q = POSTS[e.i], c = TEAM_HOT[e.p];
+        Sound.take(e.p === me);
+        if (!near(q.x, q.z, 1.3)) break;
+        shake = Math.max(shake, 0.3);
+        ring(q.x, q.z, c, 0.5, q.r * 1.15, 0.9, 0.7, 0.05), later(0.12, () => ring(q.x, q.z, c, 0.5, q.r, 0.8, 0.45, 0.04));
+        later(0.25, () => (pillar(q.x, q.pz, c, 1.1, 5, 0.9, 0.5), sparks(q.x, 0.5, q.pz, c, 26, 7, 0.08, 0.8), smoke(q.x, 0.2, q.pz, [0.16, 0.13, 0.28], 12, 1.1, 1.3, 1.2, 0.6), motes(q.x, q.pz, c, 22, 1.1, 2.4)));
+        for (let i = 0; i < 12; i++) { const a = (i * TAU) / 12; put({ t: FXT.GLOW, x: q.x + Math.sin(a) * q.r, y: 0.3, z: q.z + Math.cos(a) * q.r, c, s0: 0.4, s1: 0.1, life: 0.55, vx: -Math.sin(a) * q.r * 1.6, vz: (q.pz - q.z - Math.cos(a) * q.r) * 1.6, in: 0 }); } // 둘레의 빛이 단으로 모여든다
+        break;
+      }
+      case 'siege': Sound.warn(); break;
+      case 'warp': {
+        const u = units[e.id], c = TEAM_HOT[u.p];
+        for (const [a, b] of [[e.x0, e.z0], [x, z]]) if (near(a, b, 1.15)) pillar(a, b, c, 0.9, 3.2, 0.7, 0.9), ring(a, b, c, 1.6, 0.3, 0.4, 0.8), motes(a, b, c, 16), sparks(a, 0.9, b, c, 12, 5, 0.07, 0.5);
+        (u.fresh = true), Sound.warp(e.id === mineId ? 0 : pan, e.id === mineId ? 1 : vol * 0.7);
+        if (e.id === mineId) (snap = true);
         break;
       }
       case 'die': {
@@ -584,9 +603,9 @@ const View = (() => {
 
     nightK = damp(nightK, v.fx[0] > 0 && fight ? 1 : 0, 3.2, dt);
     // 암전: 내 유닛(옮겨 가는 동안에는 영혼)과 서 있는 타워의 빛만 남는다
-    spots = nightK < 0.01 ? [] : [...(W ? v.u.filter((q) => q.p === me && q.alive && (L.i === undefined || q.slot === L.i)).map((q) => units[q.id]) : [soul || s]).map((q) => [q.x, q.z, RULE.SEEN_DARK + 0.5]), ...towers.filter((t) => !t.dead && near(t.x, t.z, 1.7)).map((t) => [t.x, t.z, RULE.TOWER_R + 0.6])].slice(0, 9);
+    spots = nightK < 0.01 ? [] : [...(W ? v.u.filter((q) => q.p === me && q.alive && (L.i === undefined || q.slot === L.i)).map((q) => units[q.id]) : [soul || s]).map((q) => [q.x, q.z, RULE.SEEN_DARK + 0.5]), ...(v.po || []).flatMap(([own], i) => (own === me && near(POSTS[i].x, POSTS[i].z, 1.9) ? [[POSTS[i].x, POSTS[i].z, RULE.TOWER_R + 0.6]] : [])), ...towers.filter((t) => !t.dead && near(t.x, t.z, 1.7)).map((t) => [t.x, t.z, RULE.TOWER_R + 0.6])].slice(0, 9);
     for (const q of posed ? lineup(v) : v.u) figure(v, q, d, dt, sel, mine);
-    posed || (crowd(v, d, dt), rift(v, d), pack(v, d, dt));
+    posed || (crowd(v, d, dt), outposts(v, d), rift(v, d), pack(v, d, dt));
     trails(d);
     fallen(d);
     cine || missiles(v, d);
@@ -789,8 +808,8 @@ const View = (() => {
     if (q.inv && !q.dash && !q.flu) R.quad(1, FXT.BUBBLE, X, Y + 0.95 * k, Z, 0, 1.15 * k, 1.15 * k, orbCol('will'), 0.75);
     if (q.rush) R.quad(0, FXT.SWIRL, X, 0.05, Z, 0, 0.95, 0.95, orbCol('rush'), 0.7, time);
     if (q.ti) R.quad(0, FXT.RUNE, X, 0.05, Z, 0, 1.5, 1.5, FATE_ART.titan.tint, 0.8, time * 0.7);
-    if (q.rec) { // 귀환: 빛기둥이 차오른다
-      const e = q.rec, f = h.map((x) => x * 0.9 + 0.1);
+    if (q.rec || q.ga) { // 귀환과 포탈: 빛기둥이 차오른다
+      const e = q.rec || q.ga, w = q.rec ? 1 : 0.5, f = h.map((x) => (x * 0.9 + 0.1) * w);
       R.quad(0, FXT.RUNE, X, 0.06, Z, 0, 1.6, 1.6, f, 0.5 + 0.7 * e, time * (1 + 3 * e)), R.quad(0, FXT.CIRCLE, X, 0.055, Z, 0, 1.75, 1.75, f, 0.9, e), R.quad(1, FXT.PILLAR, X, 2.4 * (0.3 + e) * 0.86, Z, 0, 0.8 + 0.3 * e, 2.4 * (0.3 + e), f, 0.25 + 0.5 * e), R.light(X, 1.2, Z, f, 1 + 4 * e, 5);
       if (Math.random() < d * (10 + 40 * e)) { const a = rand(TAU); put({ t: FXT.GLOW, x: X + Math.sin(a) * 1.3, y: 0.1, z: Z + Math.cos(a) * 1.3, c: f, s0: rand(0.06, 0.14), life: 0.9, vy: 2 + 3 * e }); }
     }
@@ -865,6 +884,30 @@ const View = (() => {
       if ((b.t += d) > 1.3) { bodies.splice(i, 1); continue; }
       R.inst('minion', { x: b.x, y: 0.1, z: b.z, yaw: b.yaw, pitch: -b.t * 0.7, s: b.s, c: b.c, seed: b.seed, dz: b.t * 1.1 + 0.05, flash: Math.max(0, 0.8 - b.t * 3), hot: 1, real: b.rich ? 2 : 0 });
     }
+  }
+
+  // ------------------------------------------------ 거점
+  /** 거점의 둘레와 점령도, 거점과 집에 선 포탈. 주인이 바뀌면 고리가 사라졌다가 새 편의 색으로 다시 솟는다 */
+  function outposts(v, d) {
+    (v.po || []).forEach(([own, by, k, busy], i) => {
+      const q = POSTS[i], s = posts[i];
+      if (snap) (s.own = own), (s.e = own < 0 ? 0 : 1), (s.k = k);
+      (s.k = k < 1 && s.k > 50 ? 0 : damp(s.k, k, 12, d)), (s.e = clamp(s.e + (s.own === own && own >= 0 ? d / 1.1 : -d / 0.45)));
+      if (s.e <= 0) s.own = own;
+      if (near(q.x, q.z, 1.5)) R.quad(0, FXT.POST, q.x, 0.052, q.z, 0, q.r, q.r, by < 0 ? [0.5, 0.45, 0.6] : by === me ? [0.24, 0.52, 1.25] : [1.25, 0.2, 0.12], 1, s.k / 100, own < 0 ? 0 : own === me ? 1 : 2, busy);
+      if (s.own < 0) return;
+      ringGate(q.x, q.pz, 1, s.e, s.own, d), ringGate(DOORS[s.own][i].x, DOORS[s.own][i].z, PORT_HOME, s.e, s.own, d);
+    });
+  }
+  /** 단 위에 떠 있는 포탈의 고리와 소용돌이. e 는 솟은 정도 */
+  function ringGate(x, z, S, e, p, d) {
+    if (e <= 0 || !near(x, z, 1.3)) return;
+    const C = TEAM_HOT[p], E = 1 - (1 - e) ** 3, y = 1.5 * S + 0.05 * Math.sin(time * 1.4 + x + z) - 0.9 * (1 - E), o = smooth(0.35, 1, e), b = 0.9 + 0.1 * Math.sin(time * 2.1 + z);
+    R.inst('portal', { x, y, z, s: S, c: TEAM_COL[p], seed: 0.4, kind: 4, dz: (1 - E) * 0.9, hot: 0.2 });
+    if (o > 0) R.quad(1, FXT.PORTAL, x, y, z, 0, PORT_R * 1.03 * S, PORT_R * 0.93 * S, p === me ? [0.13, 0.36, 1.15] : [1.15, 0.16, 0.1], 1, o);
+    R.quad(1, FXT.GLOW, x, y, z, 0, 1.9 * S * E, 1.8 * S * E, C, 0.16 * b), R.light(x, y, z + 0.9, C, 2.6 * E * b, 5);
+    R.quad(0, FXT.RUNE, x, 0.09, z, 0, 0.98 * S, 0.98 * S, C, 0.34 * E * b, time * 0.35), R.quad(0, FXT.BLOB, x, 0.085, z, 0, 1.2 * S, 0.8 * S, [0, 0, 0], 0.5 * E);
+    if (Math.random() < d * 5 * E) { const a = rand(TAU), r = PORT_R * S * 1.1; put({ t: FXT.GLOW, x: x + Math.sin(a) * r, y: y + Math.cos(a) * r * 0.86, z: z - Math.cos(a) * r * 0.5, c: C, s0: rand(0.05, 0.11), s1: 0.02, life: 0.8, vx: -Math.sin(a) * r * 1.1, vy: -Math.cos(a) * r * 0.95, vz: Math.cos(a) * r * 0.55 }); }
   }
 
   // ------------------------------------------------ 공허의 균열과 몬스터
@@ -1380,6 +1423,12 @@ const View = (() => {
       bar(p.x, p.y, (m.type === 2 ? 40 : 26) * z, 4 * z, m.hp / 100, m.lag / 100, m.rich ? GOLD : TC[m.p]);
     }
     if (live) riftSign(v, z, text);
+    // 거점: 채우는 동안의 점령도, 집에서는 포탈이 이어진 곳
+    if (live) (v.po || []).forEach(([own, by, k, busy], i) => {
+      const q = POSTS[i], D = DOORS[me][i];
+      if ((k > 0 || busy) && near(q.x, q.pz, 1.1) && lit(q.x, q.pz)) { const p = R.screen(q.x, own >= 0 ? 3.35 : 1.1, q.pz); if (p.y > innerHeight * 0.21) text(busy ? '교전 중' : `${k}%`, p.x, p.y, busy ? 17 : 21, busy ? '#ffd98a' : by === me ? '#a9c6ff' : '#ff9a86', 800); }
+      if (own === me && near(D.x, D.z)) { const p = R.screen(D.x, 2.75, D.z); text(`${LANE_NAMES[i]} 거점`, p.x, p.y, 13, '#cfe0ff'); }
+    });
     // 균열의 몬스터
     if (live) for (const b of wild.values()) {
       if (b.born < 1 || !near(b.x, b.z, 1.1) || !lit(b.x, b.z)) continue;

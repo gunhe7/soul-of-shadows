@@ -59,7 +59,7 @@ const ROLES = [
 const FORTS = [0, 1].map((p) => TOWERS.map((t, i) => i).filter((i) => TOWERS[i].p === p).sort((a, b) => TOWERS[b].core - TOWERS[a].core || !!TOWERS[b].twin - !!TOWERS[a].twin || a - b));
 // ---------------------------------------------------------------- 대전 화면
 const HUD = (() => {
-  let drag = null, me = 0, forts = [[], []], allies = [], foes = [], skills = [], spells = [], toastT = 0, hintT = 0, newsT = 0, send = () => {}, feed = [], beat = 0, tip = null, V = null, pick = -1, worn = null, left = null; // pick = 고른 보유 구슬, worn = 고른 장착 구슬 { i: 유닛, n: 자리 }. left = 방금 보낸 구슬이 떠난 자리와 칸
+  let drag = null, me = 0, forts = [[], []], allies = [], foes = [], skills = [], spells = [], marks = [], toastT = 0, hintT = 0, newsT = 0, send = () => {}, feed = [], beat = 0, tip = null, V = null, pick = -1, worn = null, left = null; // pick = 고른 보유 구슬, worn = 고른 장착 구슬 { i: 유닛, n: 자리 }. left = 방금 보낸 구슬이 떠난 자리와 칸
 
   // ------------------------------------------------ 짓기
   function build() {
@@ -93,6 +93,13 @@ const HUD = (() => {
     $('#c-orbs').append(...[0, 1, 2].map((i) => { const n = el('span'); n.style.cssText = at(424 + i * 42, 12, 32, 32); return n; }));
     $('#c-shop').onclick = () => shop();
     for (const q of ['#b0', '#b1']) $(q).append(...BOONS.map((B, i) => { const n = el('span', 'boon', `<i class="icon ${B.id}" style="${iconAt(ICON.boon + i)}"></i><b></b>`); hover(n, () => `<h4>${B.name}</h4><p>${B.text}</p>`); return n; }));
+    // 거점 셋: 바깥 고리는 점령도, 안쪽 색은 주인
+    marks = POSTS.map((_, i) => {
+      const n = el('span', 'post', `<i></i><svg viewBox="0 0 24 24"><path d="${['M5 15l7-7 7 7', 'M12 6l6 6-6 6-6-6z', 'M5 9l7 7 7-7'][i]}"/></svg>`);
+      hover(n, () => { const [own, by, k, busy] = V.po[i]; return `<h4>${LANE_NAMES[i]} 거점</h4><p>${own < 0 ? '아직 주인이 없습니다' : own === me ? '우리 거점입니다. 집의 포탈로 갈 수 있고 둘레가 보입니다' : '상대의 거점입니다'}${busy ? '. 두 편이 다투는 중입니다' : k ? `. ${by === me ? '우리' : '상대'}가 ${k}% 점령했습니다` : ''}</p>`; });
+      $('#posts').append(n);
+      return n;
+    });
     // 점수판의 타워 여섯: 바깥에 본진의 문장, 이름 아래에 쌍둥이와 길의 타워. 오른쪽은 거울처럼 놓인다
     forts = [0, 1].map((n) => Array.from({ length: 6 }, (_, j) => {
       const b = el('span', 'fort', '<i></i>');
@@ -250,7 +257,7 @@ const HUD = (() => {
     const c = $('#mini'), dpr = Math.min(devicePixelRatio || 1, 2), W = Math.round(c.clientWidth * dpr), H = Math.round(c.clientHeight * dpr), r = dpr * [1, 1.35, 1.9][size]; // r = 표시의 크기: 지도를 키우면 함께 커진다
     if (!W) return;
     if (c.width !== W || c.height !== H || !base) (c.width = W), (c.height = H), (base = null);
-    const g = c.getContext('2d'), k = Math.min(W / MAP_W, H / MAP_H), X = (x) => W / 2 + x * k, Y = (z) => H / 2 + z * k, disc = (q, x, z, R0) => (q.beginPath(), q.arc(X(x), Y(z), R0, 0, TAU));
+    const g = c.getContext('2d'), k = Math.min(W / MAP_W, H / MAP_H), k1 = k, X = (x) => W / 2 + x * k, Y = (z) => H / 2 + z * k, disc = (q, x, z, R0) => (q.beginPath(), q.arc(X(x), Y(z), R0, 0, TAU));
     if (!base) {
       base = Object.assign(document.createElement('canvas'), { width: W, height: H });
       const q = base.getContext('2d');
@@ -273,6 +280,14 @@ const HUD = (() => {
     // 가운데 원판과 남은 시간
     disc(g, 0, 0, 5.2 * k), (g.fillStyle = v.fate.spin > 0 ? `rgba(255,214,120,${blink})` : 'rgba(110,70,190,.75)'), g.fill(), (g.strokeStyle = '#e9c77f'), (g.lineWidth = r), g.stroke();
     if (v.ph === 'fight' && v.fate.spin <= 0) (g.fillStyle = '#ffe9b8'), (g.font = `700 ${Math.round(10 * r)}px Cinzel, serif`), (g.textAlign = 'center'), (g.textBaseline = 'middle'), g.fillText(String(Math.max(0, Math.ceil(v.fate.in))), X(0), Y(0) + r);
+    // 거점: 주인의 색으로 채운 원, 테두리에 점령도. 우리 거점은 보이는 둘레까지 옅게
+    if (v.ph === 'fight') v.po.forEach(([own, by, k, busy], i) => {
+      const p = POSTS[i], tone = (w) => (w < 0 ? '#b9aed6' : w === me ? '#4f86ff' : '#ff4a3c');
+      if (own === me) disc(g, p.x, p.z, POST.SEE * k1), (g.fillStyle = 'rgba(110,155,255,.10)'), g.fill();
+      disc(g, p.x, p.z, p.r * k1), (g.fillStyle = own < 0 ? 'rgba(200,188,232,.14)' : own === me ? 'rgba(46,98,255,.42)' : 'rgba(240,40,34,.42)'), i !== 1 && g.fill();
+      (g.strokeStyle = 'rgba(6,3,16,.9)'), (g.lineWidth = 3.4 * r), g.stroke(), (g.strokeStyle = busy && blink > 0.55 ? '#ffd98a' : tone(own)), (g.lineWidth = 1.8 * r), g.stroke();
+      if (k > 0) g.beginPath(), g.arc(X(p.x), Y(p.z), p.r * k1, -Math.PI / 2, -Math.PI / 2 + (TAU * k) / 100), (g.strokeStyle = tone(by)), (g.lineWidth = 3 * r), g.stroke();
+    });
     // 균열: 별 모양. 조짐일 때는 깜박인다
     const [rs, rx, rz] = v.rf || [0];
     if (rs) {
@@ -298,7 +313,7 @@ const HUD = (() => {
     const cam = View.cam(), hw = cam.dist * 0.46;
     (g.strokeStyle = 'rgba(255,243,210,.6)'), (g.lineWidth = r), g.strokeRect(X(cam.x - hw), Y(cam.z - hw * 0.62), hw * 2 * k, hw * 1.2 * k);
     for (const q of v.u) {
-      if (!q.alive || q.hid || (q.p !== me && !all && !View.inView(q.x, q.z))) continue; // 아군은 화면 밖에 있어도 보인다
+      if (!q.alive || q.hid || (q.p !== me && !all && !View.inView(q.x, q.z) && !v.po.some(([own], i) => own === me && Math.hypot(q.x - POSTS[i].x, q.z - POSTS[i].z) < POST.SEE))) continue; // 아군과 우리 거점 둘레는 화면 밖에 있어도 보인다
       const sel = q.p === me && v.me.sel === q.slot, R0 = (sel ? 5 : 4.6) * r;
       disc(g, q.x, q.z, R0 + 1.1 * r), (g.fillStyle = 'rgba(6,3,16,.95)'), g.fill();
       disc(g, q.x, q.z, R0), (g.fillStyle = sel ? '#ffd76a' : deep[q.p]), g.fill(), (g.strokeStyle = sel ? 'rgba(8,4,18,.9)' : '#ffffff'), (g.lineWidth = (sel ? 1 : 1.3) * r), g.stroke();
@@ -350,7 +365,7 @@ const HUD = (() => {
   }
 
   // ------------------------------------------------ 한 장면
-  const effects = (v) => [v.fx[0] > 0 && `암전 ${Math.ceil(v.fx[0])}초. 내 유닛과 타워 둘레만 보입니다`, v.fx[1] > 0 && `과부하 ${Math.ceil(v.fx[1])}초. 스킬과 구슬이 두 배로 빨리 돌아옵니다`, v.fx[2] && '다음 미니언은 금화를 두 배로 줍니다', v.fx[3] > 0 && `역전 방벽 ${Math.ceil(v.fx[3])}초`, v.fx[4] > 0 && `영혼 혼선 ${Math.ceil(v.fx[4])}초. 조종하지 않는 유닛의 구슬이 서로 바뀌었습니다`].filter(Boolean).join(' · ');
+  const effects = (v) => [v.fx[0] > 0 && `암전 ${Math.ceil(v.fx[0])}초. 내 유닛과 타워, 우리 거점 둘레만 보입니다`, v.fx[1] > 0 && `과부하 ${Math.ceil(v.fx[1])}초. 스킬과 구슬이 두 배로 빨리 돌아옵니다`, v.fx[2] && '다음 미니언은 금화를 두 배로 줍니다', v.fx[3] > 0 && `역전 방벽 ${Math.ceil(v.fx[3])}초`, v.fx[4] > 0 && `영혼 혼선 ${Math.ceil(v.fx[4])}초. 조종하지 않는 유닛의 구슬이 서로 바뀌었습니다`].filter(Boolean).join(' · ');
   /** 재사용 시간을 어둠이 도는 바늘과 숫자로 보인다 */
   function cool(b, left, all) {
     setVar($('.sweep', b), '--f', clamp(left / all).toFixed(3));
@@ -391,9 +406,15 @@ const HUD = (() => {
       const [st, , , t, k] = v.rf;
       until($('#u-rift'), t, st === 2 ? BEASTS[k].name : st ? '균열 열림' : '공허의 균열', st === 1);
     }
+    // 거점
+    const at = q.alive && fight ? POSTS.findIndex((p) => Math.hypot(q.x - p.x, q.z - p.z) < p.r) : -1;
+    $('#posts').hidden = !fight;
+    v.po.forEach(([own, by, k, busy], i) => { setCls(marks[i], `post${own < 0 ? '' : own === me ? ' us' : ' them'}${by < 0 ? '' : by === me ? ' up' : ' down'}${busy ? ' busy' : ''}${i === at ? ' here' : ''}`), setVar(marks[i], '--k', `${k}%`); });
+    const held = (i) => { const [own, by, k, busy] = v.po[i], name = `${LANE_NAMES[i]} 거점`; return busy ? `${name}: 상대가 함께 있어 점령이 멈췄습니다` : by === 1 - me ? `${name}: 상대가 채운 ${k}%를 걷어 내는 중` : own === me ? '' : `${name} 점령 중 ${k}%`; };
+    const gate = q.ga ? DOORS[me].findIndex((d) => Math.hypot(q.x - d.x, q.z - d.z) < POST.DOOR + 0.3) : -1;
     // 가운데 위의 알림 한 줄
     const L = App.look, lost = fight && !q.alive && M.fly <= 0 && mine.some((u) => u.alive);
-    const text = !fight ? '' : lost ? `영혼이 옮겨 갈 유닛을 고르세요. ${Keys.span('soul')}` : L ? (L.i >= 0 ? `${KINDS[L.i].name}의 시점` : '지도로 보는 중') : M.ral > 0 ? `집합! 아군이 ${Math.ceil(M.ral)}초 동안 곁에서 함께 싸웁니다` : v.fate.spin > 0 ? '가운데 제단의 원판이 돌고 있습니다' : effects(v) || (hurry ? '곧 달이 집니다. 타워가 더 온전한 쪽이 이깁니다' : '');
+    const text = !fight ? '' : lost ? `영혼이 옮겨 갈 유닛을 고르세요. ${Keys.span('soul')}` : L ? (L.i >= 0 ? `${KINDS[L.i].name}의 시점` : '지도로 보는 중') : M.ral > 0 ? `집합! 아군이 ${Math.ceil(M.ral)}초 동안 곁에서 함께 싸웁니다` : gate >= 0 ? `${LANE_NAMES[gate]} 거점으로 이동합니다` : at >= 0 && held(at) ? held(at) : v.fate.spin > 0 ? '가운데 제단의 원판이 돌고 있습니다' : effects(v) || (hurry ? '곧 달이 집니다. 타워가 더 온전한 쪽이 이깁니다' : '');
     setText($('#band'), text);
     setCls($('#top'), hurry ? 'danger' : lost || L || M.ral > 0 || v.fate.spin > 0 ? 'day' : '');
     mates(allies, mine, v, true), mates(foes, theirs, v, false);
@@ -451,7 +472,13 @@ const HUD = (() => {
     else if (e.k === 'fate') {
       const F = FATES[e.i], c = FATE_ART[F.id].tint, side = F.id !== 'ward' || e.p === 2 ? '' : e.p === me ? ' 이번에는 우리 편입니다' : ' 이번에는 상대 편입니다';
       news(F.name, F.text + '.' + side, `rgb(${c.map((x) => Math.round(120 + 135 * Math.min(1, x))).join()})`, 3.6);
-    } else if (e.k === 'omen') news('공허의 균열', '보랏빛 별이 가리키는 곳에서 곧 몬스터가 나옵니다', '#d9b0ff', 3.4);
+    } else if (e.k === 'take') {
+      const own = e.p === me, name = `${LANE_NAMES[e.i]} 거점`;
+      line(`<b class="${own ? 'b' : 'r'}">${own ? '우리' : '상대'}</b> ${name} 점령`);
+      if (own) news(`${name} 점령`, '집의 포탈로 이곳에 순간이동할 수 있습니다', '#a9c6ff', 2.8);
+      else if (e.o === me) news(`${name}을 빼앗겼습니다`, '이곳으로 가는 포탈이 닫혔습니다', '#ff8a72', 2.8);
+    } else if (e.k === 'siege') toast(`상대가 ${LANE_NAMES[e.i]} 거점을 빼앗고 있습니다`, '#ff9b86');
+    else if (e.k === 'omen') news('공허의 균열', '보랏빛 별이 가리키는 곳에서 곧 몬스터가 나옵니다', '#d9b0ff', 3.4);
     else if (e.k === 'breach') news(BEASTS[e.i].name, BEASTS[e.i].text, '#d9b0ff', 3.6);
     else if (e.k === 'seal') toast(`${josa(BEASTS[e.i].name, '이', '가')} 균열 너머로 돌아갔습니다`, '#d9b0ff');
     else if (e.k === 'boon') {

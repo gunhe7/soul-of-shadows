@@ -4,7 +4,7 @@ const [games, la, lb, seed] = [Number(process.argv[2]) || 20, process.argv[3] ||
 const rng = seeded(seed);
 const wins = [0, 0], lens = [], use = {}, gains = {}, why = {}, no = {}, dmg = {}, by = {};
 let duel = {}, ttk = [], blows = [], rifts = {}, boonWin = [0, 0], swaps = [0, 0], kills = 0, gold = 0, last = 0, drawn = 0, falls = 0, merged = 0, frame = 0, most = 0, bytes = 0, views = 0, firstTower = [], cost = 0, levels = [0, 0, 0], lastGap = [], early = 0, fates = {}, lvAt = {}, casts = {}, backs = 0, turnout = [], purse = {}, soulLv = [], restLv = [], lead = [], left = 0, purses = [], shots = 0, hits = 0, calls = 0, meet = [], came = 0, could = 0;
-const winners = [];
+const winners = [], takes = [0, 0, 0], warps = [0, 0, 0], hold = [], postWin = [0, 0];
 const add = (o, k, n = 1) => (o[k] = (o[k] || 0) + n);
 for (let g = 0; g < games; g++) {
   const bots = [new Bot(0, la, rng), new Bot(1, lb, rng)], sim = new Sim({ rng });
@@ -21,6 +21,8 @@ for (let g = 0; g < games; g++) {
         if (e.k === 'die' && duel[e.id]) { const q = duel[e.id]; if (e.by >= 0) ttk.push([sim.age - q.t0, q.by.size, q.hp, q.n]), blows.push(q.n); delete duel[e.id]; }
         if (e.k === 'cast') add(casts, KINDS[e.id % 5].name + ' ' + e.s.toUpperCase());
         if (e.k === 'back') backs++;
+        if (e.k === 'take') takes[e.i]++, (hold[e.i] ||= []).push(sim.age - (sim.took?.[e.i] || 0)), ((sim.took ||= {})[e.i] = sim.age), (sim.lead ||= [0, 0])[e.p]++;
+        if (e.k === 'warp') warps[e.i]++;
         if (e.k === 'slash' && e.far) shots++;
         if (e.k === 'hit' && e.kind === 'atk' && e.by >= 0 && KINDS[sim.units[e.by].k].range) hits++;
         if (e.k === 'soul') { if (e.why === 'move') { lastGap.push(sim.age - soulAt); soulAt = sim.age; swaps[0]++; } else swaps[1]++; }
@@ -67,6 +69,7 @@ for (let g = 0; g < games; g++) {
   wins[sim.win]++, winners.push(sim.win);
   lens.push(sim.age);
   if (sim.age < 480) early++;
+  { const own = [0, 1].map((p) => sim.posts.filter((q) => q.own === p).length); if (own[0] !== own[1]) postWin[own[sim.win] > own[1 - sim.win] ? 0 : 1]++; }
   if (sim.side[0].rifts !== sim.side[1].rifts) boonWin[sim.side[sim.win].rifts > sim.side[1 - sim.win].rifts ? 0 : 1]++;
   sim.side.forEach((s) => ((kills += s.kills), (last += s.last), (drawn += s.drawn), (gold += s.earned), (left += s.gold)));
   for (const u of sim.units) (purses[u.k] = (purses[u.k] || 0) + u.earned);
@@ -88,5 +91,6 @@ console.log(`원판 ${JSON.stringify(fates)}`);
 console.log(`레벨 ${Object.entries(lvAt).map(([k, a]) => `${k}분 ${avg(a).toFixed(1)}`).join(', ')}, 가장 많이 챙긴 유닛 ${avg(soulLv).toFixed(1)} 가장 적게 챙긴 유닛 ${avg(restLv).toFixed(1)}, 집합 ${(calls / n).toFixed(1)}번(8초 뒤 곁에 있는 유닛 ${((100 * came) / (could || 1)).toFixed(0)}%), 귀환 ${(backs / games).toFixed(0)}번, 첫 타워를 부순 쪽이 이김 ${turnout.length}판 중 ${turnout.filter((p, i) => p !== winners[i]).length}`);
 { const mid = (a) => a.sort((x, y) => x - y)[Math.floor(a.length / 2)] ?? 0, solo = ttk.filter((q) => q[1] === 1).map((q) => q[0]), many = ttk.filter((q) => q[1] > 1).map((q) => q[0]); console.log(`교전: 첫 대에서 쓰러질 때까지 가운데값 혼자 ${mid(solo).toFixed(1)}초(${solo.length}번), 여럿이 ${mid(many).toFixed(1)}초(${many.length}번), 맞은 횟수 ${mid(blows)}`); const full = ttk.filter((q) => q[2] > 0.85); console.log(`교전: 성한 몸으로 시작하면 혼자 ${mid(full.filter((q) => q[1] === 1).map((q) => q[0])).toFixed(1)}초(${full.filter((q) => q[1] === 1).length}번), 여럿이 ${mid(full.filter((q) => q[1] > 1).map((q) => q[0])).toFixed(1)}초(${full.filter((q) => q[1] > 1).length}번), 맞은 횟수 ${mid(full.map((q) => q[3]))}`); }
 console.log(`균열 ${JSON.stringify(rifts)}, 균열을 더 많이 차지한 쪽이 이김 ${boonWin[0]} 짐 ${boonWin[1]}`);
+console.log(`거점: 한 판에 점령 위 ${(takes[0] / games).toFixed(1)}, 가운데 ${(takes[1] / games).toFixed(1)}, 아래 ${(takes[2] / games).toFixed(1)}번, 주인이 바뀌기까지 ${hold.map((a) => avg(a).toFixed(0)).join('/')}초, 포탈 ${warps.map((w) => (w / games).toFixed(1)).join('/')}번, 끝날 때 거점이 더 많은 쪽이 이김 ${postWin[0]} 짐 ${postWin[1]}`);
 console.log(`스킬: ${Object.entries(casts).map(([k, v]) => `${k} ${(v / games).toFixed(0)}`).sort().join(', ')}`);
 console.log(`거절 ${JSON.stringify(no)}, 미니언 가장 많을 때 ${most}, 화면 자료 ${(bytes / views / 1024).toFixed(1)}KB, 1초 계산에 ${((cost / games) * 1000).toFixed(1)}ms`);

@@ -31,9 +31,9 @@ Object.assign(Sim.prototype, {
     const b = this.ent(f.id);
     if (!b || b.calm > 6 || f.t < -45) this.seal(); // 싸우는 중이면 닫히지 않고 기다린다
   },
-  /** 조짐: 두 진영에서 똑같이 먼 네 자리 가운데 하나. 같은 자리가 잇달아 나오지 않는다 */
+  /** 조짐: 두 진영에서 똑같이 먼 네 자리 가운데 하나. 거점과 겹치지 않게 그 곁에 열린다. 같은 자리가 잇달아 나오지 않는다 */
   omen() {
-    const f = this.rift, list = [[0, -33], [0, 33], [0, -11.4], [0, 11.4]].map(([x, z], i) => [x, z + (this.rng() - 0.5) * (i < 2 ? 5 : 1.2), i]).filter((q) => q[2] !== f.spot), [x, z, i] = list[Math.floor(this.rng() * list.length)];
+    const f = this.rift, list = [[0, -40.6], [0, 39.6], [0, -12.8], [0, 12.8]].map(([x, z], i) => [x, z + (this.rng() - 0.5), i]).filter((q) => q[2] !== f.spot), [x, z, i] = list[Math.floor(this.rng() * list.length)];
     if (!f.bag.length) f.bag = BEASTS.map((_, k) => [this.rng(), k]).sort((a, b) => a[0] - b[0]).map((q) => q[1]); // 넷이 고루 나온다
     Object.assign(f, { st: 1, t: Math.max(0.1, f.at - this.age), x, z, spot: i, kind: f.bag.pop(), id: -1 });
     this.emit({ k: 'omen', x, z, t: r2(f.t) });

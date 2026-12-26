@@ -249,6 +249,7 @@ const App = (() => {
         if (e.k === 'fight') this.hints();
         const mine = this.v && this.p * RULE.TEAM + this.v.me.sel;
         if (e.k === 'soul') (aim = null), (firing = 0), unlook();
+        if (e.k === 'take' && e.p === this.p) this.once('post', `집에 있는 포탈 안에 잠깐 서 있으면 ${LANE_NAMES[e.i]} 거점으로 순간이동합니다. 거점 둘레는 늘 보입니다`, 7);
         if (e.k === 'spin') this.once('fate', '가운데 제단의 원판이 돕니다. 멈춘 칸의 일이 두 편 모두에게 닥칩니다', 6);
         if (e.k === 'level' && e.id === mine && e.l >= ULT_AT[0]) this.once('ult', '궁극기가 열렸습니다. R을 눌러 겨누고, 떼면 나갑니다', 6);
         if (e.k === 'aim' && e.to === mine) this.once('tower', '타워가 당신을 노립니다. 붉은 사거리 밖으로 나가면 멈춥니다', 6);

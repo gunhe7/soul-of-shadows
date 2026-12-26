@@ -162,6 +162,10 @@ function buildArena() {
     b.lathe([[0.46, 1.95], [0, 2.0]], M.COAL, 14, 1, [s * 4.9, 0, -16.5 + O]);
   }
 
+  // ------------------------------------------------ 거점과 집: 포탈이 솟는 낮은 단
+  for (const [i, q] of POSTS.entries()) portalBase(b, q.x, q.pz, 1, i);
+  for (const list of DOORS) for (const [i, d] of list.entries()) portalBase(b, d.x, d.z, PORT_HOME, i);
+
   decorate(b);
 
   // ------------------------------------------------ 구름 위를 떠도는 조각섬
@@ -402,6 +406,29 @@ function buildHalo() {
   const b = new Builder(), M = MAT;
   b.lathe([[0.95, -0.03], [1.0, -0.045], [1.05, -0.03], [1.05, 0.03], [1.0, 0.045], [0.95, 0.03], [0.95, -0.03]], M.GOLD, 72);
   for (let i = 0; i < 12; i++) { const a = (i * TAU) / 12; b.octa([Math.sin(a), 0, Math.cos(a)], i % 3 ? [0.05, 0.06, 0.05] : [0.085, 0.14, 0.085], i % 3 ? M.GOLD : M.GEM); }
+  return b;
+}
+/** 포탈의 고리: 뒤로 기울어 떠 있다. PORT_TILT 는 기운 정도, PORT_HOME 은 집에 놓인 것의 크기 */
+const PORT_TILT = 0.52, PORT_HOME = 0.8, PORT_R = 1.1;
+function portalBase(b, x, z, s, no) {
+  const M = MAT, at = [x, 0, z];
+  b.lathe([[1.42, -0.12], [1.42, 0.03], [1.36, 0.08], [1.12, 0.08], [1.08, 0.05], [0.86, 0.05], [0.82, 0.075], [0, 0.075]].map(([r, y]) => [r * s, y]), [M.MARBLE, M.GOLD, M.STONE, M.GOLD, M.STONE, M.GOLD, M.MOON], 40, 1, at);
+  for (let i = 0; i < 12; i++) { const a = (i * TAU) / 12; b.octa([x + Math.sin(a) * 1.24 * s, 0.085, z + Math.cos(a) * 1.24 * s], i % 3 ? [0.035, 0.025, 0.035] : [0.085 * s, 0.045, 0.085 * s], i % 3 ? M.GOLD : M.GEM); }
+  for (let i = 0; i <= no; i++) b.octa([x + (i - no / 2) * 0.3 * s, 0.09, z + 1.0 * s], [0.07 * s, 0.03, 0.11 * s], M.GOLD); // 위에서부터 하나, 둘, 셋: 집의 단과 거점의 단이 짝을 이룬다
+}
+function buildPortal() {
+  const b = new Builder(), k = new Builder(), M = MAT, R = PORT_R;
+  k.lathe([[R, -0.05], [R + 0.05, -0.1], [R + 0.09, -0.075], [R + 0.17, -0.075], [R + 0.21, -0.1], [R + 0.26, -0.04], [R + 0.26, 0.04], [R + 0.21, 0.1], [R + 0.17, 0.075], [R + 0.09, 0.075], [R + 0.05, 0.1], [R, 0.05], [R, -0.05]], [M.GOLD, M.GOLD, M.MARBLE, M.GOLD, M.GOLD, M.STONE, M.GOLD, M.GOLD, M.MARBLE, M.GOLD, M.GOLD, M.GOLD], 72);
+  for (let i = 0; i < 16; i++) for (const y of [0.085, -0.085]) { const a = (i * TAU) / 16; k.octa([Math.sin(a) * (R + 0.13), y, Math.cos(a) * (R + 0.13)], i & 1 ? [0.03, 0.03, 0.03] : [0.065, 0.045, 0.065], i & 1 ? M.GOLD : M.GEM); }
+  // 바깥의 갈퀴: 위의 셋은 관처럼 크고, 나머지는 작다. 위쪽이 -z 다
+  for (let i = 0; i < 8; i++) {
+    const a = Math.PI + ((i > 4 ? i - 8 : i) * TAU) / 8, up = i === 0 ? 1 : i === 1 || i === 7 ? 0.62 : 0.4, d = [Math.sin(a), 0, Math.cos(a)];
+    crystal(k, V.mul(d, R + 0.2), d, 0.62 * up, 0.1 * (0.6 + up * 0.4), M.GOLD, 5, i);
+    for (const s of [-1, 1]) { const e = a + s * 0.13; crystal(k, [Math.sin(e) * (R + 0.2), 0, Math.cos(e) * (R + 0.2)], [Math.sin(e + s * 0.5), 0, Math.cos(e + s * 0.5)], 0.36 * up, 0.05, M.GOLD, 5, i); }
+  }
+  k.octa([0, 0.1, -(R + 0.17)], [0.13, 0.09, 0.2], M.GEM);
+  for (const v of k.v) (v.p = V.rx(v.p, Math.PI / 2 - PORT_TILT)), (v.n = V.rx(v.n, Math.PI / 2 - PORT_TILT));
+  b.add(k, [0, 0, 0]);
   return b;
 }
 /** 무너진 타워의 밑동과 돌무더기 */

@@ -3,7 +3,7 @@
 
 const R = (() => {
   const ROWS = 56, IF = 20, MAXI = 420, MAXQ = 5600, TILE = 1.2;
-  const MESHES = { piece: buildPiece, minion: buildMinion, sword: buildSword, dagger: () => buildSword(0.55, 0.07), lance: buildLance, shuriken: buildShuriken, staff: buildStaff, shield: buildShield, crystal: buildBarrier, column: buildColumn, reed: buildReed, tower: buildTower, core: buildCore, halo: buildHalo, ruin: buildRuin, ...NECKS, chunk: buildChunk, frame: buildGlassFrame, sand: buildSand, glass: buildGlass, rib: buildRib, collar: buildCollar, lamp: buildLamp, orrery: buildOrrery, env: buildArena };
+  const MESHES = { piece: buildPiece, minion: buildMinion, sword: buildSword, dagger: () => buildSword(0.55, 0.07), lance: buildLance, shuriken: buildShuriken, staff: buildStaff, shield: buildShield, crystal: buildBarrier, column: buildColumn, reed: buildReed, tower: buildTower, core: buildCore, halo: buildHalo, portal: buildPortal, ruin: buildRuin, ...NECKS, chunk: buildChunk, frame: buildGlassFrame, sand: buildSand, glass: buildGlass, rib: buildRib, collar: buildCollar, lamp: buildLamp, orrery: buildOrrery, env: buildArena };
   let gl, cv, prog = {}, mesh = {}, heroes = [], boneTex, boneBuf = new Float32Array(BONE.N * 12 * ROWS), boneK = 0, fxVao, fxBuf, floor, lid, back, empty, T = {}, F = {}, W = 0, H = 0, float = false;
   const flat = { a: new Float32Array(MAXQ * IF), n: 0 }, bill = { a: new Float32Array(MAXQ * IF), n: 0 }, WHITE = [1, 1, 1];
   const cam = { eye: [0, 14, 12], at: [0, 0, 0], VP: null, right: [1, 0, 0], up: [0, 1, 0], fwd: [0, 0, -1], fov: 0.52, dist: 25, pitch: 0.98 };

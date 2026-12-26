@@ -414,7 +414,7 @@ const FXT = {
   GLOW: 0, SPARK: 1, SMOKE: 2, ORB: 3, STAR: 4, BLOB: 5, FLAME: 6,
   CIRCLE: 10, CONE: 11, RECT: 12, RUNE: 13, SHOCK: 14, SLASH: 15, HEX: 16, SCORCH: 17, FRAME: 18, MARK: 19, LASER: 20, BOLT: 21, EYE: 22, ARC: 23, BUBBLE: 24,
   SWIRL: 25, PILLAR: 26, DOT: 27, SELECT: 28, FOG: 29, RANGE: 30, GROUND: 31, PORTAL: 32, OMEN: 33,
-  DART: 34, DANGER: 35, SLASH_FOE: 36, LANE: 37, // 상대의 공격: 어두운 테두리와 밝은 심. 빛의 세기를 낮춰도 그대로 둔다
+  DART: 34, DANGER: 35, SLASH_FOE: 36, LANE: 37, POST: 38, // 상대의 공격: 어두운 테두리와 밝은 심. 빛의 세기를 낮춰도 그대로 둔다
 };
 GLSL.FX_VS = `
 layout(location=0) in vec4 a0; layout(location=1) in vec4 a1; layout(location=2) in vec4 a2; layout(location=3) in vec4 a3; layout(location=4) in vec4 a4;
@@ -488,6 +488,12 @@ void main(){
   else if(vT==33){ // 균열의 조짐: 땅에 번지는 여덟 갈래 별. 바깥 고리가 한 바퀴 차면 열린다
     if(r>1.) discard; vec2 d=vec2(p.x+p.y,p.y-p.x)*.70710678; float s=min(star4(p,.93),star4(d,.60)), an=fract(atan(p.x,-p.y)/6.2831853+1.), cr=smoothstep(.05,.0,abs(fbm3(p*5.)-.5))*smoothstep(.9,.2,r);
     c=C*(ln(s,.028)*1.3+smoothstep(.0,-.25,s)*.28+ln(r-.66,.016)*.8+ln(r-.955,.024)*step(an,t)*1.5+ln(r-.955,.010)*.5+cr*.45+exp(-r*5.)*.9)+vec3(1.,.8,1.2)*exp(-r*16.)*1.1; a=smoothstep(1.,.5,r)*.4; }
+  else if(vT==38){ // 거점의 둘레: 어두운 테두리 안의 띠에 점령도가 북쪽부터 시계 방향으로 차오른다. vQ.x 점령도, vQ.y 주인(0 없음, 1 우리, 2 상대), vQ.z 두 편이 다투는 중
+    if(r>1.) discard; float d=(1.-r)*vS.x, x=fwidth(d)+.003, an=fract(atan(p.x,-p.y)/6.2831853+1.), f=fract(an*16.), gap=min(f,1.-f)*6.2831853*r*vS.x/16.;
+    vec3 B=vQ.y<.5?vec3(.40,.36,.50):vQ.y<1.5?vec3(.07,.20,.78):vec3(.80,.06,.05);
+    float rim=smoothstep(0.,x,d)*(1.-smoothstep(.32-x,.32+x,d)), band=smoothstep(.09-x,.09+x,d)*(1.-smoothstep(.23-x,.23+x,d))*smoothstep(.035,.035+x*1.5,gap), on=step(an,t)*step(.004,t);
+    vec3 K=mix(B*(vQ.y<.5?.42:.85),C,on); K=mix(K,vec3(1.1,.78,.30),vQ.z*(.25+.22*sin(uTime*7.)));
+    float own=vQ.y<.5?0.:1., in0=exp(-max(d-.32,0.)*1.1)*step(.32,d); c=K*band+mix(B*own,C,on*.7)*in0*.16; a=max(max(rim*.74,band*.96),in0*.10*own); }
   if(vT<34&&C.r>3.*max(C.g,C.b)) a=max(a,min(.8,.6*max(c.r,0.))); // 붉은 빛은 밑의 보랏빛 바닥을 가려 분홍이 되지 않게 한다
   a=clamp(a*al,0.,1.); o=vec4(max(c,0.)*al*(vT==3||vT==28||vT==30||vT==31||vT>33?1.:uGain),a); // 구슬과 사거리 표시는 그대로 둔다
 }

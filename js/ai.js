@@ -87,6 +87,8 @@ const Brain = {
     if (call) {
       const kin = S.units.filter((v) => v.p === p && v.slot !== s.sel && S.ranged(v) === far), a = (far ? -dir : dir) * (Math.PI / 2) + (kin.indexOf(u) - (kin.length - 1) / 2) * 1.15;
       post = S.g.free(call.x + Math.sin(a) * 2.2, call.z + Math.cos(a) * 2.2);
+      const i = home ? S.door(p, ...post) : -1;
+      if (i >= 0) return { run: true, gx: DOORS[p][i].x, gz: DOORS[p][i].z, to: -1, stop: 0.3 };
       if (dist(call, u) > 7) return { run: true, gx: post[0], gz: post[1], to: -1, stop: 0.6 };
     }
 
@@ -125,8 +127,11 @@ const Brain = {
       const t = S.ent(s.guard), rank = S.units.filter((v) => v.p === p && v.alive && !v.flee).sort((a, b) => dist(a, t) - dist(b, t)).indexOf(u);
       if (rank >= 0 && rank < (t.lane < 0 ? 5 : 3)) goal = [t.x + dir * (t.r + 1.3), t.z + (u.slot - 2) * 0.9];
     }
+    const duty = u.duty >= 0 && !hunt && s.guard < 0 ? POSTS[u.duty] : null;
+    if (duty) goal = S.g.free(duty.x + Math.sin(u.slot * 1.26) * duty.r * 0.5, duty.z + Math.cos(u.slot * 1.26) * duty.r * 0.5); // 거점 안에 선다
     if (hunt) goal = S.g.free(S.rift.x - dir * (far ? 5 : 2.6), S.rift.z + (u.slot - 2) * 1.1); // 균열로 간다
     if (post) goal = post;
+    if (home && near > 9) { const i = S.door(p, ...goal); if (i >= 0) return { gx: DOORS[p][i].x, gz: DOORS[p][i].z, to: -1, stop: 0.3 }; } // 갈 곳이 가진 거점에서 가까우면 포탈로 간다
 
     // 때릴 상대 고르기
     let best = null, bs = 0.05;
@@ -156,6 +161,7 @@ const Brain = {
       const kill = e.hp <= pw * 1.02;
       let v = (kill ? 3.7 + (farm || soul ? 1.8 : 0) : 1.4 + (S.lv(u, 'chain') ? 0.4 : 0) - (e.hp < pw * 2 ? 0.7 : 0)) + (e.type === 2 ? 0.5 : 0) - d * 0.24;
       if ((d > R0 && S.peril(u, e.x, e.z)) || (call && dist(e, call) > 6)) v -= 5;
+      if (duty && d > R0) v -= 3; // 거점을 맡았으면 미니언을 쫓아 나가지 않는다
       if (kill && shut(e, d)) v -= 1.6;
       rate(e, v);
     }

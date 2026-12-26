@@ -26,7 +26,7 @@ const drawCost = (n) => RULE.DRAW + RULE.DRAW_UP * n;
 const xpNeed = (lv) => RULE.XP + RULE.XP_LV * lv;
 /** 가운데 섬의 공용 원판. t 는 이어지는 시간 */
 const FATES = [
-  { id: 'eclipse', name: '암전', t: 18, text: '온 세상이 어둠에 덮입니다. 내 유닛과 타워 둘레만 보입니다' },
+  { id: 'eclipse', name: '암전', t: 18, text: '온 세상이 어둠에 덮입니다. 내 유닛과 타워, 우리 거점 둘레만 보입니다' },
   { id: 'over', name: '과부하', t: 15, text: '모든 구슬과 스킬의 재사용 시간이 절반이 됩니다' },
   { id: 'rich', name: '황금 미니언', t: 0, text: '다음에 나오는 미니언은 금화를 두 배로 줍니다' },
   { id: 'force', name: '강제 교대', t: 0, text: '두 진영의 영혼이 지금 바로 다른 유닛으로 옮겨 갑니다' },
@@ -112,6 +112,7 @@ class Sim {
     this.minions = [], this.mid = 100;
     this.shots = [], this.sid = 1, this.zones = [];
     this.beasts = [], this.bid = 0, this.hazards = [], this.rift = { st: 0, at: RIFT.FIRST, t: 0, x: 0, z: 0, spot: -1, kind: 0, id: -1, bag: [] };
+    this.posts = POSTS.map((q) => ({ ...q, own: -1, by: -1, k: 0, n: [0, 0], busy: false, cry: -99 })); // own 가진 편, by 채우고 있는 편, k 점령도(%)
     this.relist();
   }
   /** 한 번 쓰러지면 사라지는 것들. 레벨과 스킬, 구슬은 여기에 없다 */
@@ -121,7 +122,7 @@ class Sim {
       atk: 0, way: 0, face: 0, foe: -1, foeT: -99, wait: 0, ammo: RULE.AMMO, step: 0, rest: 0, cast: null, dash: null, hop: null, flurry: null, rec: 0,
       shield: 0, shT: 0, emp: 0, empT: 0, veil: 0,
       calm: 0, loud: 0, rush: 0, haste: 0, crit: 0, heatId: -1, heatN: 0, pushN: 0, shadeT: 2, vorT: 2, leapT: 0, cloneT: 0, willed: false, hush: {}, trail: [], trailT: 0, bully: 0, burn: 0, titan: 0, hid: false, lastBy: -1, lastT: -99,
-      think: this.rng() * 0.3, want: null, flee: false, wob: this.rng() * 9, navT: 0, skT: 0,
+      gate: 0, gateTo: -1, duty: -1, think: this.rng() * 0.3, want: null, flee: false, wob: this.rng() * 9, navT: 0, skT: 0,
     };
   }
   /** 본진 뒤 집의 가운데 */
@@ -195,6 +196,7 @@ class Sim {
     if (this.age > RULE.INCOME_AT) for (const s of this.side) (s.gold += RULE.INCOME * dt), (s.earned += RULE.INCOME * dt);
     this.relist();
     for (const u of this.units) u.hid = u.alive && this.lurks(u);
+    this.claim(dt);
     this.plan(dt);
     for (const u of turn(this.units)) this.tick(u, dt);
     for (const u of turn(this.units)) if (u.alive && this.phase === 'fight') this.drive(u, dt);
@@ -506,6 +508,7 @@ class Sim {
         this.emit({ k: 'back', id: u.id, x: u.x, z: u.z, x0: r2(x), z0: r2(z) });
       }
     }
+    this.through(u, dt);
     const w = this.val(u, 'ward');
     if (w && u.calm > 5 && u.shT <= 0 && u.shield < u.max * w.k * 0.98) (u.shield = u.max * w.k), this.emit({ k: 'ward', id: u.id });
     // 유령 질주의 잔상
@@ -554,13 +557,14 @@ class Sim {
   lurks(u) {
     if (u.loud > 0) return false;
     const bush = BUSHES.some((b) => Math.hypot(u.x - b.x, u.z - b.z) < b.r);
-    if (u.veil <= 0 && !bush && !(this.dark > 0 && !this.towers.some((t) => t.alive && dist(t, u) < RULE.TOWER_R))) return false;
+    if (u.veil <= 0 && !bush && !(this.dark > 0 && !this.towers.some((t) => t.alive && dist(t, u) < RULE.TOWER_R) && !this.posts.some((q) => q.own >= 0 && dist(q, u) < RULE.TOWER_R))) return false;
     const r = u.veil > 0 ? 1.4 : bush ? RULE.SEEN : RULE.SEEN_DARK;
     return !this.live[1 - u.p].some((e) => !e.tower && !e.beast && dist(e, u) < r);
   }
   /** p 의 화면에 (x, z) 가 들어오는지. 화면은 영혼이 깃든 유닛을 따라다니고, 다른 아군이나 지도의 다른 곳을 들여다보는 동안에는 그곳에 가 있다.
-      지도로 먼 곳을 볼 때는 곁에 아군이 있어야 보인다. 암전 때는 그 유닛과 타워의 빛이 닿는 곳만 */
+      지도로 먼 곳을 볼 때는 곁에 아군이 있어야 보인다. 암전 때는 그 유닛과 타워의 빛이 닿는 곳만. 가진 거점의 둘레는 화면 밖에 있어도 보인다 */
   sight(p, x, z) {
+    if (this.watched(p, x, z)) return true;
     const s = this.side[p], L = s.look, [w, up, low] = RULE.SIGHT, team = L ? this.units.filter((u) => u.p === p && u.alive) : null;
     const eyes = !L ? [this.unit(p, s.sel)] : L.i >= 0 ? team.filter((u) => u.slot === L.i) : team;
     const holds = (c) => { const cz = clamp(c.z, 4 - ARENA.hd, ARENA.hd - 4); return Math.abs(x - clamp(c.x, 6 - ARENA.hw, ARENA.hw - 6)) <= w && z >= cz - up && z <= cz + low; };
@@ -1240,7 +1244,7 @@ class Sim {
         if (n > most) (most = n), (danger = t);
       }
       s.guard = danger ? danger.id : -1;
-      this.scout(p);
+      this.scout(p), this.assign(p);
       const open = outer.length < 3;
       if (mine - theirs >= 2 || late || open) {
         const weak = [...outer].sort((a, b) => a.hp - b.hp)[0];
@@ -1307,12 +1311,14 @@ class Sim {
           if (this.leader(u)) v.call = 1;
         }
         if (own) v.am = r(u.ammo);
+        if (own && u.gate > 0) v.ga = r(u.gate / POST.WAIT);
         return v;
       }),
       mm: this.minions.filter((m) => m.type !== 3 && (m.p === p || !(this.dark > 0) || eye(m))).flatMap((m) => [Math.round(m.x), Math.round(m.z), m.p | (m.rich ? 2 : 0) | (m.type === 2 ? 4 : 0)]), // 작은 지도의 미니언: 화면 밖에 있어도 두 편 모두 보인다. 암전 때만 상대 것이 가려진다
       m: this.minions.filter(eye).map((m) => [m.id, m.p, m.type, r1(m.x), r1(m.z), r1(m.yaw), Math.ceil((100 * m.hp) / m.max), (m.atk > 0 ? 1 : 0) | (m.fz > 0 ? 2 : 0) | (m.slowK > 0 ? 4 : 0) | (m.rich ? 8 : 0) | (m.root > 0 ? 16 : 0), m.k ?? 0]),
       w: this.beasts.filter(eye).map((b) => [b.id, b.kind, r(b.x), r(b.z), r(b.yaw), Math.ceil(b.hp), b.max, (b.stun > 0.06 ? 2 : 0) | (b.slowK > 0 ? 4 : 0), b.hop ? r(clamp(b.hop.t / b.hop.T)) : -1]),
       rf: [this.rift.st, r(this.rift.x), r(this.rift.z), r1(this.rift.st ? Math.max(0, this.rift.t) : Math.max(0, this.rift.at - this.age)), this.rift.st === 2 ? this.rift.kind : -1], // 균열: 상태, 자리, 남은 시간, 몬스터
+      po: this.posts.map((q) => [q.own, q.by, Math.floor(q.k), q.busy ? 1 : 0]), // 거점: 가진 편, 채우고 있는 편, 점령도, 두 편이 함께 있는지
       bn: this.side.map((x) => x.boons.map((t) => Math.ceil(t))), // 두 편이 누리는 강화의 남은 시간
       s: this.shots.filter(eye).map((q) => [q.id, q.kind, q.p, r(q.x), r(q.z), r(q.yaw)]),
       b: this.towers.map((t) => [Math.ceil(t.hp), t.max, t.to, this.open(t) ? 1 : 0, Math.ceil(t.shield)]),
@@ -1336,5 +1342,5 @@ class Sim {
   }
 }
 /** 눈으로 봐야 아는 일들 */
-const NEARBY = new Set(['slash', 'cast', 'fire', 'hit', 'zone', 'boom', 'cover', 'daze', 'root', 'again', 'level', 'recall', 'unrecall', 'back', 'rise', 'ward', 'crack', 'pull', 'thud', 'hop', 'shade', 'cut', 'flash', 'heal', 'push', 'zap', 'heat', 'freeze', 'hush', 'will', 'clone', 'rush', 'fade', 'mdie', 'chip', 'puff', 'ping', 'armed', 'bact', 'cone', 'spire', 'spawn']);
+const NEARBY = new Set(['slash', 'cast', 'fire', 'hit', 'zone', 'boom', 'cover', 'daze', 'root', 'again', 'level', 'recall', 'unrecall', 'back', 'warp', 'rise', 'ward', 'crack', 'pull', 'thud', 'hop', 'shade', 'cut', 'flash', 'heal', 'push', 'zap', 'heat', 'freeze', 'hush', 'will', 'clone', 'rush', 'fade', 'mdie', 'chip', 'puff', 'ping', 'armed', 'bact', 'cone', 'spire', 'spawn']);
 const r2 = (v) => Math.round(v * 100) / 100;

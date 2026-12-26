@@ -4,7 +4,9 @@
 
 **바로 하기: https://gunhe7.github.io/soul-of-shadows/**
 
-앱으로 설치하려면 홈 위쪽의 내려받기 단추를 누릅니다. 바탕화면과 시작 메뉴에 아이콘이 생기고, 컴퓨터 대전은 인터넷 없이도 할 수 있습니다. 새 버전은 인터넷이 이어져 있을 때 저절로 받습니다.
+**컴퓨터에 설치하기: [SoulOfShadows-Setup.exe](https://github.com/gunhe7/soul-of-shadows/releases/latest/download/SoulOfShadows-Setup.exe)** (윈도우 10, 11)
+
+받은 파일을 열면 설치되고, 그다음부터는 바탕화면의 아이콘으로 엽니다. 브라우저 없이 자기 창에서 돌아갑니다. 컴퓨터 대전은 인터넷 없이도 할 수 있고, 새 버전은 켤 때 저절로 받습니다. 서명하지 않은 프로그램이라 처음 열 때 윈도우의 PC 보호 창이 뜰 수 있습니다. 추가 정보, 실행을 차례로 누르면 됩니다. 지울 때는 윈도우 설정의 설치된 앱에서 지웁니다.
 
 저장소를 내려받아 `index.html`을 열어도 됩니다. 빌드할 것은 없습니다. 그래픽카드가 있는 컴퓨터의 크롬이나 엣지를 권합니다. 처음 열 때는 화면을 준비하는 데 십여 초가 걸리고, 다음부터는 금방 열립니다.
 
@@ -106,7 +108,8 @@
 | `js/cloud.js`, `js/friends.js`, `js/social.js` | 계정과 고유 코드, 친구의 접속과 신청, 친구 화면 |
 | `js/rank.js`, `js/ladder.js`, `js/ranked.js` | 경쟁전의 점수 계산, 서버에 적기, 화면 |
 | `js/app.js`, `sw.js`, `manifest.webmanifest` | 앱 설치와 인터넷 없이 열기 |
-| `tools/` | 유닛, 화면 부품, 상점, 구슬 그림, 효과음을 만드는 도구. 게임에는 들어가지 않습니다 |
+| `tools/app/` | 윈도우 설치 파일을 만드는 도구. 창은 마이크로소프트의 WebView2로 띄웁니다 |
+| `tools/`의 나머지 | 유닛, 화면 부품, 상점, 구슬 그림, 효과음을 만드는 도구. 게임에는 들어가지 않습니다 |
 
 상점의 3D를 고친 뒤에는 Zig로 다시 만듭니다.
 
@@ -120,6 +123,14 @@ node tools\desk\build.mjs '<zig.exe 경로>'
 
 ```powershell
 node tools/stamp.mjs
+```
+
+## 윈도우 설치 파일
+
+`dist\SoulOfShadows-Setup.exe` 하나로 만들어집니다. 윈도우에 들어 있는 컴파일러를 쓰므로 따로 설치할 것은 없습니다. 만든 파일은 깃허브의 릴리스에 올립니다. 게임만 고쳤을 때는 다시 만들지 않아도 됩니다. 설치한 프로그램이 켜질 때 바뀐 파일을 받습니다.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\app\build.ps1 -Version 1.0.0
 ```
 
 ## 효과음

@@ -93,7 +93,7 @@ const FILES = {
   'css/social.css': '463fc5f19d',
   'css/style.css': 'bb2bc1f9d3',
   'js/ai.js': 'a5c40f063f',
-  'js/app.js': '40f7df47ba',
+  'js/app.js': '603dc79b38',
   'js/arena.js': 'e9a1561086',
   'js/beastmotion.js': 'c155bd3c4f',
   'js/beasts.js': 'e178ad0856',
@@ -115,7 +115,7 @@ const FILES = {
   'js/hud.js': 'cc37810a3b',
   'js/keys.js': '0f19277287',
   'js/ladder.js': 'd2f8be35f9',
-  'js/main.js': 'ff461bba66',
+  'js/main.js': '25dfcb2de2',
   'js/map.js': '3965f4e6d0',
   'js/mesh.js': '7cc221f686',
   'js/motion.js': '3aa6bec2fe',
@@ -140,7 +140,7 @@ const FILES = {
   'js/wheelart.js': '7348af350e',
   'js/wheelglsl.js': '801569eadc',
   'manifest.webmanifest': 'f6eb45cab3',
-  'index.html': '7c52370662',
+  'index.html': '3b3004740b',
 };
 /* 목록 끝 */
 

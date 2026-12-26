@@ -470,7 +470,7 @@ const App = (() => {
   let page = 'base'; // 보고 있던 설정 쪽
   const PAGES = {
     base() {
-      return [...sliders().children, bar('에임 감도', 0.3, 3, 0.05, opt.sens, (v) => `${Math.round(v * 100)}%`, (v) => setOpt('sens', +v.toFixed(2))), line('스킬 쓰기', picks([[true, '키를 떼면 바로'], [false, '키를 누르고 클릭']], opt.smart, (v) => setOpt('smart', v))), line('크기', picks([[false, '창'], [true, '전체 화면']], !!document.fullscreenElement, full))];
+      return [...sliders().children, bar('에임 감도', 0.3, 3, 0.05, opt.sens, (v) => `${Math.round(v * 100)}%`, (v) => setOpt('sens', +v.toFixed(2))), line('스킬 쓰기', picks([[true, '키를 떼면 바로'], [false, '키를 누르고 클릭']], opt.smart, (v) => setOpt('smart', v))), line('크기', picks([[false, '창'], [true, '전체 화면']], Install.host ? Install.wide : !!document.fullscreenElement, full))];
     },
     gfx(redo) {
       const level = gfx.auto ? 'auto' : Object.keys(GFX).find((k) => Object.entries(GFX[k]).every(([n, v]) => gfx[n] === v)) || '', ONOFF = [[true, '켜기'], [false, '끄기']];
@@ -522,6 +522,7 @@ const App = (() => {
   }
   /** 전체 화면에서는 Ctrl+W 와 Esc 도 게임이 받는다 */
   async function full(on) {
+    if (Install.host) return Install.full(on);
     try { if (!on) return void (document.fullscreenElement && (await document.exitFullscreen())); await document.documentElement.requestFullscreen(), await navigator.keyboard?.lock?.([...Keys.codes(), 'Escape']); } catch { /* 막힌 창 */ }
   }
 
@@ -907,7 +908,7 @@ const App = (() => {
       if (code.length !== 16) return msg('코드 16자리를 모두 입력하세요.');
       if (code === Cloud.account()?.code) return msg('이미 이 코드의 기록을 쓰고 있습니다.');
       if (Ladder.settling() || seek) return msg('상대를 찾거나 결과를 적는 중에는 불러올 수 없습니다.');
-      const old = Cloud.showCode(), ask = el('div', '', `<p>이 브라우저의 이름, 티어, 전적, 친구가 불러온 기록으로 바뀝니다. 계정을 함께 쓰는 SHADOWS의 기록도 이 브라우저에서 함께 바뀝니다.</p>${old ? `<p>지금 기록으로 돌아오려면 이 코드가 필요합니다: <b style="user-select:all">${old}</b></p>` : ''}`), r = el('div', 'row');
+      const old = Cloud.showCode(), ask = el('div', '', `<p>지금의 이름, 티어, 전적, 친구가 불러온 기록으로 바뀝니다.${Install.host ? '' : ' 계정을 함께 쓰는 SHADOWS의 기록도 이 브라우저에서 함께 바뀝니다.'}</p>${old ? `<p>지금 기록으로 돌아오려면 이 코드가 필요합니다: <b style="user-select:all">${old}</b></p>` : ''}`), r = el('div', 'row');
       const go = Object.assign(el('button', 'btn gold', '불러오기'), { onclick: async () => {
         go.disabled = true;
         try { await Cloud.restore(code), Store.set('log', []), location.reload(); } catch (e) { Modal.close(), say(Cloud.errorText(e), 'warn'); }

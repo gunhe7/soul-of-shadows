@@ -1,7 +1,7 @@
 /* 게임 방법 (js/guide.js): 게임 장면 + 금속 액자. 모양은 SHADOWS 의 게임 방법을 따른다.
    --ah = 그림 높이. 창 높이에 맞춰 줄어들어 스크롤 없이 한눈에 들어온다. */
 #modal:has(.guide) .box { --ah: clamp(280px, calc(100dvh - 300px), 520px); width: min(calc(var(--ah) * 1.6 + 480px), 96vw); max-height: calc(100dvh - 12px); }
-#modal:has(.guide) .body { margin-top: 4px; padding-right: 0; overflow: visible; }
+#modal:has(.guide) .body { padding: 12px 26px 16px; overflow: visible; } #modal:has(.guide) header { padding-top: 10px; padding-bottom: 8px; }
 .guide { display: flex; flex-direction: column; gap: 14px; }
 .guide i { font-style: normal; }
 

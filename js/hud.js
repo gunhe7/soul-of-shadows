@@ -51,7 +51,7 @@ function skillTip(k, s, l, lv) {
 const FORTS = [0, 1].map((p) => TOWERS.map((t, i) => i).filter((i) => TOWERS[i].p === p).sort((a, b) => TOWERS[b].core - TOWERS[a].core || !!TOWERS[b].twin - !!TOWERS[a].twin || a - b));
 // ---------------------------------------------------------------- 대전 화면
 const HUD = (() => {
-  let drag = null, me = 0, forts = [[], []], allies = [], foes = [], skills = [], spells = [], toastT = 0, hintT = 0, newsT = 0, send = () => {}, feed = [], beat = 0, tip = null, V = null, pick = -1, left = null; // left = 방금 보낸 구슬이 떠난 자리와 칸
+  let drag = null, me = 0, forts = [[], []], allies = [], foes = [], skills = [], spells = [], toastT = 0, hintT = 0, newsT = 0, send = () => {}, feed = [], beat = 0, tip = null, V = null, pick = -1, worn = null, left = null; // pick = 고른 보유 구슬, worn = 고른 장착 구슬 { i: 유닛, n: 자리 }. left = 방금 보낸 구슬이 떠난 자리와 칸
 
   // ------------------------------------------------ 짓기
   function build() {
@@ -106,20 +106,28 @@ const HUD = (() => {
     // 상점
     $('#b-draw').onclick = () => send({ t: 'draw' });
     $('#b-merge').onclick = () => merge(pick);
-    $('#b-sell').onclick = () => sell(pick);
+    $('#b-off').onclick = () => worn && takeOff(worn);
+    $('#b-sell').onclick = () => (worn ? sellWorn(worn) : sell(pick));
     $('#shop .x').onclick = () => shop(false);
-    $('#mapbox').onpointerdown = (e) => { if (!e.button) App.gaze('mouse', spot(e)); };
+    $('#mapbox').onpointerdown = (e) => { if (!e.button && e.target.id === 'mini') App.gaze('mouse', spot(e)); };
+    $('#mapbox kbd').onclick = () => mapSize(), mapSize(0);
     $('#mapbox').onpointermove = (e) => { if (e.buttons & 1) App.gaze('mouse', spot(e), true); };
-    $('#bag').append(...Array.from({ length: RULE.BAG }, (_, i) => { const b = el('button', 'slot'); b.onclick = () => ((pick = i), Sound.select()); b.onpointerdown = (e) => grab(e, i); return b; }));
+    $('#bag').append(...Array.from({ length: RULE.BAG }, (_, i) => { const b = el('button', 'slot'); b.onclick = () => ((pick = i), (worn = null), Sound.select()); b.onpointerdown = (e) => grab(e, i); return b; }));
     addEventListener('pointermove', pull), addEventListener('pointerup', drop), addEventListener('pointercancel', () => letGo()), addEventListener('blur', () => letGo());
     $('#fit').append(...KINDS.map((K, i) => {
       const r = el('div', 'fit', `<i class="bust"></i><div><b>${K.name}</b><small></small></div><span>${'<button class="slot"></button>'.repeat(RULE.SLOTS)}</span>`);
-      r.querySelectorAll('.slot').forEach((s, n) => (s.onclick = (e) => (e.stopPropagation(), equip(i, n))));
+      r.querySelectorAll('.slot').forEach((s, n) => ((s.onclick = (e) => (e.stopPropagation(), wornAt({ i, n }) ? choose({ i, n }) : equip(i, n))), (s.onpointerdown = (e) => grab(e, -1, { i, n }))));
       r.onclick = () => equip(i);
       return r;
     }));
   }
   const mineNow = () => V && V.u[me * RULE.TEAM + V.me.sel];
+  /** 지도의 크기: 작게, 크게, 아주 크게를 차례로 바꾼다. 고른 크기는 다음에도 그대로다 */
+  function mapSize(step = 1) {
+    size = ((Store.get('map', 0) | 0) + step) % 3;
+    $('#mapbox').className = `m${size}`;
+    if (step) Store.set('map', size), Sound.select();
+  }
   /** 작은 지도에서 누른 곳이 전장의 어디인지 */
   const spot = (e) => { const r = $('#mini').getBoundingClientRect(), k = Math.min(r.width / MAP_W, r.height / MAP_H); return { x: +clamp((e.clientX - r.left - r.width / 2) / k, -ARENA.hw, ARENA.hw).toFixed(1), z: +clamp((e.clientY - r.top - r.height / 2) / k, -ARENA.hd, ARENA.hd).toFixed(1) }; };
   /** 마우스를 올리면 설명이 뜬다 */
@@ -135,15 +143,26 @@ const HUD = (() => {
     const r = tip.n.getBoundingClientRect(), w = t.offsetWidth;
     (t.style.left = `${clamp(r.left + r.width / 2 - w / 2, 8, innerWidth - w - 8)}px`), (t.style.top = `${Math.max(8, r.top - t.offsetHeight - 14)}px`);
   }
-  // ------------------------------------------------ 구슬 끌기: 유닛에 놓으면 장착, 같은 구슬에 놓으면 합성, 팔기에 놓으면 팔린다
-  function grab(e, i) {
-    if (e.button || !V?.me.bag[i]) return;
-    e.preventDefault(), (pick = i), (drag = { i, x: e.clientX, y: e.clientY, n: null, to: null });
+  // ------------------------------------------------ 구슬 끌기: 유닛에 놓으면 장착, 같은 구슬에 놓으면 합성, 팔기에 놓으면 팔린다. 장착한 구슬은 보유 구슬에 놓으면 빠진다
+  /** 유닛 i 의 n 번째 자리에 낀 구슬 */
+  const wornAt = (w) => V?.u[me * RULE.TEAM + w.i].o[w.n];
+  const choose = (w) => ((worn = worn && worn.i === w.i && worn.n === w.n ? null : w), Sound.select());
+  /** 끌기 시작. i = 보유 구슬의 칸, w = 장착한 구슬의 자리 */
+  function grab(e, i, w = null) {
+    if (e.button || !V || !(w ? wornAt(w) && w.i !== V.me.sel : V.me.bag[i])) return;
+    e.preventDefault(), (drag = { i, w, x: e.clientX, y: e.clientY, n: null, to: null });
+    if (!w) (pick = i), (worn = null);
   }
+  const held = () => (drag.w ? wornAt(drag.w) : V.me.bag[drag.i]);
   /** 마우스 아래의 놓을 자리 */
   function under(x, y) {
-    const t = document.elementFromPoint(x, y), M = V.me, o = M.bag[drag.i], fit = t?.closest('.fit'), ally = t?.closest('#allies .mate'), slot = t?.closest('#bag .slot');
+    const t = document.elementFromPoint(x, y), M = V.me, o = held(), w = drag.w, fit = t?.closest('.fit'), ally = t?.closest('#allies .mate'), slot = t?.closest('#bag .slot');
     if (!o || !t) return null;
+    const out = t.closest('#b-sell, #b-draw'); // 주머니에 도로 넣으면 팔린다
+    if (w) {
+      const other = fit && [...fit.parentNode.children].indexOf(fit) !== w.i;
+      return t.closest('#bag, #b-off') ? { n: $('#bag'), go: () => takeOff(w) } : out ? { n: out, go: () => sellWorn(w) } : other || ally ? { n: fit || ally, bad: true, go: () => (toast('먼저 보유 구슬로 뺀 다음에 끼우세요', '#ff9b86'), Sound.no()) } : null;
+    }
     if (fit || ally) {
       const n = fit || ally, i = [...n.parentNode.children].indexOf(n), s = fit && t.closest('.slot'), k = s ? [...s.parentNode.children].indexOf(s) : undefined;
       return i === M.sel ? { n, bad: true, go: () => (toast('조종 중인 유닛에게는 끼울 수 없습니다', '#ff9b86'), Sound.no()) } : { n: s || n, go: () => equip(i, k) };
@@ -152,16 +171,15 @@ const HUD = (() => {
       const j = [...slot.parentNode.children].indexOf(slot), q = M.bag[j];
       return j !== drag.i && q && q[0] === o[0] && q[1] === o[1] && o[1] < RULE.LEVEL ? { n: slot, go: () => merge(drag.i) } : null;
     }
-    const out = t.closest('#b-sell, #b-draw'); // 주머니에 도로 넣으면 팔린다
     return t.closest('#b-merge') ? { n: $('#b-merge'), go: () => merge(drag.i) } : out ? { n: out, go: () => sell(drag.i) } : null;
   }
   function pull(e) {
     if (!drag) return;
     if (!drag.n) {
       if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
-      if (!V.me.bag[drag.i]) return letGo();
-      (drag.n = el('div', 'carry', orbHtml(...V.me.bag[drag.i]))), document.body.append(drag.n), document.body.classList.add('carrying'), Sound.select();
-      $('#bag').children[drag.i].classList.add('gone');
+      if (!held()) return letGo();
+      (drag.n = el('div', 'carry', orbHtml(...held()))), document.body.append(drag.n), document.body.classList.add('carrying'), Sound.select();
+      if (!drag.w) $('#bag').children[drag.i].classList.add('gone');
     }
     (drag.n.style.left = `${e.clientX}px`), (drag.n.style.top = `${e.clientY}px`);
     const to = under(e.clientX, e.clientY);
@@ -179,12 +197,14 @@ const HUD = (() => {
     for (const b of $('#bag').children) b.classList.remove('gone'), (b._c = null);
     drag = null;
   }
-  /** 구슬이 떠나는 자리: 끌고 있으면 손끝, 아니면 받침의 홈 */
-  function from(i) {
-    const p = Desk.where(-1, i);
+  /** 구슬이 떠나는 자리: 끌고 있으면 손끝, 아니면 받침의 홈 (r = -1) 이나 장착판의 홈 */
+  function from(i, r = -1) {
+    const p = Desk.where(r, i);
     left = { i, bag: V.me.bag.map((o) => o[0]), at: p && drag?.n ? { x: drag.n.getBoundingClientRect().x + drag.n.offsetWidth / 2, y: drag.n.getBoundingClientRect().y + drag.n.offsetHeight / 2, r: p.r * 1.15 } : p };
   }
   const sell = (i) => (V.me.bag[i] && from(i), send({ t: 'sell', b: i }));
+  const sellWorn = (w) => (from(w.n, w.i), send({ t: 'sell', i: w.i, n: w.n }));
+  const takeOff = (w) => (from(w.n, w.i), send({ t: 'off', i: w.i, n: w.n }));
   function merge(i) {
     const M = V.me.bag, o = M[i], j = o ? M.findIndex((q, k) => k !== i && q[0] === o[0] && q[1] === o[1]) : -1;
     if (j >= 0) from(i), (left.j = j), (left.mate = Desk.where(-1, j));
@@ -207,16 +227,16 @@ const HUD = (() => {
   }
   /** 새 대전: 지난 소식을 지운다 */
   function fresh() {
-    (feed = []), (toastT = hintT = newsT = 0), (pick = -1), (tip = null);
+    (feed = []), (toastT = hintT = newsT = 0), (pick = -1), (worn = tip = null);
     $('#feed').replaceChildren(), shop(false), board(false), drawTip();
     for (const q of ['#toast', '#hint', '#news']) $(q).classList.remove('on');
   }
 
-  // ------------------------------------------------ 작은 지도: 땅과 타워와 미니언은 다 보이지만, 유닛은 내 화면에 들어온 것만 보인다
+  // ------------------------------------------------ 지도: 땅과 타워와 미니언은 다 보이지만, 유닛은 내 화면에 들어온 것만 보인다
   const MAP_W = ARENA.hw * 2 + 9, MAP_H = ARENA.hd * 2 + 8;
-  let base = null;
+  let base = null, size = 0;
   function mini(v) {
-    const c = $('#mini'), r = Math.min(devicePixelRatio || 1, 2), W = Math.round(c.clientWidth * r), H = Math.round(c.clientHeight * r);
+    const c = $('#mini'), dpr = Math.min(devicePixelRatio || 1, 2), W = Math.round(c.clientWidth * dpr), H = Math.round(c.clientHeight * dpr), r = dpr * [1, 1.35, 1.9][size]; // r = 표시의 크기: 지도를 키우면 함께 커진다
     if (!W) return;
     if (c.width !== W || c.height !== H || !base) (c.width = W), (c.height = H), (base = null);
     const g = c.getContext('2d'), k = Math.min(W / MAP_W, H / MAP_H), X = (x) => W / 2 + x * k, Y = (z) => H / 2 + z * k, disc = (q, x, z, R0) => (q.beginPath(), q.arc(X(x), Y(z), R0, 0, TAU));
@@ -285,31 +305,34 @@ const HUD = (() => {
   function shop(on = $('#shop').hidden) {
     if ($('#shop').hidden === !on) return;
     $('#shop').hidden = !on;
-    if (!on) letGo(), Desk.close();
+    if (!on) (worn = null), letGo(), Desk.close();
     if (on) Sound.open(), board(false), V && drawShop(V), Desk.open(), V && drawShop(V);
   }
   function drawShop(v) {
     const M = v.me, here = !!M.shop, mixed = v.fx[4] > 0, rows = [];
     if (pick >= M.bag.length) pick = M.bag.length - 1;
     if (pick < 0 && M.bag.length) pick = 0;
-    const o = Desk.hides(pick) ? null : M.bag[pick], pair = o && o[1] < RULE.LEVEL && M.bag.some((x, i) => i !== pick && x[0] === o[0] && x[1] === o[1]);
+    if (worn && !wornAt(worn)) worn = null;
+    const o = worn ? wornAt(worn) : Desk.hides(pick) ? null : M.bag[pick], pair = o && !worn && o[1] < RULE.LEVEL && M.bag.some((x, i) => i !== pick && x[0] === o[0] && x[1] === o[1]);
     $('#shop').classList.toggle('away', !here);
     setText($('#shopnote'), here ? (mixed ? '영혼 혼선이 끝나야 구슬을 끼울 수 있습니다' : '') : '집에 있을 때만 쓸 수 있습니다. B를 눌러 귀환하세요');
     setText($('#shopgold'), String(M.gold));
     $('#b-draw').classList.toggle('off', !here || M.gold < M.cost || M.bag.length >= RULE.BAG), setText($('#b-draw small'), String(M.cost));
     setText($('#bagn'), `${M.bag.length} / ${RULE.BAG}`);
-    [...$('#bag').children].forEach((b, i) => { setHtml(b, M.bag[i] ? orbHtml(...M.bag[i]) : ''); setCls(b, `slot${i === pick && M.bag[i] ? ' on' : ''}${drag?.n && drag.i === i ? ' gone' : ''}${drag?.to?.n === b ? ' over' : ''}`); });
-    setHtml($('#picked'), o ? `<i class="orb big t${ORBS[o[0]].tier}" data-l="${'★'.repeat(o[1])}" style="--c:${orbIndex(o[0]) % ORB_COLS};--r:${Math.floor(orbIndex(o[0]) / ORB_COLS)}"></i><div><h4 class="t${ORBS[o[0]].tier}">${ORBS[o[0]].name}</h4><small>${TIERS[ORBS[o[0]].tier].name} · ${o[1]}단계</small><p>${orbText(...o)}.</p>${standing(o[0]) ? `<p class="stand">끼운 유닛이 ${standing(o[0])}</p>` : ''}</div>` : Desk.hides(pick) ? '' : '<p class="none">뽑은 구슬을 끌어다 유닛에게 놓으세요</p>');
-    $('#b-merge').classList.toggle('off', !here || !pair), $('#b-sell').classList.toggle('off', !here || !o);
+    [...$('#bag').children].forEach((b, i) => { setHtml(b, M.bag[i] ? orbHtml(...M.bag[i]) : ''); setCls(b, `slot${i === pick && !worn && M.bag[i] ? ' on' : ''}${drag?.n && drag.i === i ? ' gone' : ''}${drag?.to?.n === b ? ' over' : ''}`); });
+    setHtml($('#picked'), o ? `<i class="orb big t${ORBS[o[0]].tier}" data-l="${'★'.repeat(o[1])}" style="--c:${orbIndex(o[0]) % ORB_COLS};--r:${Math.floor(orbIndex(o[0]) / ORB_COLS)}"></i><div><h4 class="t${ORBS[o[0]].tier}">${ORBS[o[0]].name}</h4><small>${TIERS[ORBS[o[0]].tier].name} · ${o[1]}단계</small><p>${orbText(...o)}.</p>${standing(o[0]) ? `<p class="stand">끼운 유닛이 ${standing(o[0])}</p>` : ''}</div>` : !worn && Desk.hides(pick) ? '' : '<p class="none">뽑은 구슬을 끌어다 유닛에게 놓으세요</p>');
+    const fixed = worn && (mixed || worn.i === M.sel); // 조종하는 유닛의 구슬과 혼선 중인 구슬은 손대지 못한다
+    ($('#b-merge').hidden = !!worn), ($('#b-off').hidden = !worn), $('#b-off').classList.toggle('off', !here || !!fixed || M.bag.length >= RULE.BAG);
+    $('#b-merge').classList.toggle('off', !here || !pair), $('#b-sell').classList.toggle('off', !here || !o || !!fixed), $('#bag').classList.toggle('over', drag?.to?.n === $('#bag'));
     setText($('#b-sell small'), o ? `+${orbSell(...o)}` : ''), setText($('#b-merge small'), o && o[1] < RULE.LEVEL ? `${o[1] + 1}단계` : '');
     [...$('#fit').children].forEach((r, i) => {
-      const q = v.u[me * RULE.TEAM + i], sel = M.sel === i, same = o && q.o.find((x) => x[0] === o[0]), up = same && same[1] === o[1] && o[1] < RULE.LEVEL, can = here && o && !sel && !mixed && !(same && same[1] >= o[1] && !up);
+      const q = v.u[me * RULE.TEAM + i], sel = M.sel === i, same = o && q.o.find((x) => x[0] === o[0]), up = same && same[1] === o[1] && o[1] < RULE.LEVEL, can = here && o && !worn && !sel && !mixed && !(same && same[1] >= o[1] && !up);
       setCls(r, `fit${sel ? ' sel' : ''}${can ? ' can' : ''}${drag?.to?.n === r ? (drag.to.bad ? ' no' : ' over') : ''}`);
       setText($('small', r), sel ? '조종 중에는 끼울 수 없습니다' : can && up ? `같은 구슬 · ${o[1] + 1}단계로 합성` : `${KINDS[i].role} · 레벨 ${q.lv}`);
-      r.querySelectorAll('.slot').forEach((s, n) => (setHtml(s, q.o[n] ? orbHtml(...q.o[n]) : ''), setCls(s, `slot${drag?.to?.n === s ? ' over' : ''}`)));
-      rows.push({ o: q.o, can, sel });
+      r.querySelectorAll('.slot').forEach((s, n) => (setHtml(s, q.o[n] ? orbHtml(...q.o[n]) : ''), setCls(s, `slot${worn?.i === i && worn.n === n ? ' on' : ''}${drag?.n && drag.w?.i === i && drag.w.n === n ? ' gone' : ''}${drag?.to?.n === s ? ' over' : ''}`)));
+      rows.push({ o: q.o, can, sel, on: worn?.i === i ? worn.n : -1, gone: drag?.n && drag.w?.i === i ? drag.w.n : -1 });
     });
-    Desk.sync({ bag: M.bag, pick: o ? pick : -1, drag: drag?.n ? drag.i : null, rows, draw: here && M.gold >= M.cost && M.bag.length < RULE.BAG, price: M.cost, here });
+    Desk.sync({ bag: M.bag, pick: o && !worn ? pick : -1, drag: drag?.n ? drag.i : null, rows, draw: here && M.gold >= M.cost && M.bag.length < RULE.BAG, price: M.cost, here });
   }
   function board(on) {
     if ($('#board').hidden === !on) return;
@@ -436,14 +459,15 @@ const HUD = (() => {
     } else if (e.k === 'unmix') toast('구슬이 원래 주인에게 돌아왔습니다', '#9ff0b8');
     else if (e.k === 'soul') toast(`${e.why === 'down' ? '깃든 유닛이 쓰러져 ' : ''}영혼이 ${KINDS[e.to].name}에게 옮겨 갔습니다`, '#ffe08a');
     else if (e.k === 'draw') {
-      pick = 99;
+      (pick = 99), (worn = null);
       const show = Desk.drawn(e.t, ORBS[e.t].name, V.me.bag.length), tier = ORBS[e.t].tier;
       show ? Sound.scoop(tier) : Sound.draw(tier);
       if (!show) toast(`${TIERS[ORBS[e.t].tier].name} 구슬 '${josa(ORBS[e.t].name, "'을", "'를")} 뽑았습니다`, ['#e6dcf7', '#9fd0ff', '#ffcf72'][tier]);
     } else if (e.k === 'merge') Desk.fused(e.t, left?.at, left?.mate, (left?.i || 0) - (left?.j < left?.i)), Sound.merge(e.l), toast(`'${ORBS[e.t].name}' ${e.l}단계로 합성했습니다`, '#ffcf72');
     else if (e.k === 'equip') Desk.fitted(e.slot, e.n, e.t, left?.at, { old: e.back || (e.up ? e.t : null), back: e.back ? left.i : -1 }) ? Sound.lock(e.back, e.up) : Sound.equip(e.up), toast(`${KINDS[e.slot].name}: '${ORBS[e.t].name}' ${e.up ? `${e.l}단계로 강해졌습니다` : '장착'}`, '#e6dcf7');
     else if (e.k === 'gold') { if (V && e.id === me * RULE.TEAM + V.me.sel) beat = 1; }
-    else if (e.k === 'sell') (beat = 1), Desk.sold(e.t, left?.at) ? Sound.pouch() : 0, Sound.gold(true), toast(`'${josa(ORBS[e.t].name, "'을", "'를")} 팔아 ${e.n}금화를 얻었습니다`);
+    else if (e.k === 'off') (worn = null), Desk.loosed(e.t, left?.at, V.me.bag.length), Sound.equip(0), toast(`${KINDS[e.slot].name}: '${josa(ORBS[e.t].name, "'을", "'를")} 뺐습니다`, '#e6dcf7');
+    else if (e.k === 'sell') (beat = 1), (worn = null), Desk.sold(e.t, left?.at) ? Sound.pouch() : 0, Sound.gold(true), toast(`'${josa(ORBS[e.t].name, "'을", "'를")} 팔아 ${e.n}금화를 얻었습니다`);
     else if (e.k === 'no') toast(e.why, '#ff9b86');
   }
   function toast(t, c = '#ffd9a8') {
@@ -472,7 +496,7 @@ const HUD = (() => {
     $('.acts', b).replaceChildren(...acts.map(([name, f, cls]) => Object.assign(el('button', `btn ${cls || 'stone'}`, name), { onclick: f })));
   }
   return {
-    build, start, fresh, draw, hear, toast, hint, news, banner, shop, board, equip: (i) => equip(i),
+    build, start, fresh, draw, hear, toast, hint, news, banner, shop, board, mapSize, equip: (i) => equip(i),
     get shopping() { return !$('#shop').hidden; },
     hideBanner: () => ($('#banner').hidden = true),
     hide() { Cards.stop(); for (const q of ['#hud', '#banner', '#prep', '#count', '#shop', '#board', '#tip']) $(q).hidden = true; (tip = null), $('#hint').classList.remove('on'); },

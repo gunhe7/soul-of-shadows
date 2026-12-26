@@ -2,7 +2,7 @@
 'use strict';
 const App = (() => {
   let match = null, last = 0, sceneReady = null, hold = null;
-  const myName = () => ($('#myname').value.trim() || '영혼').slice(0, 10);
+  const myName = () => Cloud.cleanName($('#myname').value) || '영혼';
 
   // ------------------------------------------------ 조작
   // WASD 로 걷고, 왼쪽 단추를 한 번 누를 때마다 마우스 쪽으로 한 발 쏜다. 적이 없어도 나간다. Q 스킬, R 궁극기, G 집합, B 귀환, 1~5 영혼 옮기기, F1~F5 아군 시점. 오른쪽 단추를 누르는 동안 공격 범위가 보인다
@@ -42,6 +42,7 @@ const App = (() => {
       if (aim) return void (aim = null);
       if (HUD.shopping) return HUD.shop(false);
       if (match) return match.menu();
+      if (hall.view !== 'main') return view(hall.view === 'level' ? 'play' : 'main');
     }
     if (Modal.shown && WAYS[e.code]?.[0]) $('#modal .guide')?.turn(WAYS[e.code][0]);
     if (!match || Modal.shown || /INPUT/.test(e.target.tagName)) return;
@@ -60,6 +61,7 @@ const App = (() => {
       case 'KeyG': return spell(0);
       case 'KeyB': return push({ t: 'recall' });
       case 'KeyP': return HUD.shop();
+      case 'KeyM': return HUD.mapSize();
       case 'Tab': return HUD.board(true);
     }
   });
@@ -118,8 +120,8 @@ const App = (() => {
   // ------------------------------------------------ 대전
   /** kind: 'solo' 컴퓨터, 'host' 방장, 'guest' 참가자 */
   class Match {
-    constructor(kind, { level, link, names }) {
-      Object.assign(this, { kind, level, link, names, p: kind === 'guest' ? 1 : 0, v: null, snaps: [], again: [false, false], sendT: 0, botT: 0, paused: false, over: false, ready: false, told: new Set() });
+    constructor(kind, { level, link, names, mode }) {
+      Object.assign(this, { kind, level, link, names, mode, p: kind === 'guest' ? 1 : 0, v: null, snaps: [], again: [false, false], sendT: 0, botT: 0, paused: false, over: false, ready: false, told: new Set() });
       steps = [{ at: 0, x: 0, z: 0 }], (firing = 0);
       this.newSim();
       mouse.pin = false;
@@ -235,7 +237,7 @@ const App = (() => {
       const win = e.win === this.p, rec = Store.get('record', { w: 0, l: 0 });
       win ? rec.w++ : rec.l++;
       Store.set('record', rec);
-      Store.set('log', [{ w: +win, f: this.names[1 - this.p], at: Date.now() }, ...Store.get('log', [])].slice(0, 12));
+      Store.set('log', [{ w: +win, f: this.names[1 - this.p], m: this.mode, at: Date.now() }, ...Store.get('log', [])].slice(0, 12));
       HUD.banner(win ? '영혼이 승리했습니다' : '영혼이 흩어졌습니다', `지금까지 ${rec.w}승 ${rec.l}패`, {
         lose: !win, stat: this.stat, acts: [['다시 겨루기', () => this.askAgain(), 'gold'], ['홈으로', () => home(), 'stone']],
       });
@@ -307,11 +309,11 @@ const App = (() => {
 
   // ------------------------------------------------ 화면 옮기기
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-  let going = false;
+  let going = ''; // 시작하는 중인 대전의 종류
   async function begin(kind, opt) {
     if (going) return;
-    going = true;
-    shut(), Sound.meet();
+    going = kind;
+    shut(), withdraw(), Sound.meet();
     try {
       await sceneReady;
       document.body.classList.add('dive'), (hall.dive = 0.001); // 유닛들이 흩어지고, 화면은 원판을 비춘 채 그대로 이어진다
@@ -325,7 +327,7 @@ const App = (() => {
       home();
       note('대전을 시작하지 못했습니다', e.message || String(e));
     }
-    going = false;
+    going = '';
   }
   /** 멀리 떨어진 자리로 화면이 옮겨 갈 때: 어둠에서 서서히 밝아진다 */
   function veil() {
@@ -337,7 +339,7 @@ const App = (() => {
     const m = match;
     (match = null), m?.close();
     acts.splice(0), HUD.hide(), shut();
-    document.body.dataset.screen = 'home';
+    document.body.dataset.screen = 'home', view('main');
     document.body.classList.remove('p2', 'dive', 'rite'), (document.body.dataset.cur = '');
     enterHall();
     Sound.music('home');
@@ -400,10 +402,12 @@ const App = (() => {
     const check = () => hi && link && ready(hi, link, inbox);
     return { on, inbox, use(l) { (link = l), l.send({ k: 'hi', name: myName() }), check(); } };
   }
-  function startOnline(role, hi, link, inbox) {
+  /** mode = 'match'(빠른 대전) | 'online'(친구) */
+  function startOnline(role, hi, link, inbox, mode) {
     hold = null;
-    const foe = String(hi.name || '상대').slice(0, 10), names = role === 'host' ? [myName(), foe] : [foe, myName()];
-    begin(role, { link, inbox, names });
+    if (match) home(); // 연습하던 중에 친구의 신청을 받았다
+    const foe = Cloud.cleanName(hi.name) || '상대', names = role === 'host' ? [myName(), foe] : [foe, myName()];
+    begin(role, { link, inbox, names, mode });
   }
   function friend() {
     const b = el('div'), make = Object.assign(el('button', 'btn gold', '방 만들기')), code = el('div'), join = el('div', 'row', '<input class="field" maxlength="5" placeholder="받은 코드 다섯 자리" aria-label="코드" autocomplete="off">'), go = el('button', 'btn violet', '들어가기'), msg = el('p');
@@ -412,7 +416,7 @@ const App = (() => {
     make.onclick = async () => {
       make.disabled = go.disabled = true;
       msg.textContent = '방을 여는 중입니다';
-      const w = wires((hi, link, inbox) => startOnline('host', hi, link, inbox));
+      const w = wires((hi, link, inbox) => startOnline('host', hi, link, inbox, 'online'));
       try {
         const room = await Net.hostRoom({ onJoin: () => w.use(room), ...w.on });
         if (!Modal.shown) return room.close();
@@ -426,7 +430,7 @@ const App = (() => {
       if (c.length < 5) return void (msg.textContent = '코드는 다섯 자리입니다');
       make.disabled = go.disabled = true;
       msg.textContent = '들어가는 중입니다';
-      const w = wires((hi, link, inbox) => startOnline('guest', hi, link, inbox));
+      const w = wires((hi, link, inbox) => startOnline('guest', hi, link, inbox, 'online'));
       try { w.use(await Net.joinRoom(c, w.on)); } catch (e) { (msg.textContent = Net.netErrorText(e)), (make.disabled = go.disabled = false); }
     };
     Modal.open('친구와 대전', b, { slim: true, onClose: () => hold && (hold(), (hold = null)) });
@@ -435,16 +439,103 @@ const App = (() => {
     const msg = el('p', '', '상대를 찾는 중입니다'), b = el('div'), stop = Object.assign(el('button', 'btn stone', '그만 찾기'), { onclick: () => Modal.close() });
     b.append(msg, el('p', '', '지금 이 단추를 누른 다른 사람과 이어집니다.'), stop);
     let role = 'host';
-    const w = wires((hi, link, inbox) => startOnline(role, hi, link, inbox));
+    const w = wires((hi, link, inbox) => startOnline(role, hi, link, inbox, 'match'));
     const q = Net.quickMatch({ onStatus: (t) => (msg.textContent = t === '매칭중' ? '상대를 기다리는 중입니다' : t), ...w.on });
-    hold = () => q.cancel();
+    hold = Object.assign(() => q.cancel(), { queue: true });
     Modal.open('빠른 대전', b, { slim: true, onClose: () => hold && (hold(), (hold = null)) });
     q.promise.then((r) => ((role = r.role), (hold = null), w.use(r.link)), (e) => e.type !== 'cancelled' && (msg.textContent = Net.netErrorText(e)));
   }
 
+  // ------------------------------------------------ 친구에게 대전 신청
+  // 신청한 쪽이 방을 열고 코드를 친구에게 보낸다. 친구가 수락하면 그 방으로 들어온다
+  const INVITE_MS = 30000, calls = new Map(); // calls = 내가 받은 신청: 친구 -> 방 코드
+  let sentTo = null; // 내가 보낸 신청 { uid, link, timer }
+  const busy = () => (!!match?.link && !match.over) || (!!going && going !== 'solo');
+  /** 신청을 거둔다. why = 화면에 알릴 까닭 */
+  function withdraw(why = '') {
+    const x = sentTo;
+    if (!x) return;
+    (sentTo = null), clearTimeout(x.timer), x.link?.close();
+    Friends.say(x.uid, { t: 'uninvite' });
+    Modal.close();
+    if (why) say(why, 'warn');
+  }
+  async function invite(uid) {
+    const f = Friends.get(uid);
+    if (!f?.ok || busy() || going) return;
+    if (calls.has(uid)) return Social.uninvited(uid), answer(uid, true); // 그 친구도 나에게 신청해 두었다
+    if (!f.state) return say(`${f.name} 님이 접속해 있지 않습니다`, 'warn');
+    if (f.state === 'match') return say(`${f.name} 님은 지금 대전 중입니다`, 'warn');
+    withdraw(), shut();
+    const mine = (sentTo = { uid, link: null, timer: 0 }), b = el('div', 'fs-wait', `<p><b>${esc(f.name)}</b> 님의 답을 기다리는 중입니다</p><span class="sm-bar"><i style="animation-duration:${INVITE_MS}ms"></i></span>`);
+    b.append(Object.assign(el('button', 'btn stone', '신청 거두기'), { onclick: () => Modal.close() }));
+    Modal.open('대전 신청', b, { slim: true, onClose: () => (sentTo === mine ? withdraw() : going || mine.link?.close()) });
+    const w = wires((hi, link, inbox) => startOnline('host', hi, link, inbox, 'online'));
+    try {
+      mine.link = await Net.hostRoom({ onJoin() { if (sentTo !== mine) return mine.link.close(); (sentTo = null), clearTimeout(mine.timer), w.use(mine.link); }, ...w.on });
+    } catch (e) { return void (sentTo === mine && withdraw(Net.netErrorText(e))); }
+    if (sentTo !== mine) return mine.link.close();
+    if (!Friends.say(uid, { t: 'invite', code: mine.link.code })) return withdraw(`${f.name} 님과 연결이 끊어졌습니다`);
+    mine.timer = setTimeout(() => sentTo === mine && withdraw(`${f.name} 님이 답하지 않았습니다`), INVITE_MS);
+  }
+  async function answer(uid, ok) {
+    const code = calls.get(uid);
+    calls.delete(uid);
+    if (!code) return void (ok && say('상대가 신청을 거두었습니다', 'warn'));
+    if (!ok || busy() || going) return void Friends.say(uid, { t: 'answer', why: ok ? 'busy' : 'no' });
+    withdraw(), shut(); // 상대를 찾던 중이었으면 그만둔다
+    Friends.say(uid, { t: 'answer', why: 'yes' });
+    say('친구의 방으로 들어가는 중입니다');
+    const w = wires((hi, link, inbox) => startOnline('guest', hi, link, inbox, 'online'));
+    try {
+      const link = await Net.joinRoom(code, w.on);
+      busy() ? link.close() : w.use(link);
+    } catch (e) { say(e?.type === 'peer-unavailable' ? '상대가 신청을 거두었습니다' : Net.netErrorText(e), 'warn'); }
+  }
+  /** 친구가 보낸 말 */
+  function fromFriend(uid, m) {
+    if (m.t === 'invite') {
+      const code = Net.cleanCode(m.code);
+      if (code.length !== 5) return;
+      if (busy()) return void Friends.say(uid, { t: 'answer', why: 'busy' });
+      return calls.set(uid, code), Social.invited(Friends.get(uid));
+    }
+    if (m.t === 'uninvite') return calls.delete(uid), Social.uninvited(uid);
+    if (m.t !== 'answer' || sentTo?.uid !== uid) return;
+    const { name } = Friends.get(uid);
+    if (m.why === 'yes') return clearTimeout(sentTo.timer), void (sentTo.timer = setTimeout(() => withdraw('친구와 연결하지 못했습니다. 다시 신청해 주세요'), 20000)); // 곧 들어온다
+    withdraw(m.why === 'busy' ? `${name} 님은 지금 대전 중입니다` : `${name} 님이 신청을 거절했습니다`);
+  }
+  /** 어느 화면에서든 위쪽에 잠깐 뜨는 알림 */
+  function say(text, kind = '') {
+    const n = $('#say');
+    (n.textContent = text), (n.className = `on ${kind}`);
+    clearTimeout(say.t), (say.t = setTimeout(() => n.classList.remove('on'), 3600));
+  }
+  /** 이름을 바꾸면 서버와 친구에게도 알린다 */
+  function rename() {
+    const name = myName();
+    ($('#myname').value = name), Store.set('name', name), Social.render();
+    Cloud.rename(name).catch(() => {}); // 못 올렸으면 다음에 켤 때 다시 올린다
+  }
+  function friendly() {
+    Social.init({ name: myName, toast: say, invite, answer });
+    if (!Cloud.on()) return void setText($('.lb-friend .ft'), '친구와 대전'); // 파일로 연 게임에서는 방 번호로만 만난다
+    Cloud.init({ name: myName, adopt: (name) => (($('#myname').value = name), Store.set('name', name)) });
+    Friends.init({
+      name: myName, unit: () => hall.sel, state: () => (busy() ? 'match' : hold?.queue ? 'queue' : match && !match.over ? 'practice' : 'home'),
+      onAsk: Social.asked, onAccepted: Social.accepted, onMessage: fromFriend,
+      onChange() {
+        Social.render();
+        if (sentTo?.link && !Friends.get(sentTo.uid)?.state) withdraw('친구가 접속을 끊었습니다');
+        for (const uid of [...calls.keys()]) if (!Friends.get(uid)?.state) calls.delete(uid), Social.uninvited(uid);
+      },
+    });
+  }
+
   // ------------------------------------------------ 홈
-  /** 홈 화면의 상태: 고른 그림자, 상대(컴퓨터 / 온라인), 대전으로 빨려 드는 정도 */
-  const hall = { sel: clamp(Store.get('unit', 1) | 0, 0, 4), foe: Store.get('foe', 'ai') === 'net' ? 'net' : 'ai', level: ['쉬움', '보통', '어려움'].find((l) => l === Store.get('level', '')) || '보통', dive: 0, orbs: [['will'], ['shade'], ['vortex'], ['hush'], ['clone']].map((l) => l.map((t) => [t, 1])) };
+  /** 홈 화면의 상태: 고른 그림자, 난이도, 가운데에 보이는 화면(main = 전장, play = 모드 선택, level = 난이도 선택), 대전으로 빨려 드는 정도 */
+  const hall = { sel: clamp(Store.get('unit', 1) | 0, 0, 4), view: 'main', level: ['쉬움', '보통', '어려움'].find((l) => l === Store.get('level', '')) || '보통', dive: 0, orbs: [['will'], ['shade'], ['vortex'], ['hush'], ['clone']].map((l) => l.map((t) => [t, 1])) };
   function enterHall() {
     hall.dive = 0;
     View.reset(0), record();
@@ -458,50 +549,50 @@ const App = (() => {
     $('#mute').innerHTML = ICON('<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/>' + (on ? '<path d="M16 9.5l5 5M21 9.500l-5 5"/>' : '<path d="M15.500 9a4 4 0 0 1 0 6M18 6.500a7.500 7.500 0 0 1 0 11"/>'));
   }
   const ago = (at) => { const m = Math.floor((Date.now() - at) / 60000); return m < 1 ? '방금' : m < 60 ? `${m}분 전` : m < 1440 ? `${Math.floor(m / 60)}시간 전` : `${Math.floor(m / 1440)}일 전`; };
-  /** 지금까지의 전적 */
+  /** 지금까지의 전적: 이긴 수와 진 수, 최근 다섯 판, 최근 열두 판 */
+  const MODE = { ai: '컴퓨터', match: '빠른 대전', online: '친구 대전' };
   function record() {
-    const r = Store.get('record', { w: 0, l: 0 }), log = Store.get('log', []);
-    setText($('#myrec'), r.w + r.l ? `${r.w}승 ${r.l}패` : '');
-    $('#log').innerHTML = log.length ? log.map((g) => `<li class="${g.w ? 'won' : 'lost'}"><b>${g.w ? '승리' : '패배'}</b><small>${esc(String(g.f))}</small><time>${ago(g.at)}</time></li>`).join('') : '<li class="none">아직 전적이 없습니다</li>';
+    const r = Store.get('record', { w: 0, l: 0 }), all = r.w + r.l, log = Store.get('log', []).map((g) => ({ ...g, m: g.m || (String(g.f).startsWith('떠도는 영혼') ? 'ai' : 'match') })), five = log.slice(0, 5).reverse();
+    $('#myrec').innerHTML = `<i class="rk"></i><b>${all ? `${r.w}승 ${r.l}패` : '전적'}</b><small>${all ? `승률 ${Math.round((r.w / all) * 100)}%` : '기록 없음'}</small><span class="rk-slots">${Array.from({ length: 5 }, (_, i) => (five[i] ? `<i class="${five[i].w ? 'w' : 'l'}">${five[i].w ? '승' : '패'}</i>` : '<i></i>')).join('')}</span>`;
+    $('#log').innerHTML = log.length
+      ? log.map((g) => `<li class="${g.w ? 'won' : 'lost'}">${Social.ICON[g.m]}<span><b>${g.w ? '승리' : '패배'}</b><small>${MODE[g.m]} / ${esc(g.m === 'ai' ? /\((.+)\)/.exec(g.f)?.[1] || '보통' : String(g.f))}</small></span><time>${ago(g.at)}</time></li>`).join('')
+      : '<li class="none">아직 전적이 없습니다.<br>첫 게임을 시작해 보세요.</li>';
+  }
+  /** 홈의 가운데를 바꾼다 */
+  function view(v) {
+    if (hall.view === v) return;
+    ($('#home').dataset.view = hall.view = v);
+    document.querySelectorAll('.lb-view').forEach((n) => n.classList.toggle('hidden', n.dataset.view !== v));
+    $('.lb-tab').classList.toggle('on', v === 'main');
+  }
+  /** 모드와 난이도를 고르는 큰 카드. k, row = 유닛 카드 그림의 자리 */
+  function cards() {
+    const card = (k, row, name, text, on, tag = '', kind = '') => {
+      const b = el('button', 'mode-card fp', `<span class="mc-art"><i style="--k:${k};--row:${row}"></i></span>${tag ? `<span class="mode-tag ${kind}">${tag}</span>` : ''}<b class="ft">${name}</b><small class="ft">${text}</small>`);
+      b.onclick = () => (Sound.unlock(), Sound.click(), on());
+      return b;
+    };
+    $('#modes').append(
+      card(2, 0, '빠른 대전', '지금 접속한 사람과 바로 겨룹니다.', quick, '실시간', 'live'),
+      card(4, 1, '컴퓨터와 대전', '난이도를 골라 연습합니다.', () => view('level'), '연습', 'red'),
+      card(1, 0, '친구와 대전', '방 코드를 보내 초대합니다.', friend, '친구', 'blue'));
+    $('#levels').append(...Object.entries(LEVEL).map(([level, [k, text]]) => card(k, 1, level, text, () => (Store.set('level', (hall.level = level)), begin('solo', { level, mode: 'ai', names: [myName(), `떠도는 영혼 (${level})`] })))));
   }
   function choose(i) {
     if (i === hall.sel || hall.dive) return;
     Sound.unlock();
     Sound.select(), View.moveTo(hall.sel, i);
     Store.set('unit', (hall.sel = i));
-    faces();
+    $('#myface').style.setProperty('--k', i);
   }
-  function faces() {
-    const K = KINDS[hall.sel];
-    $('#faces').replaceChildren(...KINDS.map((k, i) => {
-      const b = el('button', `face${i === hall.sel ? ' on' : ''}`);
-      b.style.setProperty('--k', i), b.setAttribute('aria-label', k.name), b.setAttribute('aria-pressed', i === hall.sel);
-      b.onclick = () => choose(i);
-      return b;
-    }));
-    $('#facename').innerHTML = `<b>${K.name}</b><span>${K.tag}</span>`;
-    $('#myface').style.setProperty('--k', hall.sel);
-  }
-  /** 누구와 겨룰지: 컴퓨터(난이도) 또는 온라인 */
-  const LEVEL = { 쉬움: '손이 느리고 피해가 15% 낮습니다', 보통: '어울리는 구슬을 끼우고 제때 물러납니다', 어려움: '스킬을 잘 피하고 피해가 12% 높습니다' };
-  function foe(k) {
-    Store.set('foe', (hall.foe = k));
-    document.querySelectorAll('#foe button').forEach((b) => (b.setAttribute('aria-checked', b.dataset.foe === k), b.classList.toggle('on', b.dataset.foe === k)));
-    if (k === 'net') return $('#foebox').replaceChildren(el('p', '', '플레이를 누르면 지금 기다리는 다른 사람과 이어집니다.'));
-    $('#foebox').replaceChildren(...Object.entries(LEVEL).map(([name, text]) => {
-      const b = el('button', `lb-lv${name === hall.level ? ' on' : ''}`, `<b>${name}</b><small>${text}</small>`);
-      b.setAttribute('aria-pressed', name === hall.level);
-      b.onclick = () => (Sound.select(), Store.set('level', (hall.level = name)), foe('ai'));
-      return b;
-    }));
-  }
+  const LEVEL = { 쉬움: [0, '손이 느리고 피해가 15% 낮습니다.'], 보통: [1, '제때 물러나고 구슬을 골라 씁니다.'], 어려움: [2, '스킬을 잘 피하고 피해가 12% 높습니다.'] };
   const DO = {
-    play: () => (hall.foe === 'net' ? quick() : begin('solo', { level: hall.level, names: [myName(), `떠도는 영혼 (${hall.level})`] })),
-    friend,
+    play: () => view('play'),
+    pal: () => (Cloud.on() ? Social.open() : friend()),
     orbs: () => Cards.codex(),
     how: showHow,
     settings: () => Modal.open('설정', options(), { slim: true }),
-    hall: () => Modal.close(),
+    hall: () => (Modal.close(), view('main')),
     install: () => Install.open(),
     mute: () => quiet(!hall.mute),
     rename: () => $('#myname').select(),
@@ -520,17 +611,17 @@ const App = (() => {
   }
   async function boot() {
     quiet(!!Store.get('mute', false));
+    if (!Store.get('name', '')) Store.set('name', `영혼${1000 + Math.floor(Math.random() * 9000)}`); // 친구 목록에서 서로 알아볼 수 있게
     $('#myname').value = Store.get('name', '영혼');
-    $('#myname').onchange = () => Store.set('name', myName());
+    $('#myname').onchange = rename;
     $('#myname').onkeydown = (e) => e.key === 'Enter' && e.target.blur();
     document.querySelectorAll('[data-do]').forEach((b) => (b.onclick = () => (Sound.unlock(), Sound.click(), DO[b.dataset.do]())));
     $('#modal .x').onclick = () => Modal.close();
     $('#modal').addEventListener('pointerdown', (e) => e.target.id === 'modal' && Modal.close());
     HUD.build();
     View.init($('#over'));
-    document.querySelectorAll('#foe button').forEach((b) => (b.onclick = () => (Sound.click(), foe(b.dataset.foe))));
-    faces(), foe(hall.foe), View.reset(0);
-    $('#home').addEventListener('pointerdown', (e) => { const i = !e.target.closest('.lb-top, .lb-side') ? View.pickAt(e.clientX, e.clientY) : -1; if (i >= 0) choose(i); });
+    $('#myface').style.setProperty('--k', hall.sel), cards(), friendly(), View.reset(0);
+    $('#home').addEventListener('pointerdown', (e) => { const i = hall.view === 'main' && !e.target.closest('.lb-top, .lb-side') ? View.pickAt(e.clientX, e.clientY) : -1; if (i >= 0) choose(i); });
     sceneReady = R.init($('#scene'));
     const forge = Forge.load();
     sceneReady.catch((e) => {
@@ -547,7 +638,7 @@ const App = (() => {
     await Promise.race([enterHall(), wait(1500)]);
     await wait(80);
     $('#load').classList.add('gone');
-    setTimeout(() => (Desk.load($('#shop')), Install.keep()), 600); // 상점의 3D 는 홈이 뜬 다음에 미리 준비해 둔다
+    setTimeout(() => (Desk.load($('#shop')), Install.keep(), Friends.start()), 600); // 상점의 3D 는 홈이 뜬 다음에 미리 준비해 둔다
     // 가려진 창에서도 방장의 계산을 잇는다. 타이머는 일꾼(Worker)에서 돌려야 느려지지 않는다
     try {
       const w = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),50)'], { type: 'text/javascript' })));

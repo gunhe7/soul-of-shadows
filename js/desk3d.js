@@ -116,7 +116,7 @@ const Desk = (() => {
 
   // ------------------------------------------------ 상점의 상태를 옮긴다
   let keys = [], uid = 1, hold = null, away = new Set(), S = null;
-  /** s = { bag: [[구슬, 단계]…], pick, drag, over, rows: [{ o: [[구슬, 단계]…], can, sel }…], draw: 뽑을 수 있는지, price, here } */
+  /** s = { bag: [[구슬, 단계]…], pick, drag, over, rows: [{ o: [[구슬, 단계]…], can, sel, on: 고른 자리, gone: 끌고 있는 자리 }…], draw: 뽑을 수 있는지, price, here } */
   function sync(s) {
     S = s;
     if (!ok()) return;
@@ -137,10 +137,10 @@ const Desk = (() => {
       const n = q('#fit').children[i], slots = n.querySelectorAll('.slot');
       for (let j = 0; j < SLOTS; j++) {
         const h = hold && hold.r === i && hold.n === j;
-        x.row_orb(i, j, h ? hold.type : r.o[j] ? orbIndex(r.o[j][0]) : -1, +(shown && !h));
+        x.row_orb(i, j, h ? hold.type : r.o[j] && r.gone !== j ? orbIndex(r.o[j][0]) : -1, +(shown && !h));
         const over = slots[j].classList.contains('over'), next = r.can && (r.o.length < SLOTS ? j === r.o.length : true);
         if (h) x.row_glow(i, j, 0, 0, 0, 0);
-        else if (over) x.row_glow(i, j, 1, 0.82, 0.5, 1.7);
+        else if (over || (r.on === j && r.gone !== j)) x.row_glow(i, j, 1, 0.82, 0.5, over ? 1.7 : 1.35);
         else if (next && s.pick >= 0) x.row_glow(i, j, 1, 0.5, 0.1, n.classList.contains('over') ? 1.7 : r.o.length < SLOTS ? blink : 0.45 + blink * 0.2);
         else if (r.o[j]) { const k = ORBS[r.o[j][0]].tier; k ? x.row_glow(i, j, ...(k > 1 ? [1, 0.55, 0.12, 0.42] : [0.2, 0.5, 1, 0.42])) : x.row_glow(i, j, 0, 0, 0, 0); }
         else x.row_glow(i, j, 0, 0, 0, 0);
@@ -386,6 +386,24 @@ const Desk = (() => {
     return true;
   }
 
+  /** 빼기: 장착판의 홈에서 떠올라 받침의 i 번째 홈에 내려앉는다 */
+  function loosed(type, from, i) {
+    if (!can() || !from) return;
+    finish();
+    const { hot } = ORB_ART[type], glow = glowOf(type), orb = painter(type), LAND = 420, END = 760;
+    let hit = false;
+    away.clear(), away.add(i);
+    stage((at, t) => {
+      const { g } = at, e = ease(span(t, 0, LAND)), to = where(-1, i), arc = Math.sin(Math.PI * e), px = mix(from.x, to.x, e), py = mix(from.y, to.y, e) - arc * to.r * 1.6, r = mix(from.r, to.r, e), k = span(t, LAND, END);
+      if (t < LAND) halo(g, px, py, r * 1.9, glow, 0.5), orb(g, px, py, r, t, e * 6.283, 0.35 * arc, 0.95);
+      else if (!hit) (hit = true), away.delete(i), spray(at, 14, to.x, to.y, glow, 70, 0, to.r);
+      g.globalCompositeOperation = 'lighter';
+      if (k > 0 && k < 1) halo(g, to.x, to.y, to.r * 2.2, hot, 0.6 * (1 - k) ** 2), ring(g, to.x, to.y, to.r * (1 + out(k)), 2 * (1 - k) + 0.3, hot, 0.8 * (1 - k));
+      bits(at, t - at.last), (g.globalCompositeOperation = 'source-over');
+    }, END, () => away.delete(i));
+    return true;
+  }
+
   /** 끼우기: 구슬이 날아와 홈 위에 뜨면 자물쇠가 펼쳐지고, 꽂히는 순간 여섯 발톱이 물어 비틀어 잠근다. old = 그 홈에 있던 구슬, back = 받침으로 돌아올 자리 */
   function fitted(r, n, type, from, { old = null, back = -1 } = {}) {
     if (!can() || !from) return;
@@ -459,5 +477,5 @@ const Desk = (() => {
     }, END, () => away.delete(i));
     return true;
   }
-  return { load, open, close, sync, hides: (i) => ok() && !!job && away.has(i), drawn, sold, fitted, fused, where: (r, n) => (ok() && P && raf ? where(r, n) : null), get on() { return ok(); }, get busy() { return !!job; }, bench(n = 60) { const px = new Uint8Array(4), end = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); x.frame(0, cv.width, cv.height), end(); const t = performance.now(); for (let i = 0; i < n; i++) x.frame(0.016, cv.width, cv.height); end(); return (performance.now() - t) / n; } };
+  return { load, open, close, sync, hides: (i) => ok() && !!job && away.has(i), drawn, sold, loosed, fitted, fused, where: (r, n) => (ok() && P && raf ? where(r, n) : null), get on() { return ok(); }, get busy() { return !!job; }, bench(n = 60) { const px = new Uint8Array(4), end = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); x.frame(0, cv.width, cv.height), end(); const t = performance.now(); for (let i = 0; i < n; i++) x.frame(0.016, cv.width, cv.height); end(); return (performance.now() - t) / n; } };
 })();

@@ -392,5 +392,5 @@ function netErrorText(e) {
       return '연결에 실패했습니다. 다시 시도하세요.';
   }
 }
-return { hostRoom, joinRoom, quickMatch, netErrorText, cleanCode };
+return { hostRoom, joinRoom, quickMatch, netErrorText, cleanCode, Peer, PREFIX, CONN, OPTS, quit };
 })();

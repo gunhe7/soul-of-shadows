@@ -1177,7 +1177,7 @@ class Sim {
       case 'errand': return void (s.errand = !!a.on);
     }
     // 여기부터는 본진의 상점
-    if (!['draw', 'sell', 'merge', 'equip'].includes(a.t)) return;
+    if (!['draw', 'sell', 'merge', 'equip', 'off'].includes(a.t)) return;
     if (!this.shop(p)) return no('집에 있을 때만 구슬을 뽑고 끼울 수 있습니다. B로 귀환하세요');
     if (a.t === 'draw') {
       const cost = drawCost(s.drawn);
@@ -1187,6 +1187,19 @@ class Sim {
       const r = this.rng(), tier = r < TIERS[2].odds ? 2 : r < TIERS[2].odds + TIERS[1].odds ? 1 : 0, list = ORB_IDS.filter((t) => ORBS[t].tier === tier), t = list[Math.floor(this.rng() * list.length)];
       s.bag.push({ t, l: 1 });
       return this.emit({ k: 'draw', t, l: 1 }, p);
+    }
+    // 장착한 구슬 (유닛 i 의 n 번째 자리): 빼서 주머니에 넣거나, 낀 채로 판다
+    if (a.t === 'off' || (a.t === 'sell' && a.i !== undefined)) {
+      const e = Number.isInteger(a.i) && a.i >= 0 && a.i < RULE.TEAM ? this.unit(p, a.i) : null, q = e && Number.isInteger(a.n) ? e.o[a.n] : null;
+      if (!q) return no('구슬을 먼저 고르세요');
+      if (e.slot === s.sel) return no('지금 영혼이 깃든 유닛의 구슬은 뺄 수 없습니다');
+      if (this.mixT > 0) return no('영혼 혼선이 끝나야 뺄 수 있습니다');
+      if (a.t === 'off' && s.bag.length >= RULE.BAG) return no('주머니가 가득 차서 뺄 수 없습니다. 바로 팔 수는 있습니다');
+      e.o.splice(a.n, 1), this.rearm(e);
+      if (a.t === 'off') return s.bag.push(q), this.emit({ k: 'off', id: e.id, slot: e.slot, n: a.n, t: q.t, l: q.l }, p);
+      const g = orbSell(q.t, q.l);
+      s.gold += g;
+      return this.emit({ k: 'sell', t: q.t, n: g }, p);
     }
     const o = Number.isInteger(a.b) ? s.bag[a.b] : null;
     if (!o) return no('구슬을 먼저 고르세요');

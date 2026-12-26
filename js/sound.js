@@ -217,5 +217,7 @@ const Sound = (() => {
     card: () => kit('draw'),
     place: () => kit('replace'),
     meet: () => kit('meet'),
+    summon: () => kit('summon'),
+    ask: () => kit('ask'),
   };
 })();

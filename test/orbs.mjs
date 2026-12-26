@@ -84,7 +84,17 @@ S0: {
   s.bag = [{ t: 'chain', l: 2 }]; q.act({ t: 'equip', i: 0, b: 0 }); ok('끼운 구슬과 합성된다', S.units[0].o[0].l === 3 && S.units[0].o.length === 1);
   S.units[0].o = [{ t: 'will', l: 2 }, { t: 'heat', l: 1 }, { t: 'thorn', l: 2 }], (s.bag = [{ t: 'frost', l: 2 }]); q.act({ t: 'equip', i: 0, b: 0 }); ok('세 자리가 차면 가장 약한 것과 맞바꾼다', S.units[0].o[1].t === 'frost' && s.bag[0].t === 'heat');
   s.gold = 0; s.bag = [{ t: 'thorn', l: 1 }]; q.act({ t: 'sell', b: 0 }); ok('구슬을 판다', s.gold === orbSell('thorn', 1), s.gold);
+  // 장착한 구슬 빼기와 팔기
+  S.units[0].o = [{ t: 'will', l: 2 }, { t: 'heat', l: 1 }], (s.bag = []), (s.gold = 0);
+  ok('장착한 구슬을 빼면 보유 구슬로 돌아온다', !q.act({ t: 'off', i: 0, n: 0 }) && S.units[0].o.length === 1 && S.units[0].o[0].t === 'heat' && s.bag.length === 1 && s.bag[0].t === 'will' && s.bag[0].l === 2);
+  ok('장착한 채로 판다', !q.act({ t: 'sell', i: 0, n: 0 }) && !S.units[0].o.length && s.bag.length === 1 && s.gold === orbSell('heat', 1));
+  ok('빈 자리와 없는 유닛은 거절한다', !!q.act({ t: 'off', i: 0, n: 0 }) && !!q.act({ t: 'sell', i: 9, n: 0 }) && !!q.act({ t: 'off', i: 0, n: 'length' }) && s.bag.length === 1);
+  u.o = [{ t: 'thorn', l: 1 }]; ok('조종하는 유닛의 구슬은 빼지도 팔지도 못한다', !!q.act({ t: 'off', i: s.sel, n: 0 }) && !!q.act({ t: 'sell', i: s.sel, n: 0 }) && u.o.length === 1); u.o = [];
+  S.units[0].o = [{ t: 'will', l: 1 }], (s.bag = Array.from({ length: RULE.BAG }, () => ({ t: 'heat', l: 1 })));
+  ok('보유 구슬이 가득 차면 빼지 못하고, 팔 수는 있다', !!q.act({ t: 'off', i: 0, n: 0 }) && S.units[0].o.length === 1 && !q.act({ t: 'sell', i: 0, n: 0 }) && !S.units[0].o.length);
+  S.units[0].o = [{ t: 'will', l: 1 }], (s.bag = []);
   u.x = -30; s.gold = 9999; ok('본진 밖에서는 뽑지 못한다', !!q.act({ t: 'draw' }));
+  ok('본진 밖에서는 장착한 구슬도 빼거나 팔지 못한다', !!q.act({ t: 'off', i: 0, n: 0 }) && !!q.act({ t: 'sell', i: 0, n: 0 }) && S.units[0].o.length === 1);
 }
 // ------------------------------------------------ 자라기: 막타와 처치를 챙긴 유닛이 앞선다
 {
@@ -143,7 +153,7 @@ S0: {
     S.befall(F('scramble')); q.run(0.1); const a = t(0), b = t(1);
     ok('영혼 혼선: 조종하지 않는 넷의 구슬이 모두 바뀐다', [a, b].every((x) => x[4] === 'will' && x.slice(0, 4).every((o, i) => o !== O[i]) && [...x].sort().join() === [...O].sort().join()), a.join(' '));
     ok('영혼 혼선: 바뀐 구슬의 힘을 쓴다', S.units.slice(0, 5).every((u, i) => S.lv(u, a[i]) === 1 && (i === 4 || !S.lv(u, O[i]))));
-    S.side[0].bag = [{ t: 'gold', l: 1 }]; ok('영혼 혼선 동안에는 장착하지 못한다', !!q.act({ t: 'equip', i: 0, b: 0 }) && S.side[0].bag.length === 1 && t(0).join() === a.join());
+    S.side[0].bag = [{ t: 'gold', l: 1 }]; ok('영혼 혼선 동안에는 장착하지 못한다', !!q.act({ t: 'equip', i: 0, b: 0 }) && S.side[0].bag.length === 1 && t(0).join() === a.join()); ok('영혼 혼선 동안에는 빼거나 팔지도 못한다', !!q.act({ t: 'off', i: 0, n: 0 }) && !!q.act({ t: 'sell', i: 0, n: 0 }) && t(0).join() === a.join());
     q.run(T('scramble')); ok('영혼 혼선: 15초 뒤 원래 주인에게 돌아온다', t(0).join() === O.join() && t(1).join() === O.join() && q.saw('unmix').length === 1); q.act({ t: 'equip', i: 0, b: 0 }); ok('영혼 혼선: 끝나면 다시 장착한다', S.units[0].o.length === 2);
   }
   { const q = stage(); q.S.fate.at = 5; q.run(1); ok('원판은 멈추기 전에 돈다', !q.saw('spin').length); q.run(1); ok('원판이 돈다', q.saw('spin').length === 1 && !q.saw('fate').length); q.run(3.1); const S = q.S, age = S.age, x = q.a.x; q.a.walk = [1, 0]; ok('원판이 멈추면 발동 카드가 나온다', q.saw('card').length === 1 && !q.saw('fate').length && S.view(0).ho === 1); q.run(1); ok('카드가 나와 있는 동안 모두 멈춘다', S.age === age && q.a.x === x); q.run(1); ok('카드가 걷히면 다시 움직인다', q.a.x > x && !S.view(0).ho); ok('원판이 멈추면 효과가 퍼진다', q.saw('fate').length === 1 && q.saw('fate')[0].i === q.saw('spin')[0].i && near(q.S.fate.at, 5 + RULE.FATE_EVERY, 0.01)); }

@@ -10,8 +10,9 @@
 <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/icon-32.png?v=865a54f7db">
 <link rel="icon" type="image/png" sizes="64x64" href="assets/icons/icon-64.png?v=d1948c0683">
 <link rel="apple-touch-icon" href="assets/icons/apple-touch-180.png?v=bbd18503e0">
-<link rel="stylesheet" href="css/style.css?v=26a51bc132">
-<link rel="stylesheet" href="css/guide.css?v=aab0fc5874">
+<link rel="stylesheet" href="css/style.css?v=5a131fa3c5">
+<link rel="stylesheet" href="css/guide.css?v=9f85b903ce">
+<link rel="stylesheet" href="css/social.css?v=3c3ce0592e">
 </head>
 <body data-screen="home">
 
@@ -35,23 +36,27 @@
       </div>
     </header>
     <div class="lb-main">
-      <h1 aria-label="Soul of Shadows"><span class="logo-en ft" aria-hidden="true">SHADOWS</span></h1>
-      <p class="tagline ft">다섯 그림자를 옮겨 다니며 적의 본진을 무너뜨려라.</p>
+      <section class="lb-view lb-home" data-view="main">
+        <h1 aria-label="Soul of Shadows"><span class="logo-en ft" aria-hidden="true">SHADOWS</span></h1>
+        <p class="tagline ft">다섯 그림자를 옮겨 다니며 적의 본진을 무너뜨려라.</p>
+      </section>
+      <section class="lb-view lb-pick hidden" data-view="play"><h2 class="section-title ft">모드 선택</h2><div class="lb-cards" id="modes"></div></section>
+      <section class="lb-view lb-pick hidden" data-view="level"><h2 class="section-title ft">난이도 선택</h2><div class="lb-cards" id="levels"></div></section>
     </div>
     <aside class="lb-side fp">
       <div class="lb-me">
         <span class="lb-face"><i class="face" id="myface"></i></span>
         <span class="lb-who">
           <span class="lb-id"><input id="myname" maxlength="10" autocomplete="off" spellcheck="false" aria-label="이름"><button class="lb-edit" data-do="rename" aria-label="이름 바꾸기" title="이름 바꾸기"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19l1-4L16 5l3 3L9 18z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 7l3 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button></span>
-          <small id="myrec"></small>
+          <button class="lb-code" data-fr="copy" title="내 고유 코드 복사" hidden><b id="lbTag"></b><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 8.500h10.500V20H9z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M15 8.500V4H4.500v11.500H9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         </span>
       </div>
-      <div class="lb-box"><p id="facename"></p><div id="faces"></div></div>
-      <div class="sd-tabs" id="foe" role="radiogroup" aria-label="상대"><button class="sd-tab" role="radio" data-foe="ai">컴퓨터</button><button class="sd-tab" role="radio" data-foe="net">온라인</button></div>
-      <div id="foebox"></div>
-      <h3 class="lb-h">최근 전적</h3>
+      <div class="lb-rank" id="myrec"></div>
+      <div class="sd-tabs" id="sdtabs" role="tablist"><button class="sd-tab" role="tab" data-fr="tab-friends">친구</button><button class="sd-tab" role="tab" data-fr="tab-log">최근 전적</button></div>
+      <h3 class="lb-h" id="logh">최근 전적</h3>
+      <ul class="lb-friends" id="lbFriends"></ul>
       <ol class="lb-log" id="log"></ol>
-      <button class="v-btn fp lb-friend" data-do="friend"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8.5" cy="9" r="3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="16.5" cy="10" r="2.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M3.5 19c0-3 2-5 5-5s5 2 5 5M15 14.5c3 0 5 1.700 5 4.500" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="ft">친구와 대전</span></button>
+      <button class="v-btn fp lb-friend" data-do="pal"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9.500" cy="8.500" r="3.500" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M3.500 19.500c0-3.300 2.500-5.500 6-5.500 1.600 0 3 .4 4 1.200M17.500 13.500v7M14 17h7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="ft">친구 추가</span></button>
     </aside>
   </div>
 </main>
@@ -64,21 +69,20 @@
   <ol id="feed"></ol>
   <div id="console"></div>
   <div id="b0" class="boons"></div><div id="b1" class="boons"></div>
-  <div id="mapbox"><canvas id="mini" aria-label="작은 지도"></canvas><i class="art"></i></div>
+  <div id="mapbox"><canvas id="mini" aria-label="지도"></canvas><kbd title="지도 크기 바꾸기">M</kbd></div>
   <p id="hint"></p>
   <p id="toast"></p>
 </section>
 
 <section id="shop" class="win" hidden>
-  <button class="x" aria-label="닫기">✕</button>
-  <header><h2>구슬 상점</h2><p id="shopnote"></p><i class="icon coin"></i><b id="shopgold"></b></header>
+  <header><h2>구슬 상점</h2><p id="shopnote"></p><i class="icon coin"></i><b id="shopgold"></b><button class="btn x">닫기</button></header>
   <div class="cols">
     <div class="left">
       <button id="b-draw" aria-label="구슬 뽑기"><b>구슬 뽑기</b><small></small></button>
       <div id="picked"></div>
       <h3>보유 구슬<small id="bagn"></small></h3>
       <div id="bag"></div>
-      <div class="row"><button class="btn gold small" id="b-merge">합성 <small></small></button><button class="btn stone small" id="b-sell">팔기 <small></small></button></div>
+      <div class="row"><button class="btn gold small" id="b-merge">합성 <small></small></button><button class="btn violet small" id="b-off" hidden>빼기</button><button class="btn stone small" id="b-sell">팔기 <small></small></button></div>
     </div>
     <div id="fit"></div>
   </div>
@@ -97,7 +101,9 @@
 <div id="count" hidden></div>
 
 <div id="cutin" class="cutin" hidden></div>
-<div id="modal" hidden><div class="box"><button class="x" aria-label="닫기">✕</button><h2></h2><div class="body"></div></div></div>
+<div id="modal" hidden><div class="box"><header><h2></h2><button class="btn x">닫기</button></header><div class="body"></div></div></div>
+<div id="summons" aria-live="assertive"></div>
+<p id="say" role="status"></p>
 <div id="fade"></div>
 <div id="load"></div>
 
@@ -114,7 +120,7 @@
 <script src="js/orbart.js?v=59afcedb20"></script>
 <script src="js/orbtex.js?v=4638114a78"></script>
 <script src="js/skills.js?v=26f68a1d52"></script>
-<script src="js/sim.js?v=f222889f44"></script>
+<script src="js/sim.js?v=7a233da072"></script>
 <script src="js/rift.js?v=68cd9a2d96"></script>
 <script src="js/fate.js?v=598ee6a078"></script>
 <script src="js/fatetex.js?v=977ff9222c"></script>
@@ -123,20 +129,23 @@
 <script src="js/wheelart.js?v=7348af350e"></script>
 <script src="js/render.js?v=b828e8da5d"></script>
 <script src="js/synth.js?v=013b7e057b"></script>
-<script src="js/sound.js?v=cab3ef4c70"></script>
+<script src="js/sound.js?v=50d84072be"></script>
 <script src="js/glbridge.js?v=f747ae3db5"></script>
 <script src="js/forgewasm.js?v=5d493eb06b"></script>
 <script src="js/forge.js?v=697ab3052a"></script>
 <script src="js/deskwasm.js?v=935661f986"></script>
-<script src="js/desk3d.js?v=7928298d83"></script>
+<script src="js/desk3d.js?v=d6886dde41"></script>
 <script src="js/ai.js?v=9ff75513b8"></script>
 <script src="js/view.js?v=23e02f1d35"></script>
 <script src="js/peerjs.min.js?v=7604d8c31b"></script>
-<script src="js/net.js?v=0879fceec4"></script>
-<script src="js/hud.js?v=9aa377a343"></script>
+<script src="js/net.js?v=eaa5427710"></script>
+<script src="js/hud.js?v=7aa12ec774"></script>
 <script src="js/app.js?v=40f7df47ba"></script>
-<script src="js/guide.js?v=a40dd839ab"></script>
+<script src="js/cloud.js?v=2c2caabaed"></script>
+<script src="js/friends.js?v=e95500d90d"></script>
+<script src="js/social.js?v=282c7a06e3"></script>
+<script src="js/guide.js?v=1c5d424ba2"></script>
 <script src="js/cards.js?v=bc64aec4da"></script>
-<script src="js/main.js?v=f17e70ea4c"></script>
+<script src="js/main.js?v=c441df994c"></script>
 </body>
 </html>

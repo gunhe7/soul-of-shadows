@@ -3,10 +3,16 @@
 #include "base.hpp"
 
 namespace Sound {
-void unlock();
+void init(const Pack &pack);
+void close();
 void music(const char *which);
 void volumes(double sfx, double bgm);
-double intro(); // 인트로 소리. 몇 초인지 돌려준다
+void hidden(bool on); // 창을 내려 두면 음악을 멈춘다
+void intro();         // 시작 로고의 음악
+void hush();          // 로고를 넘기면 빨리 줄인다
+void bare(double sfx);
+void bankOf(const vector<u8> &file, const Json &map);
+extern double (*ticks)();
 
 // 대전
 void slash(int kind, int k, double pan, double v, bool mine);

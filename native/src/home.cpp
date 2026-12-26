@@ -707,7 +707,7 @@ static Later<void> warm() {
 static Later<void> intro() {
   const ElP box = $("#load")->shared_from_this();
   const Later<void> skip;
-  const auto pass = [skip](Event &e) { if (e.repeat || e.ctrl || e.alt || (e.type == "keydown" && (e.code.starts_with("F") || e.code.starts_with("Shift") || e.code.starts_with("Alt") || e.code.starts_with("Control")))) return; e.prevented = e.stopped = e.halted = true, skip.ok(); };
+  const auto pass = [skip](Event &e) { if (e.repeat || e.ctrl || e.alt || (e.type == "keydown" && (e.code.starts_with("F") || e.code.starts_with("Shift") || e.code.starts_with("Alt") || e.code.starts_with("Control")))) return; e.prevented = e.stopped = e.halted = true, Sound::hush(), skip.ok(); };
   const int a = Ui::listen("keydown", pass, true), b = Ui::listen("pointerdown", pass, true);
   if (Forge::on) co_await Forge::intro(box, {1.67, 4.2, 5}, skip, [] { Sound::intro(); });
   Ui::unlisten(a), Ui::unlisten(b);

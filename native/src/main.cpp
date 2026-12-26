@@ -397,6 +397,7 @@ static int run() {
   }
   glClearColor(0, 0, 0, 1), glClear(GL_COLOR_BUFFER_BIT), Window::present();
 
+  Sound::init(pack);
   Ui::Text::open(pack);
   if (!Draw::open(pack)) throw std::runtime_error("메뉴를 그릴 장치를 열지 못했습니다.");
   Panel::init(pack), R::init(pack);
@@ -418,7 +419,9 @@ static int run() {
   double due = 0;
   for (MSG msg;;) {
     while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) { if (msg.message == WM_QUIT) return Install::wide ? 0 : 0; TranslateMessage(&msg), DispatchMessageW(&msg); }
-    if (IsIconic(Window::hwnd)) { rest(); continue; }
+    const bool low = IsIconic(Window::hwnd);
+    Sound::hidden(low);
+    if (low) { rest(); continue; }
     vblank();
     const double t = nowMs();
     if (App::gfx.cap < 0) { if (!onBeat(t)) continue; }
@@ -443,6 +446,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     MultiByteToWideChar(CP_UTF8, 0, e.what(), -1, s.data(), (int)s.size());
     MessageBoxW(Window::hwnd, (L"게임을 열지 못했습니다. 다시 설치하면 고쳐질 수 있습니다.\n\n" + s).c_str(), TITLE, MB_ICONERROR), out = 1;
   }
+  Sound::close();
   if (one) CloseHandle(one);
   ExitProcess(out); // 남은 것은 윈도우가 거둔다
 }

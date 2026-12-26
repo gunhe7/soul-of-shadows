@@ -12,6 +12,12 @@ extern void (*afterFrame)(double now);
 extern double laps[8];
 extern vector<Ui::Rect> painted;
 extern void pulse(double &n, double &tick, double &gap);
+#include "../src/audio.hpp"
+#include <mutex>
+// 시험하는 동안에는 스피커에 내지 않고 엿듣기만 한다: rec 로 담기 시작해 wav <이름> 으로 적는다
+static std::mutex ear;
+static vector<int16_t> heard;
+static bool hearing = false, muffled = (Audio::deaf = true, Audio::tap = [](const float *d, int n) { std::lock_guard<std::mutex> l(ear); if (hearing) for (int i = 0; i < n * 2; i++) heard.push_back((int16_t)std::lround(clampd(d[i], -1, 1) * 32767)); }, true);
 static vector<string> todo;
 static size_t next_ = 0;
 static double idle = 0, since = 0, shots = 0;
@@ -76,6 +82,16 @@ static void step(double now) {
     if (op == "wait") idle = now + atof(a.c_str()) * 1000;
     else if (op == "click") { El *e = $(a); if (!e) { say("없음: %s\n", a.c_str()); continue; } const Ui::Rect r = e->rect(); const double x = r.x + r.w / 2, y = r.y + r.h / 2; Ui::moved(x, y), Ui::pressed(0, x, y), Ui::released(0, x, y); idle = now + 30; }
     else if (op == "at") { double x = 0, y = 0; sscanf(a.c_str(), "%lf %lf", &x, &y), Ui::moved(x, y); }
+    else if (op == "rec") { std::lock_guard<std::mutex> l(ear); heard.clear(), hearing = true; }
+    else if (op == "wav") { // 0.5초마다의 크기도 적는다
+      std::lock_guard<std::mutex> l(ear);
+      hearing = false;
+      const u32 n = (u32)heard.size() * 2, head[11] = {0x46464952, n + 36, 0x45564157, 0x20746d66, 16, 0x00020001, 48000, 192000, 0x00100004, 0x61746164, n};
+      if (FILE *f = fopen((a + ".wav").c_str(), "wb")) fwrite(head, 4, 11, f), fwrite(heard.data(), 2, heard.size(), f), fclose(f);
+      say("소리 %.1f초:", (double)heard.size() / 96000);
+      for (size_t i = 0; i < heard.size(); i += 48000) { double s = 0, top = 0; size_t k = 0; for (; k < 48000 && i + k < heard.size(); k++) s += (double)heard[i + k] * heard[i + k], top = std::max(top, std::fabs((double)heard[i + k])); say(" %.3f/%.2f", std::sqrt(s / (double)k) / 32768, top / 32768); }
+      say("\n");
+    }
     else if (op == "press") Ui::pressed(atoi(a.c_str()), Ui::mouseX(), Ui::mouseY());
     else if (op == "release") Ui::released(atoi(a.c_str()), Ui::mouseX(), Ui::mouseY());
     else if (op == "down") Ui::keyed(true, a, false, false, false, false);

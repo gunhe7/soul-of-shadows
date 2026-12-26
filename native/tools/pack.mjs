@@ -65,6 +65,8 @@ if (said !== 'ok') console.error('굽지 못했습니다:', said), process.exit(
 for (const [name, d] of [['data.json', data], ['art.json', art], ['ui.json', ui]]) got.set(name, Buffer.from(JSON.stringify(d)));
 for (const [name, d] of got) if (name.startsWith('img/')) got.set(name, sieve(d));
 for (const [name, d] of styles) got.set(name, d);
+for (const f of ['intro', 'bgm', 'bgm-home']) got.set(`snd/${f}.m4a`, fs.readFileSync(path.join(ROOT, `assets/${f}.m4a`)));
+{ const { data: song, ...map } = new Function(`${fs.readFileSync(path.join(ROOT, 'js/sfx.js'), 'utf8')}; return SFX_BANK`)(); got.set('snd/bank.m4a', Buffer.from(song, 'base64')), got.set('snd/bank.json', Buffer.from(JSON.stringify(map))); }
 for (const f of fs.readdirSync(path.join(ROOT, 'assets/fonts'))) if (f.endsWith('.woff2')) got.set(`font/${f}`, fs.readFileSync(path.join(ROOT, 'assets/fonts', f)));
 const items = [...got].sort(([a], [b]) => (a < b ? -1 : 1)).map(([name, raw]) => ({ name: Buffer.from(name), raw, z: zlib.deflateRawSync(raw, { level: 9 }) }));
 let at = 8 + items.reduce((s, i) => s + 14 + i.name.length, 0);

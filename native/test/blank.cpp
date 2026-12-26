@@ -1,12 +1,5 @@
 // 아직 옮기지 않은 것의 빈자리
 #include "../src/net.hpp"
-#ifndef HAS_SOUND
-namespace Sound {
-void unlock() {} void music(const char *) {} void volumes(double, double) {} double intro() { return 0; }
-void slash(int, int, double, double, bool) {} void hit(bool, double, double, bool) {} void block(double) {} void skill(const string &, const char *, double, double) {} void charge(double, double, double) {} void daze(double, double) {} void level() {} void learn() {} void flash(double, double) {} void heal(double, double) {} void rally() {} void recall(double, double) {} void pop(double, double, bool) {} void die(double, double) {} void rise(double, double) {} void thud(double, double) {} void puff(double, double) {} void crack(double, double) {} void orb(const char *, double, double) {} void tower(double, double) {} void aimed() {} void coreCrack() {} void burst(double, double) {} void towerFall(double, double, bool, bool) {} void soul(const string &) {} void warn() {} void shift() {} void spin(double) {} void notch(double, double) {} void fate(const string &) {} void seat(int) {} void rite(const char *) {} void omen() {} void breach(double) {} void beast(const string &, int, double, double) {} void boon(bool) {} void take(bool) {} void warp(double, double) {} void gold(bool) {} void wave(bool, bool) {} void count() {} void fight() {} void over(bool) {}
-void open() {} void draw(int) {} void equip(bool) {} void merge(int) {} void no() {} void select() {} void tick() {} void click() {} void scoop(int) {} void pouch() {} void lock(bool, bool) {} void cutin() {} void card() {} void place() {} void meet() {} void summon() {} void ask() {}
-}
-#endif
 #ifndef HAS_NET
 namespace Net {
 bool on() { return false; }

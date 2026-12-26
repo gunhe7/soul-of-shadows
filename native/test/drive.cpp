@@ -18,6 +18,17 @@ extern void pulse(double &n, double &tick, double &gap);
 static std::mutex ear;
 static vector<int16_t> heard;
 static bool hearing = false, muffled = (Audio::deaf = true, Audio::tap = [](const float *d, int n) { std::lock_guard<std::mutex> l(ear); if (hearing) for (int i = 0; i < n * 2; i++) heard.push_back((int16_t)std::lround(clampd(d[i], -1, 1) * 32767)); }, true);
+#include "../src/server.hpp"
+#include "../src/peer.hpp"
+#include "../src/play.hpp"
+/** SOUL_CLOUD = 시험용 기록 서버, SOUL_PEER = 시험용 이름표 서버의 주소 (http://127.0.0.1:포트). 없으면 인터넷 없이 돈다 */
+static bool apart = [] {
+  const char *c = getenv("SOUL_CLOUD"), *p = getenv("SOUL_PEER");
+  Cloud::cfg.reset(), Net::names.reset();
+  if (c) Cloud::cfg = Cloud::Setting{"fake", "fake", c, c, c, 4000, 300};
+  if (p) Net::names = Net::Server{p, "ws" + string(p).substr(4)};
+  return true;
+}();
 static vector<string> todo;
 static size_t next_ = 0;
 static double idle = 0, since = 0, shots = 0;
@@ -75,7 +86,7 @@ static void step(double now) {
     const string line = todo[next_];
     const size_t sp = line.find(' ');
     const string op = line.substr(0, sp), a = sp == string::npos ? "" : line.substr(sp + 1);
-    if (op == "until") { El *e = $(a); if (!since) since = now; Ui::settle(); if (!(e && e->shown) && now - since < 20000) return; if (!(e && e->shown)) say("나타나지 않음: %s\n", a.c_str()); since = 0; }
+    if (op == "until") { El *e = $(a); if (!since) since = now; Ui::settle(); if (!(e && e->shown) && now - since < 20000) return; if (!(e && e->shown)) { say("나타나지 않음: %s\n", a.c_str()); if (getenv("SOUL_STRICT")) ExitProcess(3); } since = 0; }
     if (op == "stains") { static int n = 0; if (!n) n = atoi(a.c_str()); for (const Ui::Rect &r : painted) say("%.0f,%.0f %.0fx%.0f  ", r.x, r.y, r.w, r.h); say("\n"); if (--n) return; }
     if (op == "fps") { if (!since) { since = now, frames = 0, std::fill(laps, laps + 8, 0.0); return; } if (now - since < atof(a.c_str()) * 1000) return; say("fps %.1f  머리 %.2f 장면 %.2f 글자 %.2f 스타일 %.2f 메뉴 %.2f 합치기 %.2f 내보내기 %.2f ms\n", frames * 1000 / (now - since), laps[0] / frames, laps[1] / frames, laps[2] / frames, laps[3] / frames, laps[4] / frames, laps[5] / frames, laps[6] / frames), since = 0; }
     next_++;
@@ -103,6 +114,12 @@ static void step(double now) {
     else if (op == "text") { El *e = $(a); say("%s: %s\n", a.c_str(), e ? e->words().c_str() : "(없음)"); }
     else if (op == "pick") { double x = 0, y = 0; sscanf(a.c_str(), "%lf %lf", &x, &y); for (El *e = Ui::pick(x, y); e; e = e->parent) { string c; for (const string &q : e->cls) c += "." + q; say("%s%s%s < ", e->tag.c_str(), e->id.empty() ? "" : ("#" + e->id).c_str(), c.c_str()); } say("\n"); }
     else if (op == "check") check();
+    else if (op == "leave") Install::quit();
+    else if (op == "stat") { // 지금의 판
+      const auto &m = App::match;
+      if (!m || !m->v) say("판: 없음\n");
+      else { say("판: %s %.1f 나 %d 미니언 %d 처치 %d:%d 늦음 %.0fms 자리", m->v->ph.c_str(), m->v->t, m->p, (int)m->v->m.size(), m->v->kills[0], m->v->kills[1], m->link ? m->link->rtt() : 0.0); for (const UnitSeen &u : m->v->u) say(" %.1f,%.1f", u.x, u.z); say("\n"); }
+    }
     else if (op == "pulse") { double n, t, g; pulse(n, t, g), say("박자 %.2f x %.2fms, 방금 %.2fms\n", n, t, g); }
     else if (op == "gl") say("GL 오류 %x\n", glGetError());
     else if (op == "quit") { say("끝\n"); ExitProcess(0); }

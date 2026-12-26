@@ -9,7 +9,7 @@ const HOME = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), O
 const winget = path.join(process.env.LOCALAPPDATA || '', 'Microsoft/WinGet/Packages');
 const find = () => { for (const d of fs.existsSync(winget) ? fs.readdirSync(winget).filter((q) => q.startsWith('zig.zig')) : []) for (const e of fs.readdirSync(path.join(winget, d))) { const f = path.join(winget, d, e, 'zig.exe'); if (fs.existsSync(f)) return f; } return 'zig'; };
 const ZIG = zi >= 0 ? args.splice(zi, 2)[1] : process.env.ZIG || find();
-const LIBS = ['opengl32', 'gdi32', 'user32', 'shell32', 'ole32', 'dwrite', 'd2d1', 'd3d11', 'dxgi', 'windowscodecs', 'winhttp', 'advapi32', 'dwmapi', 'winmm', 'uuid', 'imm32', 'comctl32', 'dbghelp', 'avrt'];
+const LIBS = ['opengl32', 'gdi32', 'user32', 'shell32', 'ole32', 'dwrite', 'd2d1', 'd3d11', 'dxgi', 'windowscodecs', 'winhttp', 'advapi32', 'dwmapi', 'winmm', 'uuid', 'imm32', 'comctl32', 'dbghelp', 'avrt', 'bcrypt', 'ws2_32'];
 const FLAGS = ['-target', 'x86_64-windows-gnu', '-std=c++20', '-O2', '-DNDEBUG', '-DUNICODE', '-D_UNICODE', '-Wall', '-Wno-missing-braces', '-Wno-unused-function', '-Wno-reorder-init-list', '-Wno-c++11-narrowing', '-fno-math-errno', '-ffp-contract=off'];
 const files = (d) => fs.readdirSync(path.join(HOME, d)).filter((f) => f.endsWith('.cpp')).map((f) => `${d}/${f}`);
 const engine = files('src').filter((f) => f !== 'src/main.cpp');

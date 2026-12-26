@@ -107,7 +107,7 @@ const FILES = {
   'js/fatetex.js': '977ff9222c',
   'js/forge.js': '697ab3052a',
   'js/forgewasm.js': '5d493eb06b',
-  'js/friends.js': '3a04237751',
+  'js/friends.js': 'a28af2f508',
   'js/glbridge.js': 'f747ae3db5',
   'js/guide.js': '343ca2ca7c',
   'js/heroes.js': '13cf5356ea',
@@ -141,7 +141,7 @@ const FILES = {
   'js/wheelart.js': '7348af350e',
   'js/wheelglsl.js': '801569eadc',
   'manifest.webmanifest': 'f6eb45cab3',
-  'index.html': 'c87d902c68',
+  'index.html': '344e67a10e',
 };
 /* 목록 끝 */
 

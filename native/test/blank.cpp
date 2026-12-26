@@ -1,23 +1,39 @@
-// 아직 옮기지 않은 것의 빈자리
-#include "../src/net.hpp"
-#ifndef HAS_NET
+// 시험용 줄: 두 컴퓨터를 직접 잇는 대신 시험 서버(test/names.mjs)가 말을 건네준다. 줄이 끊기는 것까지 흉내 낸다
+#include "../src/peer.hpp"
+#ifndef REAL_RTC
 namespace Net {
-bool on() { return false; }
-Later<LinkP> hostRoom(Ears) { throw Fail("offline"); co_return nullptr; } Later<LinkP> joinRoom(string, Ears) { throw Fail("offline"); co_return nullptr; }
-std::shared_ptr<Search> quickMatch(const string &, function<void(string)>, Ears) { auto s = std::make_shared<Search>(); s->cancel = [f = s->found] { f.no(Fail("cancelled")); }, s->busy = [] { return false; }; return s; }
-string cleanCode(string_view s) { return string(s); } string errorText(const Fail &) { return "온라인 서버에 연결하지 못했습니다."; }
+struct Wire : Rtc, std::enable_shared_from_this<Wire> {
+  bool caller = false;
+  string key;
+  std::shared_ptr<Web::Socket> s;
+  bool up = false;
+  void open(const char *side) {
+    const std::weak_ptr<Wire> w = weak_from_this();
+    s = Web::socket(cat(names->ws, "/wire?key=", key, "&side=", side));
+    s->text = [w](const string &t) {
+      const auto q = w.lock();
+      if (!q) return;
+      if (!q->up) { q->up = true; if (q->opened) q->opened(); return; } // 첫 말은 두 쪽이 다 왔다는 뜻이다
+      if (q->data) q->data(t);
+    };
+    s->closed = [w] { if (const auto q = w.lock(); q && q->closed) q->closed(); };
+  }
+  void remote(const string &type, const string &sdp) override {
+    if (type != "offer") return;
+    key = sdp, open("b");
+    if (local) local("answer", sdp);
+  }
+  void add(const Json &) override {}
+  void send(const string &t) override { if (s) s->send(t); }
+  void close() override { if (s) s->close(), s.reset(); }
+};
+std::shared_ptr<Rtc> rtc(const string &label) {
+  const auto q = std::make_shared<Wire>();
+  if (label.empty()) return q;
+  q->key = Web::uuid(), q->open("a");
+  Jobs::soon([w = std::weak_ptr<Wire>(q)] { if (const auto q = w.lock(); q && q->local) q->local("offer", q->key); });
+  return q;
 }
-namespace Cloud {
-bool on() { return false; } void init(Hooks) {} Later<void> ready() { co_return; } string uid() { return ""; } string code() { return ""; } Later<void> rename(string) { co_return; }
-string cleanName(string_view s) { return string(s); } string cleanTag(string_view s) { return string(s); } string myTag() { return ""; } string showCode() { return ""; } Later<void> restore(string) { co_return; } string errorText(const Fail &) { return ""; }
+void rtcClose() {}
 }
-namespace Friends {
-void init(Hooks) {} Later<void> start() { co_return; } Later<void> refresh() { co_return; } void look() {} std::optional<Social::Face> get(const string &) { return {}; } vector<Social::Face> list() { return {}; } Later<Added> add(string) { co_return Added{}; } Later<void> accept(string) { co_return; } Later<void> cut(string) { co_return; }
-bool say(const string &, const Json &) { return false; } string errorText(const Fail &) { return ""; } const std::optional<Fail> &trouble() { static std::optional<Fail> f; return f; } bool ready() { return false; } void leave() {}
-}
-namespace Ladder {
-bool on() { return false; } void init(Hooks) {} Later<std::optional<Gone>> start() { co_return std::nullopt; } Later<void> prepare() { co_return; } Later<std::pair<string, Known>> open(string) { co_return std::pair<string, Known>{}; } Later<void> openBot() { co_return; } Later<void> drop() { co_return; }
-Later<Known> confirm(string, string) { co_return Known{}; } Later<string> finish(bool, bool) { co_return "done"; } Later<void> saveLog() { co_return; } string uid() { return ""; } bool settling() { return false; } string errorText(const Fail &) { return ""; }
-}
-namespace App { Later<bool> online() { co_return false; } }
 #endif

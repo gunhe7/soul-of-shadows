@@ -88,10 +88,12 @@ const Friends = (() => {
     p.on('disconnected', () => setTimeout(() => who === me && p.disconnected && !p.destroyed && p.reconnect(), Math.min(2000 * 2 ** tries++, 60000)));
     p.on('error', (e) => {
       if (e.type === 'peer-unavailable') return calling.get(/(\S+)$/.exec(e.message)?.[1])?.();
-      if (!p.destroyed || who !== me) return; // 이름표 서버와 잠깐 끊긴 것은 다시 잇는다
-      if (peer === p) peer = null;
-      if (named && e.type === 'unavailable-id' && !peer) plug(false);
-      clearTimeout(plugTimer), (plugTimer = setTimeout(plug, backoff)), (backoff = Math.min(backoff * 2, 60000));
+      setTimeout(() => { // 한 번도 서지 못한 이름표는 이 소식 바로 뒤에 없어진다
+        if (!p.destroyed || who !== me) return; // 이름표 서버와 잠깐 끊긴 것은 다시 잇는다
+        if (peer === p) peer = null;
+        if (named && e.type === 'unavailable-id' && !peer) plug(false);
+        clearTimeout(plugTimer), (plugTimer = setTimeout(plug, backoff)), (backoff = Math.min(backoff * 2, 60000));
+      });
     });
   }
   /** 친구를 불러 본다. only = 이 말만 건네고 끊는다 */

@@ -1,7 +1,9 @@
 // 윈도우의 창: 키와 마우스를 받고, 모니터의 박자에 맞춰 장면과 메뉴를 그려 내보낸다
 #include "game.hpp"
 #include "panel.hpp"
+#include "peer.hpp"
 #include "render.hpp"
+#include "web.hpp"
 #include "window.hpp"
 #include <commctrl.h>
 #include <deque>
@@ -446,7 +448,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     MultiByteToWideChar(CP_UTF8, 0, e.what(), -1, s.data(), (int)s.size());
     MessageBoxW(Window::hwnd, (L"게임을 열지 못했습니다. 다시 설치하면 고쳐질 수 있습니다.\n\n" + s).c_str(), TITLE, MB_ICONERROR), out = 1;
   }
-  Sound::close();
+  Sound::close(), Net::rtcClose(), Web::close();
   if (one) CloseHandle(one);
   ExitProcess(out); // 남은 것은 윈도우가 거둔다
 }

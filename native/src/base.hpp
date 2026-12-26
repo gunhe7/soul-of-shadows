@@ -137,10 +137,11 @@ struct Json {
   int i(int other = 0) const { return kind == Num || kind == Bool ? (int)num : other; }
   V3 v3() const { return {(*this)[0].n(), (*this)[1].n(), (*this)[2].n()}; }
 
-  static Json parse(std::string_view s) { size_t p = 0; Json j = value(s, p); return j; }
+  static Json parse(std::string_view s) { size_t p = 0; Json j = value(s, p, 0); return j; }
   string dump() const { string o; write(o); return o; }
 
 private:
+  static char at(std::string_view s, size_t p) { return p < s.size() ? s[p] : 0; }
   static void skip(std::string_view s, size_t &p) { while (p < s.size() && (u8)s[p] <= 32) p++; }
   static void utf8(string &o, u32 c) {
     if (c < 0x80) o += (char)c;
@@ -152,37 +153,39 @@ private:
     string o;
     for (p++; p < s.size() && s[p] != '"'; p++) {
       if (s[p] != '\\') { o += s[p]; continue; }
-      switch (s[++p]) {
+      switch (at(s, ++p)) {
         case 'n': o += '\n'; break;
         case 't': o += '\t'; break;
         case 'r': o += '\r'; break;
         case 'b': o += '\b'; break;
         case 'f': o += '\f'; break;
         case 'u': {
-          auto hex = [&](size_t q) { return (u32)std::stoul(string(s.substr(q, 4)), nullptr, 16); };
+          auto hex = [&](size_t q) { u32 v = 0; if (q + 4 <= s.size()) std::from_chars(s.data() + q, s.data() + q + 4, v, 16); return v; };
           u32 c = hex(p + 1); p += 4;
           if (c >= 0xD800 && c < 0xDC00 && p + 6 < s.size() && s[p + 1] == '\\') c = 0x10000 + ((c - 0xD800) << 10) + (hex(p + 3) - 0xDC00), p += 6;
           utf8(o, c); break;
         }
+        case 0: break;
         default: o += s[p];
       }
     }
     p++;
     return o;
   }
-  static Json value(std::string_view s, size_t &p) {
+  static Json value(std::string_view s, size_t &p, int deep) {
     skip(s, p);
     if (p >= s.size()) return {};
+    if (deep > 100) return p = s.size(), Json();
     const char c = s[p];
     if (c == '{') {
       Json j = object();
-      for (p++, skip(s, p); p < s.size() && s[p] != '}'; skip(s, p)) { string k = text(s, p); skip(s, p), p++; j.obj.emplace_back(std::move(k), value(s, p)); skip(s, p); if (s[p] == ',') p++; }
+      for (p++, skip(s, p); p < s.size() && s[p] != '}'; skip(s, p)) { string k = text(s, p); skip(s, p), p++; j.obj.emplace_back(std::move(k), value(s, p, deep + 1)); skip(s, p); if (at(s, p) == ',') p++; }
       p++;
       return j;
     }
     if (c == '[') {
       Json j = array();
-      for (p++, skip(s, p); p < s.size() && s[p] != ']'; skip(s, p)) { j.arr.push_back(value(s, p)); skip(s, p); if (s[p] == ',') p++; }
+      for (p++, skip(s, p); p < s.size() && s[p] != ']'; skip(s, p)) { j.arr.push_back(value(s, p, deep + 1)); skip(s, p); if (at(s, p) == ',') p++; }
       p++;
       return j;
     }

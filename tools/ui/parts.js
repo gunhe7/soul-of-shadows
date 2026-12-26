@@ -212,33 +212,71 @@ SHEETS.medals = { parts: ['medal0', 'medal1', 'medal2'], cols: 3 };
 const chip = (w, h, on) => ({ w, h, px: 3, fine: 2, soft: 2, D: 0.2, k: 0.46, floor: on ? 21 : 20, puff: 0.05, ring: 0, tint: on ? [0.1, 0.025, 0.42] : [0.03, 0.01, 0.1], hot: HOT.viol, glow: on ? 0.2 : 0.02, bloom: 0.1, exp: 1.15, draw: { plate: (g) => (poly(g, [[-w / 2 + 4, 0], [-w / 2 + 13, -h / 2 + 5], [w / 2 - 13, -h / 2 + 5], [w / 2 - 4, 0], [w / 2 - 13, h / 2 - 5], [-w / 2 + 13, h / 2 - 5]]), g.fill()) } });
 (PARTS.tab0 = chip(132, 46, false)), (PARTS.tab1 = chip(132, 46, true));
 SHEETS.tabs = { parts: ['tab0', 'tab1'], cols: 1 };
-const plaque = (o) => ({ w: 150, h: 32, px: 4, fine: 2, soft: 2, D: 0.16, k: 0.27, floor: 20, puff: 0.04, ring: 0, tint: [0.045, 0.014, 0.16], hot: HOT.viol, glow: 0.04, bloom: 0.08, exp: 1.15, gold: [1.6, 0.08], discs: [{ x: -59, y: 0, r: 13.6, z: 0.03, k: 0.2, D: 0.18, floor: 20 }], draw: { plate: (g) => (cut(g, -60, -11.5, 132, 23, 5), g.fill()) }, ...o });
-/** 위쪽 점수판: 460 x 56. 가운데 시계, 그 옆 처치 수, 바깥에 이름과 타워. 자리는 css/style.css 의 .crest 와 짝을 이룬다 */
-PARTS.score = {
-  w: 460, h: 56, px: 3, fine: 1.5, soft: 2, D: 0.2, k: 0.42, floor: 20, puff: 0.04, ring: 0, tint: [0.05, 0.016, 0.17], hot: HOT.viol, glow: 0.02, gold: [1.5, 0.08], bloom: 0.08, top: 0.8, exp: 1.15,
-  gems: [[-44, 0, 3.6, 6.4], [44, 0, 3.6, 6.4]],
-  draw: {
-    plate: (g) => (poly(g, [[-224, 0], [-211, -24], [211, -24], [224, 0], [211, 24], [-211, 24]]), g.fill()),
-    gold(g) { cut(g, -44, -19, 88, 38, 7), (g.lineWidth = 2.8), (g.lineJoin = 'round'), g.stroke(); for (const s of [-1, 1]) line(g, 1.5, [s * 84, -13], [s * 84, 13]); },
+/** 점수판 아래의 시간표: 156 x 36. 왼쪽의 메달과 끝이 뾰족한 낮은 판 */
+const plaque = (o) => ({ w: 156, h: 36, px: 4, fine: 2, soft: 2, D: 0.1, k: 0.2, floor: 21, puff: 0, ring: 0, tint: [0.02, 0.009, 0.075], hot: HOT.viol, glow: 0, lip: 0.5, pale: 0.75, rim: [0.86, 0.6, 0.36], bloom: 0.05, exp: 1.15, discs: [{ x: -60, y: 0, r: 15.6, z: 0.05, k: 0.22, D: 0.14, floor: 20 }], draw: { plate: (g) => (poly(g, [[-60, -12.5], [65, -12.5], [72.5, -5.5], [75, 0], [72.5, 5.5], [65, 12.5], [-60, 12.5]]), g.fill()) }, ...o });
+/** 위쪽 점수판: 712 x 80. 뒤에서부터 날개, 푸르고 붉은 판, 가운데 육각 시계와 보석을 포갠다. 자리는 css/style.css 의 .crest 와 짝을 이룬다 */
+const board = (o) => ({ w: 712, h: 80, px: 3, fine: 2, soft: 5, D: 0.09, k: 0.23, floor: 21, puff: 0, ring: 0, hot: HOT.viol, glow: 0, pale: 1, rim: [1, 0.69, 0.38], bloom: 0.05, top: 0.8, exp: 1.1, ...o });
+/** 좌우를 뒤집어 한 번씩. y 는 그림의 위에서부터 잰다 */
+const both = (g, f) => { for (const m of [1, -1]) g.save(), g.translate(0, -36), g.scale(m, 1), g.beginPath(), f(), g.closePath(), g.fill(), g.restore(); };
+PARTS.board0 = board({
+  gold: [0.95, 0.3], draw: {
+    gold(g) {
+      both(g, () => (g.moveTo(-352, 10), g.bezierCurveTo(-330, 10, -310, 17, -290, 21), g.lineTo(-274, 28), g.lineTo(-268, 47), g.quadraticCurveTo(-286, 38, -303, 41), g.bezierCurveTo(-313, 30, -327, 20.5, -352, 10)));
+      both(g, () => (g.moveTo(-236, 60), g.lineTo(-60, 58), g.lineTo(-38, 60), g.lineTo(-40, 73), g.quadraticCurveTo(-62, 69.5, -104, 67.6), g.lineTo(-236, 63)));
+    },
   },
-};
-SHEETS.score = { parts: ['score'], quality: 0.92 };
-/** 타워 표시: 위 줄은 길의 타워와 쌍둥이, 아래 줄은 본진 타워. 왼쪽부터 푸른 편, 붉은 편, 무너진 모습 */
+});
+PARTS.board1 = board({
+  tint: [0.008, 0.015, 0.105], tint2: [0.115, 0.004, 0.016], split: 0.2, lip: 1.7, draw: {
+    plate: (g) => both(g, () => (g.moveTo(-287, 9), g.lineTo(-86, 9), g.bezierCurveTo(-70, 9, -62, 18, -54, 28), g.lineTo(-20, 30), g.lineTo(-20, 61), g.lineTo(-228, 61), g.bezierCurveTo(-250, 56, -262, 47, -268, 33), g.bezierCurveTo(-272, 22, -278, 14, -287, 9))),
+  },
+});
+PARTS.board2 = board({
+  k: 0.3, D: 0.12, tint: [0.013, 0.007, 0.055], lip: 0.7, gold: [1.0, 0.22], gems: [[0, -22, 9, 12]], gemz: 0.12, draw: {
+    plate: (g) => (poly(g, [[-59, 7], [-43, -21], [43, -21], [59, 7], [43, 35], [-43, 35]]), g.fill()),
+    gold(g) {
+      both(g, () => (g.moveTo(-294, 3), g.bezierCurveTo(-291, 14, -284, 27, -278, 35), g.bezierCurveTo(-267, 50, -250, 58, -224, 63.4), g.bezierCurveTo(-246, 53, -260, 46, -266.5, 33), g.bezierCurveTo(-270, 22, -272, 16, -280, 10.5), g.quadraticCurveTo(-288, 7, -294, 3)));
+      both(g, () => (g.moveTo(-59, 3), g.bezierCurveTo(-44, 5, -34, 4, -20, 7.6), g.lineTo(-10, 12), g.lineTo(-14, 18), g.bezierCurveTo(-28, 13, -44, 12, -59, 3)));
+      both(g, () => (g.moveTo(-34, -1), g.quadraticCurveTo(-22, 1, -13, 8), g.lineTo(-16, 12), g.quadraticCurveTo(-24, 5, -34, -1)));
+      both(g, () => (g.moveTo(-68, 11), g.quadraticCurveTo(-54, 14, -46, 20), g.lineTo(-53, 32), g.quadraticCurveTo(-56, 20, -68, 11)));
+      dia(g, 0, -22, 14.5, 18.5), g.fill();
+    },
+  },
+});
+SHEETS.score = { parts: ['board0', 'board1', 'board2'], stack: 3, quality: 0.92 };
+/** 양쪽 유닛 카드: 252 x 70. 위에서부터 우리 편, 상대, 영혼이 깃든 유닛. 낮은 판 위에 초상의 틀과 레벨 고리를 얹는다. 자리는 css/style.css 의 .mate 와 짝을 이룬다 */
+const plank = (rim, tint) => ({ w: 252, h: 70, px: 3, fine: 2, soft: 4, D: 0.08, k: 0.17, floor: 21, puff: 0, ring: 0, tint, hot: HOT.viol, glow: 0, lip: 1.5, pale: 1, rim, bloom: 0.04, exp: 1.15, draw: { plate: (g) => (poly(g, [[-104, -28], [101, -28], [114, -19], [121, 0], [114, 19], [101, 28], [-104, 28]]), g.fill()) } });
+(PARTS.card0 = plank([0.13, 0.36, 1], [0.008, 0.017, 0.11])), (PARTS.card1 = plank([1, 0.17, 0.17], [0.105, 0.005, 0.017])), (PARTS.card2 = plank([1, 0.66, 0.27], [0.13, 0.048, 0.006]));
+PARTS.cardtop = { ...PARTS.card0, D: 0.1, k: 0.22, tint: [0.02, 0.008, 0.07], rim: [1, 0.69, 0.38], discs: [{ x: -44, y: 0, r: 12, z: 0.05, k: 0.17, D: 0.14, floor: 21 }], draw: { plate: (g) => (poly(g, [[-105, -31], [-71, -31], [-60, -18], [-55, 0], [-60, 18], [-71, 31], [-105, 31], [-116, 18], [-121, 0], [-116, -18]]), g.fill()) } };
+SHEETS.cards = { parts: ['card0', 'cardtop', 'card1', 'cardtop', 'card2', 'cardtop'], stack: 2, quality: 0.92 };
+/** 카드 바깥의 기둥: 36 x 352. 위의 보석, 수정 조각, 아래로 가늘어지는 쇠줄. 왼쪽이 우리 편 */
+const flank = (m, o) => ({ w: 36, h: 352, px: 2.5, fine: 2, soft: 3, D: 0.1, k: 0.2, pale: 1, rim: [1, 0.69, 0.38], gold: [1, 0.14], second: [1.1, 0.12, 21], gems: [[m * -3, -158, 7, 9]], gemc: 1, gemz: 0.09, bloom: 0.05, exp: 1.25, ...o, draw: {
+  gold: (g) => { g.scale(m, 1), star(g, -3, -158, 17, 6.5), g.fill(), dia(g, -3, -158, 11.5, 13.5), g.fill(), poly(g, [[4, -138], [7, -141], [7, 40], [5.6, 172], [4.4, 40]]), g.fill(), poly(g, [[-7, -142], [0, -146], [7, -140], [4, -132], [-4, -128]]), g.fill(); },
+  second: (g) => { g.scale(m, 1), poly(g, [[-9, -130], [-3, -124], [2.6, -128], [2.6, -84], [-4, -68], [-9, -82]]), g.fill(), poly(g, [[-5, -62], [2.6, -78], [2.6, 14], [-2, -6], [-7, -24]]), g.fill(); },
+} });
+(PARTS.flank0 = flank(1, { tint: [0.02, 0.16, 0.85], hot: HOT.blue })), (PARTS.flank1 = flank(-1, { tint: [0.85, 0.05, 0.06], hot: HOT.red }));
+SHEETS.flanks = { parts: ['flank0', 'flank1'], cols: 2, quality: 0.93 };
+/** 타워 표시: 위 줄은 길의 타워와 쌍둥이, 아래 줄은 본진의 문장. 왼쪽부터 푸른 편, 붉은 편, 무너진 모습 */
 const fort = (t, big) => ({
-  w: 44, h: 48, px: 4, fine: 2, soft: 1, D: 0.16, k: 0.17, floor: 21, puff: 0.12, ring: 0, tint: [[0.03, 0.12, 0.62], [0.62, 0.03, 0.04], [0.05, 0.045, 0.075]][t], hot: [HOT.blue, HOT.red, HOT.viol][t], glow: t < 2 ? 0.75 : 0, gold: [1.5, 0.08], bloom: 0.1, exp: t < 2 ? 1.5 : 0.8,
+  w: 44, h: 48, px: 4, fine: 2, soft: 2, D: 0.12, k: 0.125, floor: 21, puff: 0.12, ring: 0, tint: [[0.03, 0.12, 0.62], [0.62, 0.03, 0.04], [0.05, 0.045, 0.075]][t], hot: [HOT.blue, HOT.red, HOT.viol][t], glow: t < 2 ? 0.75 : 0, gold: [1.5, 0.08], pale: 1, rim: [[0.5, 0.68, 1], [1, 0.52, 0.45], [0.3, 0.29, 0.38]][t], bloom: 0.08, exp: t < 2 ? 1.5 : 0.9,
   draw: t > 1 ? {
     plate: (g) => (poly(g, big ? [[-20, 22], [20, 22], [19, 16], [15, 14], [14, 7], [10, 3], [8, 8], [5, 2], [1, 6], [-3, -3], [-7, 1], [-9, 8], [-13, 6], [-16, 14], [-19, 16]] : [[-14, 22], [14, 22], [13, 17], [9, 15], [8, 6], [4, 1], [1, 6], [-3, -3], [-6, 3], [-9, 3], [-9, 15], [-13, 17]]), g.fill()),
   } : {
     plate(g) {
-      if (!big) return poly(g, [[-13, 22], [13, 22], [13, 17], [9, 14.5], [7.5, -4], [12.5, -9], [12.5, -20], [7.4, -20], [7.4, -15], [2.8, -15], [2.8, -20], [-2.8, -20], [-2.8, -15], [-7.4, -15], [-7.4, -20], [-12.5, -20], [-12.5, -9], [-7.5, -4], [-9, 14.5], [-13, 17]]), g.fill();
-      poly(g, [[-20.5, 22], [20.5, 22], [20.5, 17], [18, 14.5], [18, -1], [20, -5], [14.5, -17], [9, -5], [10, 0], [8, 3], [7, -3], [11, -9], [7, -14], [4, -14], [0, -23], [-4, -14], [-7, -14], [-11, -9], [-7, -3], [-8, 3], [-10, 0], [-9, -5], [-14.5, -17], [-20, -5], [-18, -1], [-18, 14.5], [-20.5, 17]]), g.fill();
+      if (!big) return poly(g, [[-16, 22], [16, 22], [16, 16.5], [11.5, 12.5], [8.6, 5], [8, -4], [12, -8.5], [14, -21], [8.4, -18.6], [7.8, -14.4], [3.6, -14.4], [3.6, -18.6], [-3.6, -18.6], [-3.6, -14.4], [-7.8, -14.4], [-8.4, -18.6], [-14, -21], [-12, -8.5], [-8, -4], [-8.6, 5], [-11.5, 12.5], [-16, 16.5]]), g.fill();
+      g.beginPath(), g.moveTo(0, 16.5); for (const m of [1, -1]) { const q = [[12, 15.5, 21, 6, 20.5, -15], [16, -8, 14, -6, 11, -3.5], [10, -10, 6.5, -15, 0, -16.5]]; m > 0 ? q.forEach((a) => g.bezierCurveTo(...a)) : [[-6.5, -15, -10, -10, -11, -3.5], [-14, -6, -16, -8, -20.5, -15], [-21, 6, -12, 15.5, 0, 16.5]].forEach((a) => g.bezierCurveTo(...a)); } g.closePath(), g.fill();
     },
-    gold(g) { if (big) line(g, 2.6, [-17, 16], [17, 16]), line(g, 2.2, [-17, -3.4], [-12, -3.4]), line(g, 2.2, [17, -3.4], [12, -3.4]), star(g, 0, 6, 7, 2), g.fill(); else line(g, 2.2, [-9.5, 16], [9.5, 16]), line(g, 2.2, [-10, -9], [10, -9]); },
+    gold(g) {
+      if (!big) return line(g, 2.2, [-11, 16.4], [11, 16.4]), line(g, 2.2, [-9, -8.6], [9, -8.6]);
+      poly(g, [[0, -24], [2.7, -18], [2.1, 4], [-2.1, 4], [-2.7, -18]]), g.fill(), line(g, 2.6, [-6.4, 4.4], [0, 6], [6.4, 4.4]), line(g, 2.4, [0, 6], [0, 11]);
+      for (const m of [1, -1]) line(g, 1.9, [m * 15.6, -4], [m * 6.6, 11.4]);
+      g.beginPath(), g.moveTo(-15.5, 13.5), g.quadraticCurveTo(0, 21, 15.5, 13.5), g.lineTo(13.4, 19.4), g.quadraticCurveTo(0, 26.4, -13.4, 19.4), g.closePath(), g.fill();
+    },
   },
 });
 for (const t of [0, 1, 2]) (PARTS['fort' + t] = fort(t, false)), (PARTS['core' + t] = fort(t, true));
 SHEETS.forts = { parts: ['fort0', 'fort1', 'fort2', 'core0', 'core1', 'core2'], cols: 3, quality: 0.95 };
-(PARTS.until0 = plaque({})), (PARTS.until1 = plaque({ tint: [0.36, 0.11, 0.01], floor: 21, hot: HOT.amber, glow: 0.22 }));
+(PARTS.until0 = plaque({})), (PARTS.until1 = plaque({ tint: [0.15, 0.052, 0.006], hot: HOT.amber }));
 SHEETS.until = { parts: ['until0', 'until1'], cols: 1 };
 
 // ---------------------------------------------------------------- 유닛 위의 체력과 탄창. 자리는 js/view.js 의 BAR 와 짝을 이룬다

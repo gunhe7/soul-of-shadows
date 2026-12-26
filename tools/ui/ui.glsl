@@ -9,6 +9,7 @@ uniform vec4 uGem[10];      // 깎은 보석: x, y, 반폭, 반높이
 uniform int uGems;
 uniform float uSquash;      // 화면에서 둥글게 보이도록 세로를 누르는 만큼
 uniform vec3 uTint, uTint2, uHot;
+uniform vec3 uRim;          // 금 대신 쓰는 쇠의 색. uP[14] 만큼 섞는다
 
 vec4 field(vec2 p) { vec2 q = clamp(p, -uHalf, uHalf); return textureLod(uS, q / uHalf * .5 + .5, 0.) + length(p - q); }
 
@@ -29,7 +30,7 @@ float relief(float g, float z, float base, float slope, float H) {
 }
 
 #if PART == 0
-// uP: 0 두께, 1 테 굵기, 2 바닥 재질, 3 볼록함, 4 금 기울기, 5 금 높이, 6 둘째 기울기, 7 둘째 높이, 8 둘째 재질, 9 바닥의 빛, 10 바닥 깊이, 11 가는 테 하나 더, 12 색이 갈리는 자리의 폭
+// uP: 0 두께, 1 테 굵기, 2 바닥 재질, 3 볼록함, 4 금 기울기, 5 금 높이, 6 둘째 기울기, 7 둘째 높이, 8 둘째 재질, 9 바닥의 빛, 10 바닥 깊이, 11 가는 테 하나 더, 12 색이 갈리는 자리의 폭, 13 돋을새김을 띄우는 높이, 14 테의 쇠 빛깔, 15 칠보 가장자리의 밝기
 float floorOf(float c, float k) { float e = max(-c - .30 * k, 0.) * 5.5; return -.062 * k - uP[10] + uP[3] * (1. - exp(-e)); }
 void plate(inout float d, float c, float z, float k, float D, int fl, float h) {
   U(d, box2(vec2(c + .10 * k + .016, z + D * .5), vec2(.10 * k, D * .5)) - .012, 23);
@@ -103,8 +104,8 @@ Mat material(vec3 p, vec3 n, int m, float i) {
   Mat r = Mat(vec3(.02), .4, 0., vec3(0.), 0., 0., vec3(8.));
   vec3 rd = normalize(uAt - uEye);
   float nv = max(-dot(n, rd), 0.), g = fbm(p * 4.), f = fbm(p * vec3(48.));
-  if (m == 3) { r.metal = 1.; r.alb = mix(vec3(.80, .46, .120), vec3(.95, .62, .20), smoothstep(.28, .64, g)); r.rough = .13 + .13 * f; r.bump = .0009; r.seed = vec3(24.); if (i > .5) { r.alb = vec3(1., .78, .36); r.rough = .20; r.bump = 0.; r.emit = vec3(1., .66, .24) * .10; } }
-  else if (m == 23) { r.metal = 1.; r.alb = mix(vec3(.30, .145, .048), vec3(.46, .25, .080), g); r.rough = .30 + .2 * f; r.bump = .002; r.seed = vec3(20.); }
+  if (m == 3) { r.metal = 1.; r.alb = mix(vec3(.80, .46, .120), vec3(.95, .62, .20), smoothstep(.28, .64, g)); r.rough = .13 + .13 * f; r.bump = .0009; r.seed = vec3(24.); if (i > .5) { r.alb = vec3(1., .78, .36); r.rough = .20; r.bump = 0.; r.emit = vec3(1., .66, .24) * .10; } r.alb = mix(r.alb, uRim * mix(.82, 1.08, g), uP[14]); r.emit = mix(r.emit, uRim * .035, uP[14]); r.bump *= 1. - .6 * uP[14]; }
+  else if (m == 23) { r.metal = 1.; r.alb = mix(vec3(.30, .145, .048), vec3(.46, .25, .080), g); r.rough = .30 + .2 * f; r.bump = .002; r.seed = vec3(20.); r.alb = mix(r.alb, uRim * mix(.38, .55, g), uP[14]); r.bump *= 1. - .7 * uP[14]; }
   else if (m == 7) { r.metal = 1.; r.alb = mix(vec3(.80, .83, .92), uHot, .22) * mix(.80, 1.05, g); r.rough = .12 + .12 * f; r.emit = uHot * .05; }
   else if (m == 30) { r.metal = 1.; r.alb = uTint * mix(.7, 1.15, g); r.rough = .16 + .14 * f; r.bump = .0009; r.seed = vec3(24.); } // 물들인 쇠
   else if (m == 24) { r.metal = 1.; r.alb = mix(vec3(.74, .39, .085), vec3(.92, .57, .17), smoothstep(.25, .65, fbm(p * vec3(1.3, 2.6, 2.)))); r.rough = .26 + .16 * f; r.bump = .0022; r.seed = vec3(4.5, 11., 9.); }
@@ -116,7 +117,7 @@ Mat material(vec3 p, vec3 n, int m, float i) {
       r.alb = mix(vec3(.006, .004, .015), vec3(.030, .015, .072), smoothstep(.35, .7, w)) + vec3(.20, .085, .46) * ve * .30 + vec3(.20, .10, .40) * v2 * .10;
       r.rough = .12 + .14 * f; r.coat = .55; r.bump = .0009; r.seed = vec3(9.);
       r.alb = mix(r.alb, tn * (.10 + .55 * w * w), .72 * step(.001, tn.x + tn.y + tn.z)); r.emit = uHot * uP[9] * (.12 + .9 * ve) * smoothstep(1.2, .0, length(p.xy / uHalf));
-    } else { float cl = fbm(p * vec3(1.6, 3.2, 3.)); r.alb = tn * (.55 + .9 * cl); r.rough = .10 + .06 * f; r.coat = 1.; r.emit = tn * tn * .22 * cl + uHot * uP[9] * (.04 + .30 * smoothstep(.40, .74, cl)) * smoothstep(1.15, .0, length(p.xy / uHalf)); }
+    } else { float cl = fbm(p * vec3(1.6, 3.2, 3.)); if (uP[15] > 0.) { float e = field(p.xy).r; if (e > 0.) e = -9.; cl = .5; tn *= .16 + uP[15] * (exp(e * 8.) + .5 * smoothstep(.5, 1., abs(p.x) / uHalf.x) * step(-8., e)); } r.alb = tn * (.55 + .9 * cl); r.rough = .10 + .06 * f; r.coat = uP[15] > 0. ? .25 : 1.; r.emit = tn * tn * .22 * cl + uHot * uP[9] * (.04 + .30 * smoothstep(.40, .74, cl)) * smoothstep(1.15, .0, length(p.xy / uHalf)); }
   } else if (m == 27) { r.alb = vec3(.05, .03, .12); r.rough = .15; r.coat = 1.; r.emit = uHot * 1.5; }
 #else
   else if (m == 29) { // 아이콘의 바닥: 가운데서 번지는 빛과 갈라져 나가는 빛살

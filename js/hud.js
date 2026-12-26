@@ -47,6 +47,14 @@ function skillTip(k, s, l, lv) {
   return `<h4>${Q.name}${Keys.cap(key)}</h4><small>${SKILL_KIND[s]}${l ? ` ${l}단계` : ''} · 재사용 ${Q.cd[now - 1]}초${Q.range ? ` · 사거리 ${Q.range}` : ''}</small><p>${Q.say(skillVal(id, key, now, pow))}</p>${l && l < top ? `<p class="up">다음 단계: ${Q.say(skillVal(id, key, l + 1, pow))} (재사용 ${Q.cd[l]}초)</p>` : ''}${l ? '' : `<p class="up">${ULT_AT[0]}레벨에 열립니다</p>`}`;
 }
 
+/** 유닛의 역할을 보이는 표식: 방패, 엇갈린 칼, 펼친 책, 조준점, 단검. 24 x 24 */
+const ROLES = [
+  '<path stroke="none" fill-rule="evenodd" d="M12 4.6c2.2 1.5 4.3 2.1 6.6 2.2.3 5.8-1.9 10-6.6 12.6-4.7-2.6-6.9-6.8-6.6-12.6 2.3-.1 4.4-.7 6.6-2.2zM12 6.7c-1.6.9-3.2 1.4-4.9 1.6.1 4.2 1.6 7.2 4.9 9.3z"/>',
+  '<path stroke="none" d="M5.3 5l8.6 8.9-1.2 1.2L4.9 7zM18.7 5l.4 2-7.8 8.1-1.2-1.2z"/><path fill="none" stroke-width="1.3" stroke-linecap="round" d="M12.3 16.9l3.7-3.7M14.7 15.7l3.3 3.2M11.7 16.9L8 13.2M9.3 15.7L6 18.9"/>',
+  '<path stroke="none" d="M4.6 6.9c2.7-.8 5-.5 7 .9v9.5c-2-1.3-4.3-1.6-7-.9zM19.4 6.9c-2.7-.8-5-.5-7 .9v9.5c2-1.3 4.3-1.6 7-.9z"/><path fill="none" stroke-width=".9" d="M4 8.3v10c3.2-.8 5.7-.6 8 .6 2.3-1.2 4.8-1.4 8-.6v-10"/>',
+  '<g fill="none" stroke-width="1.4"><circle cx="12" cy="12" r="5.2"/><path stroke-linecap="round" d="M12 4.3v4M12 15.7v4M4.3 12h4M15.7 12h4"/></g><circle stroke="none" cx="12" cy="12" r="1.2"/>',
+  '<path stroke="none" d="M19 5c-1 3.6-3.7 6.7-7.2 9.4l-2.2-2.2C12.3 8.7 15.4 6 19 5z"/><path fill="none" stroke-width="1.4" stroke-linecap="round" d="M8 11.7l4.3 4.3M9.7 14.3l-3.6 3.6"/>',
+].map((d) => `<svg viewBox="0 0 24 24">${d}</svg>`);
 /** 점수판에 놓는 타워의 차례: 본진, 쌍둥이 둘, 길 셋 */
 const FORTS = [0, 1].map((p) => TOWERS.map((t, i) => i).filter((i) => TOWERS[i].p === p).sort((a, b) => TOWERS[b].core - TOWERS[a].core || !!TOWERS[b].twin - !!TOWERS[a].twin || a - b));
 // ---------------------------------------------------------------- 대전 화면
@@ -85,7 +93,7 @@ const HUD = (() => {
     $('#c-orbs').append(...[0, 1, 2].map((i) => { const n = el('span'); n.style.cssText = at(424 + i * 42, 12, 32, 32); return n; }));
     $('#c-shop').onclick = () => shop();
     for (const q of ['#b0', '#b1']) $(q).append(...BOONS.map((B, i) => { const n = el('span', 'boon', `<i class="icon ${B.id}" style="${iconAt(ICON.boon + i)}"></i><b></b>`); hover(n, () => `<h4>${B.name}</h4><p>${B.text}</p>`); return n; }));
-    // 점수판의 타워 여섯: 본진, 쌍둥이, 길의 타워 차례. 오른쪽은 거울처럼 놓인다
+    // 점수판의 타워 여섯: 바깥에 본진의 문장, 이름 아래에 쌍둥이와 길의 타워. 오른쪽은 거울처럼 놓인다
     forts = [0, 1].map((n) => Array.from({ length: 6 }, (_, j) => {
       const b = el('span', 'fort', '<i></i>');
       hover(b, () => { const p = n ? 1 - me : me, i = FORTS[p][j], t = TOWERS[i], [hp, max, , open] = V.b[i]; return `<h4>${n ? '상대' : '우리'} ${t.core ? '본진' : t.twin ? '쌍둥이' : LANE_NAMES[t.lane]} 타워</h4><p>${hp > 0 ? `남은 체력 ${Math.ceil((hp / max) * 100)}%${open ? '' : t.core && TOWERS.some((q, k) => q.p === p && q.lane >= 0 && V.b[k][0] <= 0) ? '. 쌍둥이 타워를 모두 부숴야 열립니다' : '. 바깥 타워를 하나 부숴야 열립니다'}` : '무너졌습니다'}</p>`; });
@@ -94,7 +102,7 @@ const HUD = (() => {
     }));
     // 양쪽 유닛 목록
     const row = (k, side) => {
-      const b = el('button', 'mate', `<i class="bust"></i><b class="down"></b><i class="art"></i><b class="lv"></b><span class="who">${KINDS[k].name}</span><span class="hp"><i></i></span><span class="orbs"><i></i><i></i><i></i></span><i class="ult"></i>${Keys.cap(`soul${k + 1}`)}`);
+      const b = el('button', 'mate', `<i class="bust"></i><b class="down"></b><span class="who">${KINDS[k].name}</span><span class="hp"><i></i></span><b class="lv"></b><span class="orbs"><i></i><i></i><i></i></span><i class="ult">${ROLES[k]}</i>${Keys.cap(`soul${k + 1}`)}`);
       if (side === '#allies') { // 누르고 있으면 그 유닛의 시점, 숫자를 누르면 영혼이 옮겨 간다. 깃든 유닛이 쓰러졌을 때는 어디를 눌러도 옮겨 간다
         b.onpointerdown = (e) => { if (e.button) return; if (e.target.tagName === 'KBD' || !mineNow()?.alive) App.soul(k); else App.gaze('mouse', { i: k }); };
         hover($('kbd', b), () => `<h4>영혼 옮기기${Keys.cap(`soul${k + 1}`)}</h4><small>재사용 ${RULE.SWAP / 60}분</small><p>${KINDS[k].name}에게 영혼이 옮겨 갑니다. 깃든 유닛이 쓰러졌을 때는 기다리지 않습니다.</p>`);
@@ -217,7 +225,8 @@ const HUD = (() => {
 
   function start(p, names, sender) {
     (me = p), (send = sender);
-    ($('#n0').textContent = names[p]), ($('#n1').textContent = names[1 - p]);
+    // 긴 이름은 글자를 줄여 한 줄에 다 보인다
+    [names[p], names[1 - p]].forEach((s, i) => { const n = $('#n' + i), em = [...String(s)].reduce((w, c) => w + (c > '\u1100' ? 1 : 0.55), 0); (n.textContent = s), n.style.setProperty('--fs', clamp(118 / em, 9.5, 13.5).toFixed(1)); });
     $('#foes').classList.add('red'), (base = null); // 내 편은 언제나 파랑, 상대는 언제나 빨강
     allies.forEach((b, k) => setVar($('.bust', b), '--k', k)), foes.forEach((b, k) => setVar($('.bust', b), '--k', k));
     [...$('#fit').children].forEach((b, k) => setVar($('.bust', b), '--k', k));
@@ -366,21 +375,21 @@ const HUD = (() => {
     for (const n of [0, 1]) forts[n].forEach((f, j) => {
       const p = n ? 1 - me : me, i = FORTS[p][j], t = TOWERS[i], [hp, max] = v.b[i];
       if (hp < f.hp) f.t = 1.2; // 맞고 있는 타워는 깜박인다
-      (f.hp = hp), (f.t = Math.max(0, f.t - dt)), setCls(f.b, `fort${n ? ' red' : ''}${t.core ? ' core' : t.twin ? ' twin' : ''}${hp <= 0 ? ' x' : f.t > 0 ? ' hit' : ''}`), setVar(f.b, '--h', `${Math.ceil((hp / max) * 50) * 2}%`);
+      (f.hp = hp), (f.t = Math.max(0, f.t - dt)), setCls(f.b, `fort${n ? ' red' : ''}${t.core ? ' core' : t.twin ? ' twin' : ''}${hp <= 0 ? ' x' : `${hp < max ? ' low' : ''}${f.t > 0 ? ' hit' : ''}`}`), setVar(f.b, '--h', `${Math.ceil((hp / max) * 50) * 2}%`);
     });
     setText($('#k0'), String(v.kills[me])), setText($('#k1'), String(v.kills[1 - me]));
     // 시계
     const left = RULE.TIME - v.c, sec = Math.floor(v.c), hurry = fight && left < 61, show = hurry ? Math.ceil(left) : sec;
     setText($('#clock'), fight ? `${Math.floor(show / 60)}:${String(show % 60).padStart(2, '0')}` : '');
     // 영혼을 다시 옮길 수 있을 때, 원판이 발동할 때, 균열이 열릴 때까지
-    const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.ceil(s) % 60).padStart(2, '0')}`, until = (n, s, name, hot, k) => { setText($('b', n), mmss(Math.ceil(s))), setText($('span', n), name), setCls(n, `until${hot ? ' hot' : ''}`), setVar(n, '--f', clamp(k).toFixed(3)); };
+    const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.ceil(s) % 60).padStart(2, '0')}`, until = (n, s, name, hot) => { setText($('b', n), mmss(Math.ceil(s))), setText($('span', n), name), setCls(n, `until${hot ? ' hot' : ''}`); };
     $('#untils').hidden = !fight;
     if (fight) {
-      until($('#u-soul'), M.so, '영혼 이동', false, 1 - M.so / RULE.SWAP);
+      until($('#u-soul'), M.so, '영혼 이동');
       if (M.so <= 0) setText($('#u-soul b'), '가능'), setCls($('#u-soul'), 'until ready');
-      until($('#u-wheel'), v.fate.in, v.fate.spin > 0 ? '도는 중' : '원판 발동', v.fate.in <= 5, v.fate.in / RULE.FATE_EVERY);
+      until($('#u-wheel'), v.fate.in, v.fate.spin > 0 ? '도는 중' : '원판 발동', v.fate.in <= 5);
       const [st, , , t, k] = v.rf;
-      until($('#u-rift'), t, st === 2 ? BEASTS[k].name : st ? '균열 열림' : '공허의 균열', st === 1, st === 2 ? t / RIFT.STAY : st ? 1 : t / RIFT.EVERY);
+      until($('#u-rift'), t, st === 2 ? BEASTS[k].name : st ? '균열 열림' : '공허의 균열', st === 1);
     }
     // 가운데 위의 알림 한 줄
     const L = App.look, lost = fight && !q.alive && M.fly <= 0 && mine.some((u) => u.alive);

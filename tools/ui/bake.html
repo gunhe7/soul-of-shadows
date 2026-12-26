@@ -106,7 +106,7 @@ const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width
 /** 부품 하나를 픽셀마다 spp 줄씩 그린다 */
 async function bake(name, spp = 160, scale = 1) {
   await setup();
-  const s = { tilt: 0.42, px: 2, part: 0, D: 0.16, k: 0.62, floor: 20, puff: 0.07, gold: [1.1, 0.09], second: [1.1, 0.08, 27], glow: 0, deep: 0, ring: 0, split: 0, discs: [], gems: [], tint: [0, 0, 0], hot: [0.6, 0.35, 1], exp: 1.1, bloom: 0.12, soft: 2, top: 0.5, gemz: 0.05, denoise: 22, ...PARTS[name] };
+  const s = { tilt: 0.42, px: 2, part: 0, D: 0.16, k: 0.62, floor: 20, puff: 0.07, gold: [1.1, 0.09], second: [1.1, 0.08, 27], glow: 0, deep: 0, ring: 0, split: 0, discs: [], gems: [], tint: [0, 0, 0], hot: [0.6, 0.35, 1], exp: 1.1, bloom: 0.12, soft: 2, top: 0.5, gemz: 0.05, denoise: 22, pale: 0, rim: [0.84, 0.62, 0.46], lip: 0, ...PARTS[name] };
   const t0 = performance.now(), ct = Math.cos(s.tilt), st = Math.sin(s.tilt), key = [s.part, s.gemz, s.gemc ? 1 : 0].join();
   const f = (x) => (Number.isInteger(x) ? x + '.' : String(x));
   const p = await (cache[key] ||= program(`#version 300 es\n#define STEPS 110\n#define BOUNCES 5\n#define CLAMP 9.\n#define PART ${s.part}\n#define GEMZ ${f(s.gemz)}\n#define GEMC ${s.gemc ? '1.' : '0.'}\n` + src[0] + src[1]));
@@ -126,10 +126,10 @@ async function bake(name, spp = 160, scale = 1) {
   const u = (n) => gl.getUniformLocation(p, n), four = (a, n) => { const o = new Float32Array(n * 4); a.slice(0, n).forEach((v, i) => o.set(v, i * 4)); return o; };
   gl.uniform2f(u('uRes'), w, h), gl.uniform3f(u('uEye'), 0, -st * 9, ct * 9), gl.uniform3f(u('uAt'), 0, 0, 0), gl.uniform1f(u('uFov'), s.w / 2 / ONE), gl.uniform1f(u('uTop'), s.top);
   gl.uniform2f(u('uHalf'), s.w / 2 / ONE, s.h / 2 / ONE / ct), gl.uniform1f(u('uWide'), Math.max(1, s.w / ONE / 7)), gl.uniform1f(u('uSquash'), ct);
-  gl.uniform1fv(u('uP'), s.part ? [s.floor ? 1 : 0, s.cloth?.[1] ?? 0.16, s.cloth?.[0] ?? 0.9, s.gold[0], s.gold[1], s.steel?.[0] ?? 1, s.steel?.[1] ?? 0.2, s.glow || 1, s.back ?? 0.06, s.pattern || 1, s.light ?? 0.16, 0, 0, s.rise ?? 0.03, 0, 0] : [s.D, s.k, s.floor, s.puff, s.gold[0], s.gold[1], s.second[0], s.second[1], s.second[2], s.glow, s.deep, s.ring, s.split, s.rise ?? 0.045, 0, 0]);
+  gl.uniform1fv(u('uP'), s.part ? [s.floor ? 1 : 0, s.cloth?.[1] ?? 0.16, s.cloth?.[0] ?? 0.9, s.gold[0], s.gold[1], s.steel?.[0] ?? 1, s.steel?.[1] ?? 0.2, s.glow || 1, s.back ?? 0.06, s.pattern || 1, s.light ?? 0.16, 0, 0, s.rise ?? 0.03, s.pale, 0] : [s.D, s.k, s.floor, s.puff, s.gold[0], s.gold[1], s.second[0], s.second[1], s.second[2], s.glow, s.deep, s.ring, s.split, s.rise ?? 0.045, s.pale, s.lip]);
   gl.uniform4fv(u('uDisc'), four(s.discs.map((d) => [d.x / ONE, -d.y / ONE / ct, d.r / ONE, d.z || 0]), 6)), gl.uniform4fv(u('uDiscK'), four(s.discs.map((d) => [d.k, d.D || s.D, d.floor ? 1 : 0, d.floor || 0]), 6));
   gl.uniform4fv(u('uGem'), four(s.gems.map(([x, y, a, b]) => [x / ONE, -y / ONE / ct, a / ONE, b / ONE / ct]), 10)), gl.uniform1i(u('uGems'), s.gems.length);
-  gl.uniform3f(u('uTint'), ...s.tint), gl.uniform3f(u('uTint2'), ...(s.tint2 || s.tint)), gl.uniform3f(u('uHot'), ...s.hot);
+  gl.uniform3f(u('uTint'), ...s.tint), gl.uniform3f(u('uTint2'), ...(s.tint2 || s.tint)), gl.uniform3f(u('uHot'), ...s.hot), gl.uniform3f(u('uRim'), ...s.rim);
   gl.activeTexture(gl.TEXTURE2), gl.bindTexture(gl.TEXTURE_2D, shape), gl.uniform1i(u('uS'), 2), gl.activeTexture(gl.TEXTURE0);
   gl.viewport(0, 0, w, h), gl.enable(gl.BLEND), gl.blendFunc(gl.ONE, gl.ONE), gl.enable(gl.SCISSOR_TEST);
   const T = 360, one = new Float32Array(4);
@@ -163,11 +163,12 @@ function shrink(c, w, h) {
   while (c.width > w) { const n = canvas(Math.max(w, Math.ceil(c.width / 2)), Math.max(h, Math.ceil(c.height / 2))), g = n.getContext('2d'); (g.imageSmoothingQuality = 'high'), g.drawImage(c, 0, 0, n.width, n.height), (c = n); }
   return c;
 }
-/** SHEETS 의 한 장을 굽는다: 여러 부품을 격자로 모은다. quick 이면 크기를 줄여 훑어본다 */
+/** SHEETS 의 한 장을 굽는다: 여러 부품을 격자로 모은다. stack 이면 그 수만큼 한자리에 그림자를 드리우며 포갠다. quick 이면 크기를 줄여 훑어본다 */
 async function sheet(file, spp = 160, quick = 1) {
-  const S = SHEETS[file], list = S.parts, cols = S.cols || list.length, first = PARTS[list[0]], [w, h] = quick < 1 ? [Math.round(first.w * (first.px || 2) * quick), Math.round(first.h * (first.px || 2) * quick)] : S.cell || [first.w * (first.px || 2), first.h * (first.px || 2)];
-  const c = canvas(w * cols, h * Math.ceil(list.length / cols)), g = c.getContext('2d');
-  for (let i = 0; i < list.length; i++) g.drawImage(shrink(await bake(list[i], spp, quick), w, h), (i % cols) * w, Math.floor(i / cols) * h);
+  const S = SHEETS[file], list = S.parts, lay = S.stack || 1, made = {}, cols = S.cols || (S.stack ? 1 : list.length), first = PARTS[list[0]], [w, h] = quick < 1 ? [Math.round(first.w * (first.px || 2) * quick), Math.round(first.h * (first.px || 2) * quick)] : S.cell || [first.w * (first.px || 2), first.h * (first.px || 2)];
+  const c = canvas(w * cols, h * Math.ceil(list.length / lay / cols)), g = c.getContext('2d'), px = (first.px || 2) * quick;
+  if (S.stack) (g.shadowColor = 'rgba(4, 1, 14, .85)'), (g.shadowBlur = 4 * px), (g.shadowOffsetY = 1.6 * px);
+  for (let i = 0; i < list.length; i++) { const n = Math.floor(i / lay); g.drawImage((made[list[i]] ||= shrink(await bake(list[i], spp, quick), w, h)), (n % cols) * w, Math.floor(n / cols) * h); }
   (c.id = file), (c.style.cssText = 'margin:8px;max-width:98vw'), document.querySelector('#' + file)?.remove(), document.body.append(c);
   return c;
 }

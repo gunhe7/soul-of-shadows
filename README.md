@@ -73,7 +73,7 @@
 
 ## 온라인 대전
 
-플레이를 누르고 빠른 대전을 고르면 지금 접속한 다른 사람과 이어지고, 친구와 대전을 고르면 방 번호로 만납니다. 두 사람의 브라우저가 직접 이어집니다(PeerJS). 연결을 맺을 때만 PeerJS의 공개 중계 서버를 씁니다. 방을 만든 쪽이 대전을 계산하고, 상대에게는 그 사람이 볼 수 있는 것만 보냅니다.
+플레이를 누르고 빠른 대전을 고르면 지금 접속한 다른 사람과 이어지고, 친구와 대전을 고르면 방 번호로 만납니다. 두 사람의 컴퓨터가 직접 이어집니다(WebRTC). 연결을 맺을 때만 PeerJS의 공개 서버를 씁니다. 공유기나 방화벽 때문에 바로 이을 수 없는 곳에서는 만나지 못할 수 있습니다. 방을 만든 쪽이 대전을 계산하고, 상대에게는 그 사람이 볼 수 있는 것만 보냅니다.
 
 ## 경쟁전
 
@@ -108,7 +108,8 @@
 | `js/cloud.js`, `js/friends.js`, `js/social.js` | 계정과 고유 코드, 친구의 접속과 신청, 친구 화면 |
 | `js/rank.js`, `js/ladder.js`, `js/ranked.js` | 경쟁전의 점수 계산, 서버에 적기, 화면 |
 | `js/app.js`, `sw.js`, `manifest.webmanifest` | 앱 설치와 인터넷 없이 열기 |
-| `tools/app/` | 윈도우 설치 파일을 만드는 도구. 창은 마이크로소프트의 WebView2로 띄웁니다 |
+| `native/` | 윈도우 프로그램. 아래의 "윈도우 프로그램"에 적었습니다 |
+| `tools/app/` | 윈도우 설치 파일을 만드는 도구 |
 | `tools/`의 나머지 | 유닛, 화면 부품, 상점, 구슬 그림, 효과음을 만드는 도구. 게임에는 들어가지 않습니다 |
 
 유닛이나 몬스터의 모양(`js/heroes.js`, `js/beasts.js`)을 고친 뒤에는 가벼운 모양도 다시 굽습니다.
@@ -131,12 +132,31 @@ node tools\desk\build.mjs '<zig.exe 경로>'
 node tools/stamp.mjs
 ```
 
-## 윈도우 설치 파일
+## 윈도우 프로그램
 
-`dist\SoulOfShadows-Setup.exe` 하나로 만들어집니다. 윈도우에 들어 있는 컴파일러를 쓰므로 따로 설치할 것은 없습니다. 만든 파일은 깃허브의 릴리스에 올립니다. 게임만 고쳤을 때는 다시 만들지 않아도 됩니다. 설치한 프로그램이 켜질 때 바뀐 파일을 받습니다.
+`native/`는 웹 게임을 C++로 옮긴 것입니다. 3D는 OpenGL, 글자와 메뉴는 Direct2D, 소리는 WASAPI로 내고, 온라인은 WebRTC를 직접 만들어 씁니다. 바깥 라이브러리는 없습니다. 규칙, 그림, 메뉴, 소리의 원본은 여전히 웹 게임입니다.
+
+| 폴더 | 하는 일 |
+| --- | --- |
+| `native/src` | 게임. `sim`, `rift`, `post`, `skills`, `ai`, `map`은 같은 이름의 js를 그대로 옮긴 규칙이고, `dom`, `css`, `flow`, `draw`는 `index.html`과 `css/`를 읽어 메뉴를 그리는 부분입니다 |
+| `native/tools` | `pack.mjs`는 크롬으로 웹 게임의 모양, 그림, 소리를 구워 `native/build/game.pak`에 담습니다. `build.mjs`는 Zig 0.17로 컴파일합니다 |
+| `native/test` | 규칙, 장면, 소리가 웹 게임과 같은지 견주고 온라인을 시험합니다 |
+
+웹 게임을 고쳤으면 다시 굽고 견줍니다. `js/`의 규칙이나 화면을 고쳤으면 같은 이름의 cpp도 고쳐야 합니다.
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File tools\app\build.ps1 -Version 1.0.0
+node native/tools/pack.mjs
+node native/tools/build.mjs game trace view sound play
+node native/test/rules.mjs
+node native/test/view.mjs
+node native/test/sound.mjs
+node native/test/net.mjs
+```
+
+설치 파일은 `dist\SoulOfShadows-Setup.exe` 하나로 만들어집니다. 버전은 `native/src/care.cpp`의 `VERSION`에 적습니다. 만들어진 `SoulOfShadows.exe`, `game.pak`, 설치 파일을 깃허브의 릴리스에 올리고 `app.json`을 저장소에 넣으면, 이미 설치한 프로그램도 새 버전을 받습니다.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\app\build.ps1
 ```
 
 ## 효과음

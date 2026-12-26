@@ -210,6 +210,7 @@ void insert(El &e, const string &s, bool making) { // 고른 곳을 s 로 바꾼
   if (const int cap = atoi(e.attr("maxlength").c_str()); cap > 0) while (!put.empty() && units(e.value) - units(string_view(e.value).substr(a, b - a)) + units(put) > (size_t)cap) { size_t i = put.size() - 1; while (i && ((u8)put[i] & 0xC0) == 0x80) i--; put.resize(i); }
   e.value = e.value.substr(0, a) + put + e.value.substr(b), doc.pickA = doc.pickB = a + (int)put.size();
   if (making && !put.empty()) made = {a, a + (int)put.size()}; else made = {-1, -1};
+  if (e.f().fitText) e.fresh = true, e.stir(), settle(); // 글을 따라 넓어지는 칸
   showCaret(e);
   Event ev = event("input");
   fire(&e, ev);
@@ -238,7 +239,7 @@ void focus(El *e, bool ring) {
   tell(*e, "focus");
 }
 void pickAll(El &e) { focus(&e), doc.pickA = 0, doc.pickB = (int)e.value.size(), e.paint(); }
-void put(El &e, string_view v) { if (e.value == v) return; e.value = v; if (doc.focus == &e) doc.pickA = doc.pickB = (int)e.value.size(), made = {-1, -1}; e.scroll = 0, e.touch(), e.paint(); }
+void put(El &e, string_view v) { if (e.value == v) return; e.value = v; if (doc.focus == &e) doc.pickA = doc.pickB = (int)e.value.size(), made = {-1, -1}; e.scroll = 0, e.fresh = true, e.stir(), e.paint(); }
 
 void moved(double x, double y, double dx, double dy) {
   M.x = x, M.y = y, M.in = true;

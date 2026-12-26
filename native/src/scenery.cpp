@@ -332,11 +332,22 @@ void riftSign(const Seen &v) {
 }
 } // namespace
 
+static bool early = false;
+void ready() { early = true; }
 void overlay(const Seen &v, const More &more, double dt) {
   if (!vials) vials = picture("assets/ui/vials.webp"), studs = picture("assets/ui/studs.webp");
   g = N.g, w = R::viewW, h = R::viewH, z = clampd(h / 900, 0.72, 1.35);
   const double r = min(ratio, 2.0);
   g->size((int)jround(w * r), (int)jround(h * r), r);
+  if (early) { // 싸움에서 처음 쓰는 글자와 그림은 만드는 데 오래 걸리므로, 불러오는 막 뒤에서 한 번씩 그려 둔다
+    early = false, g->globalAlpha = 0.01;
+    for (int n = (int)(8 * z); n < 46 * z; n++) text("0123456789", w * 0.4, h * 0.5, n / z, "#fff", 900);
+    for (int i = 0; i < 6; i++) bar(w * 0.4, h * 0.5, 54 * z, 5.5 * z, 0.5, 0.7, i, 0.2);
+    for (int i = 0; i < 6; i++) mark(i, w * 0.4, h * 0.5, z);
+    edge(0, 0, 33, "#d3a2ff", "#1a0730"), g->beginPath(), g->arc(w * 0.4, h * 0.5, 9, -1, 2), g->fill(), g->stroke();
+    for (const char *q : {"빙결", "기절", "속박", "봉인"}) text(q, w * 0.4, h * 0.5, 12, "#fff");
+    g->globalAlpha = 1;
+  }
   if (more.bare || N.cine) return;
   constexpr int GOLD_ROW = 1;
   const int TC[3] = {N.me ? 3 : 2, N.me ? 2 : 3, 4}, mine = v.me.fly <= 0 ? N.me * TEAM + v.me.sel : -1;

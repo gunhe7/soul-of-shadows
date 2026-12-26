@@ -134,28 +134,32 @@ void Board::fillText(const string &s, double x, double y) {
   const auto b = brush(fillStyle);
   Ui::glyphs(c.get(), *run, p.x, p.y, b.get());
 }
-void Board::strokeText(const string &s, double x, double y) { // 같은 글은 윤곽을 한 번만 만든다
-  struct Made { std::shared_ptr<const Ui::Shaped> run; Ref<ID2D1GeometryRealization> g; };
-  static std::unordered_map<string, Made> kept;
-  static Ref<ID2D1DeviceContext1> c1;
-  if (!c1) { Ref<ID2D1DeviceContext> q = Draw::context(); q->QueryInterface(__uuidof(ID2D1DeviceContext1), (void **)c1.out()); }
-  std::shared_ptr<const Ui::Shaped> run;
-  const D2D1_POINT_2F p = place(s, x, y, run);
-  char key[64];
-  const float k = std::max(0.1f, M._22);
-  snprintf(key, sizeof key, "%p %g %g %d", (const void *)run.get(), lineWidth, k, roundJoin);
-  if (kept.size() > 900) kept.clear();
-  auto [at, fresh] = kept.try_emplace(key);
-  if (fresh) {
-    at->second.run = run;
-    const auto all = run->runs.empty() ? Ref<ID2D1Geometry>() : Ui::outline(*run);
-    if (all && c1) c1->CreateStrokedGeometryRealization(all.get(), 0.1f / k, (float)lineWidth, pen(), at->second.g.out());
-  }
-  if (!at->second.g) return;
+void Board::strokeText(const string &s, double x, double y) { // 글자마다 윤곽을 한 번만 만든다. 커지고 작아지는 숫자도 만들어 둔 글자로 쓴다
+  struct Key { IDWriteFontFace *face; u32 glyph; float em, wide, k; bool round; bool operator==(const Key &) const = default; };
+  struct Mix { size_t operator()(const Key &q) const { return std::hash<const void *>()(q.face) ^ (size_t)q.glyph * 2654435761u ^ std::hash<float>()(q.em) * 31 ^ std::hash<float>()(q.wide) * 131 ^ std::hash<float>()(q.k) * 7 ^ (size_t)q.round; } };
+  static std::unordered_map<Key, Ref<ID2D1GeometryRealization>, Mix> kept;
   Ref<ID2D1DeviceContext1> d;
   c->QueryInterface(__uuidof(ID2D1DeviceContext1), (void **)d.out());
   if (!d) return;
-  d->SetTransform(Matrix3x2F::Translation(p.x, p.y) * M), d->DrawGeometryRealization(at->second.g.get(), brush(strokeStyle).get()), d->SetTransform(M);
+  std::shared_ptr<const Ui::Shaped> run;
+  const D2D1_POINT_2F p = place(s, x, y, run);
+  const float k = std::max(0.1f, M._22);
+  const auto b = brush(strokeStyle);
+  if (kept.size() > 3000) kept.clear();
+  for (const auto &r : run->runs) {
+    float at = p.x + r.x;
+    for (size_t i = 0; i < r.g.size(); i++) {
+      auto [q, fresh] = kept.try_emplace(Key{r.face, r.g[i], r.em, (float)lineWidth, k, roundJoin});
+      if (fresh) {
+        Ui::Shaped one;
+        one.runs.push_back({r.face, r.em, 0, {r.g[i]}, {0}, {{0, 0}}});
+        d->CreateStrokedGeometryRealization(Ui::outline(one).get(), 0.1f / k, (float)lineWidth, pen(), q->second.out());
+      }
+      if (q->second) d->SetTransform(Matrix3x2F::Translation(at + r.off[i].advanceOffset, p.y - r.off[i].ascenderOffset) * M), d->DrawGeometryRealization(q->second.get(), b.get());
+      at += r.adv[i];
+    }
+  }
+  d->SetTransform(M);
 }
 
 // ------------------------------------------------ 그림

@@ -3,6 +3,7 @@
 #include "game.hpp"
 #include "panel.hpp"
 #include "peer.hpp"
+#include "play.hpp"
 #include "render.hpp"
 #include "web.hpp"
 #include "window.hpp"
@@ -214,7 +215,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM l) {
 // ------------------------------------------------ 모니터의 박자
 // 프레임 제한 '자동': 모니터 신호 n 번에 한 장을 그린다(n = 4/3 이면 네 번에 세 장). 그래픽 장치를 꽉 채워 돌리면 조금만 무거워져도 끊기므로, 대전은 1초에 165장, 홈은 125장까지만 그린다.
 // 그래도 밀리면 한 단계 늦추고, 한동안 밀리지 않으면 다시 당겨 본다. 당겼다가 곧 밀리면 다음에는 두 배 오래 기다린다
-static struct { const void *at = nullptr; double n = 1, tick = 17; vector<double> gaps; double was = 0, drawn = 0, phase = 0, sum = 0; int count = 0; double late = 0; int bad = 0; double calm = 0, hold = 12000, tried = 0; } beat;
+static struct { const void *at = nullptr; bool prep = false; double n = 1, tick = 17; vector<double> gaps; double was = 0, drawn = 0, phase = 0, sum = 0; int count = 0; double late = 0; int bad = 0; double calm = 0, hold = 12000, tried = 0; } beat;
 static Ref<IDXGIOutput> screen;
 static double period = 16; // 모니터가 스스로 밝힌 주기 (ms)
 static void findScreen() {
@@ -260,7 +261,8 @@ static void findBeat() {
 static bool onBeat(double t) {
   const double gap = t - beat.was;
   auto list = paces();
-  if (beat.at != App::fighting()) beat.at = App::fighting(), beat.n = list[0], beat.sum = 0, beat.count = 0, beat.late = 0, beat.bad = 0, beat.calm = 0, beat.hold = 12000, beat.tried = 0; // 홈과 대전은 무게가 다르므로 새로 고른다
+  const bool prep = App::match && App::match->v && App::match->v->ph == "prep";
+  if (beat.at != App::fighting() || beat.prep != prep) beat.at = App::fighting(), beat.prep = prep, beat.n = list[0], beat.sum = 0, beat.count = 0, beat.late = 0, beat.bad = 0, beat.calm = 0, beat.hold = 12000, beat.tried = 0; // 홈, 준비, 대전은 무게가 다르므로 새로 고른다
   beat.was = t;
   if (gap > 1 && gap < 60 && (beat.gaps.push_back(gap), beat.gaps.size() >= 90)) { // 매번 그리면서 밀리는 동안에는 주기가 실제보다 길게 재어지므로, 짧아졌을 때만 믿는다
     std::sort(beat.gaps.begin(), beat.gaps.end());
@@ -275,7 +277,8 @@ static bool onBeat(double t) {
   if (beat.phase < beat.n - 0.01) return false;
   beat.phase = std::min(beat.phase - beat.n, 1.0), beat.drawn = t;
   if (ms > 90) return true; // 화면을 옮기거나 창이 가려졌던 것
-  beat.sum += ms, beat.count++, beat.late += ms > ceil(beat.n - 0.01) * tick + std::max(4.0, tick * 0.6) ? ms : 0;
+  const double cost = std::min(ms, 3 * beat.n * tick); // 한 번 길게 멈춘 것은 장면 수를 낮춘다고 나아지지 않으므로 조금만 친다
+  beat.sum += cost, beat.count++, beat.late += ms > ceil(beat.n - 0.01) * tick + std::max(4.0, tick * 0.6) ? cost : 0;
   if (beat.sum < 1000) return true;
   const double bad = std::max(beat.late / beat.sum, 0.9 - beat.count * beat.n * tick / beat.sum); // 늦은 장면이 차지한 몫과, 그리지 못한 장면의 몫 가운데 큰 것
   beat.bad = bad > 0.12 ? beat.bad + 1 : 0; // 한 번 버벅인 것은 넘기고, 이어서 밀릴 때만 늦춘다

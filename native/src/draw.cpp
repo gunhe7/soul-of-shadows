@@ -255,18 +255,23 @@ Sheet lend(int w, int h) { // 64 점씩 올림해 다시 쓰기 쉽게
   s.c->SetTarget(s.b.get());
   return s;
 }
-void back(Sheet s) { spare.push_back(std::move(s)); if (spare.size() > 24) spare.erase(spare.begin()); }
+void back(Sheet s) {
+  spare.push_back(std::move(s));
+  size_t n = 0, from = spare.size();
+  while (from && (n += (size_t)spare[from - 1].w * spare[from - 1].h * 4) < 48u << 20 && spare.size() - from < 16) from--;
+  spare.erase(spare.begin(), spare.begin() + std::min(from, spare.size() - 1));
+}
 
 /** 한 번 만든 그림자를 간직한다. 오래 안 쓴 것부터 버린다 */
 struct Kept { string key; Ref<ID2D1Bitmap1> b; float x, y; size_t bytes; };
 std::list<Kept> shades;
 std::unordered_map<string, std::list<Kept>::iterator> shadeAt;
-size_t shadeBytes = 0;
+size_t shadeBytes = 0; // 작은 그림도 그래픽 메모리는 64KB 씩 차지한다
 const Kept *shade(const string &key) { const auto f = shadeAt.find(key); if (f == shadeAt.end()) return nullptr; shades.splice(shades.begin(), shades, f->second); return &*f->second; }
 const Kept *keep(string key, Ref<ID2D1Bitmap1> b, float x, float y) {
   const auto s = b->GetPixelSize();
-  shades.push_front({key, std::move(b), x, y, (size_t)s.width * s.height * 4}), shadeAt[std::move(key)] = shades.begin(), shadeBytes += shades.front().bytes;
-  while (shadeBytes > 96u << 20 && shades.size() > 1) shadeBytes -= shades.back().bytes, shadeAt.erase(shades.back().key), shades.pop_back();
+  shades.push_front({key, std::move(b), x, y, ((size_t)s.width * s.height * 4 + 0xFFFF) & ~(size_t)0xFFFF}), shadeAt[std::move(key)] = shades.begin(), shadeBytes += shades.front().bytes;
+  while (shadeBytes > 48u << 20 && shades.size() > 1) shadeBytes -= shades.back().bytes, shadeAt.erase(shades.back().key), shades.pop_back();
   return &shades.front();
 }
 
@@ -325,7 +330,13 @@ struct Painter {
   Ref<ID2D1Brush> gradient(const Image &g, const Rect &t) {
     double lo, hi;
     Ref<ID2D1GradientStopCollection1> sc;
-    const auto collect = [&](vector<D2D1_GRADIENT_STOP> &v) { c->CreateGradientStopCollection(v.data(), (UINT32)v.size(), D2D1_COLOR_SPACE_SRGB, D2D1_COLOR_SPACE_SRGB, D2D1_BUFFER_PRECISION_8BPC_UNORM, D2D1_EXTEND_MODE_CLAMP, D2D1_COLOR_INTERPOLATION_MODE_PREMULTIPLIED, sc.out()); };
+    static std::unordered_map<string, Ref<ID2D1GradientStopCollection1>> kept; // 같은 색들은 한 번만 만든다
+    const auto collect = [&](vector<D2D1_GRADIENT_STOP> &v) {
+      if (kept.size() > 800) kept.clear();
+      auto [at, fresh] = kept.try_emplace(string((const char *)v.data(), v.size() * sizeof v[0]));
+      if (fresh) c->CreateGradientStopCollection(v.data(), (UINT32)v.size(), D2D1_COLOR_SPACE_SRGB, D2D1_COLOR_SPACE_SRGB, D2D1_BUFFER_PRECISION_8BPC_UNORM, D2D1_EXTEND_MODE_CLAMP, D2D1_COLOR_INTERPOLATION_MODE_PREMULTIPLIED, at->second.out());
+      sc = at->second;
+    };
     if (g.k == Image::Linear) {
       double dx, dy;
       if (g.side) { // 귀퉁이로 가는 것은 맞은편 귀퉁이와 나란한 선이 가운데를 지난다

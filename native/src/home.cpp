@@ -695,7 +695,7 @@ static Later<void> warm() {
   Sim s(Json::array({"영혼", "영혼"}), [] { return dice(); });
   Seen v = Seen::of(s.view(0));
   El *load = $("#load");
-  load->style("opacity", "0.99"), hallTick(0.016), Prep::open(v, [](Json) {}, 0), $("#count")->hide(false), setText($("#count"), "3");
+  load->style("opacity", "0.99"), View::ready(), hallTick(0.016), Prep::open(v, [](Json) {}, 0), $("#count")->hide(false), setText($("#count"), "3");
   co_await wait(60);
   v.ph = "fight", v.c = 1;
   const string names[2] = {"영혼", "영혼"};

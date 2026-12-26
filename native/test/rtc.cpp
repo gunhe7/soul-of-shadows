@@ -41,6 +41,7 @@ int main(int n, char **) {
   int argc;
   wchar_t **argv = CommandLineToArgvW(GetCommandLineW(), &argc);
   const auto on = [&](const wchar_t *name) { for (int i = 1; i < argc; i++) if (!wcscmp(argv[i], name)) return true; return n < 2; };
+  const Net::Helpers real = Net::helpers;
   Net::helpers = {};
   Net::helpers.only = true;
   if (const char *t = getenv("TURN")) Net::helpers = {getenv("STUN") ? getenv("STUN") : t, {t}, "peerjs", "peerjsp", true};
@@ -97,6 +98,15 @@ int main(int n, char **) {
     is(t.up(), "중계 서버로 이어진다", t.a.ice);
     for (const Json &c : t.a.cands) printf("    %s\n", c["candidate"].str.c_str());
     if (t.a.open) talk(t, 500, 0, "차례대로 온다");
+  }
+  if (n > 1 && on(L"진짜")) { // 게임이 실제로 쓰는 서버들에서 주소를 얻어 본다. 주소는 적지 않고 종류만 센다
+    puts("— 진짜"), Net::helpers = real;
+    Two t;
+    const auto kinds = [&] { std::map<string, int> k; for (const Json &c : t.a.cands) { const string &s = c["candidate"].str; const size_t i = s.find(" typ ") + 5; k[s.substr(i, s.find(' ', i) - i) + (s.find(':', 20) != string::npos ? "6" : "4")]++; } return k; };
+    wait([&] { const auto k = kinds(); return k.contains("srflx4") && k.contains("relay4"); }, 9000);
+    string all;
+    for (const auto &[k, c] : kinds()) all += cat(k, " ", c, "개 ");
+    is(kinds().contains("srflx4"), "밖에서 보이는 주소를 얻는다", all), is(kinds().contains("relay4"), "중계 자리를 얻는다"), is(t.up(), "이어진다");
   }
   if (on(L"망가진")) {
     puts("— 망가진");

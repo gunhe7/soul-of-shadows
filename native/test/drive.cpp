@@ -123,6 +123,28 @@ static void step(double now) {
     }
     else if (op == "pulse") { double n, t, g; pulse(n, t, g), say("박자 %.2f x %.2fms, 방금 %.2fms\n", n, t, g); }
     else if (op == "gl") say("GL 오류 %x\n", glGetError());
+    else if (op == "rich" && App::match && App::match->sim) App::match->sim->side[App::match->p].gold += atof(a.c_str()); // 금화를 준다
+    else if (op == "orb" && App::match && App::match->sim) { int k = 0, l = 1; sscanf(a.c_str(), "%d %d", &k, &l), App::match->sim->side[App::match->p].bag.push_back({k, l}); } // 구슬을 준다
+    else if (op == "fate" && App::match && App::match->sim) App::match->sim->fate.at = 0.2; // 운명의 원판을 곧 돌린다
+    else if (op == "end" && App::match && App::match->sim) { // 0 = 이긴다, 1 = 진다
+      Sim &q = *App::match->sim;
+      const int p = a == "1" ? App::match->p : 1 - App::match->p;
+      for (Ent &e : q.towers) if (e.p == p && !e.core) e.alive = false, e.hp = 0;
+      for (Ent &e : q.towers) if (e.p == p && e.core) say("본대 %d\n", (int)q.hurt(e, 1e9, nullptr, "test", {}));
+    }
+    else if (op == "size") { int w = 0, h = 0; sscanf(a.c_str(), "%dx%d", &w, &h), SetWindowPos(Window::hwnd, nullptr, 0, 0, w, h, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE); }
+    else if (op == "ime") { std::wstring w(MultiByteToWideChar(CP_UTF8, 0, a.c_str(), -1, nullptr, 0), 0); MultiByteToWideChar(CP_UTF8, 0, a.c_str(), -1, w.data(), (int)w.size()), w.pop_back(), Ui::composed(w); } // 한글을 짓는 중
+    else if (op == "warp" && App::match && App::match->sim) { for (int i = 0, n = (int)(atof(a.c_str()) * 30); i < n; i++) App::match->sim->step(1 / 30.0); App::match->sim->drain(); } // 시간을 건너뛴다
+    else if (op == "cap") App::gfx.cap = atoi(a.c_str());
+    else if (op == "join" && App::match && App::match->sim) { // 상대 유닛이 가장 많이 모인 곳으로 간다. 죽지 않게 체력도 채운다
+      Sim &q = *App::match->sim;
+      Ent &me = q.units[App::match->p * TEAM + q.side[App::match->p].sel];
+      const Ent *to = nullptr;
+      int most = -1;
+      for (const Ent &e : q.units) if (e.p != me.p && e.alive) { int n = 0; for (const Ent &o : q.units) n += o.alive && std::hypot(o.x - e.x, o.z - e.z) < 22; for (const Ent *o : q.minions) n += std::hypot(o->x - e.x, o->z - e.z) < 22; if (n > most) most = n, to = &e; }
+      if (to && me.alive) me.x = to->x - 5, me.z = to->z, me.hp = me.max = 90000;
+      say("둘레 %d\n", most);
+    }
     else if (op == "quit") { say("끝\n"); ExitProcess(0); }
   }
 }

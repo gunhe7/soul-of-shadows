@@ -24,6 +24,7 @@ void reset(int p, bool keep = false);
 void hear(const Json &e);
 void frame(const SeenP &v, double dt, const More &more = {});
 void home(double dt, const Hall &h);
+void ready(); // 다음 장면에서 자주 쓸 글자를 미리 만들어 둔다
 /** 홈에서 다른 유닛을 고르면 영혼이 그리로 날아간다 */
 void moveTo(int a, int b);
 int pickAt(double px, double py);

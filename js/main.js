@@ -1028,7 +1028,8 @@ const App = (() => {
     if (beat.phase < beat.n - 0.01) return false;
     beat.phase = Math.min(beat.phase - beat.n, 1), (beat.drawn = t);
     if (ms > 90) return true; // 화면을 옮기거나 창이 가려졌던 것
-    beat.sum += ms, beat.count++, (beat.late += ms > Math.ceil(beat.n - 0.01) * tick + Math.max(4, tick * 0.6) ? ms : 0);
+    const cost = Math.min(ms, 3 * beat.n * tick); // 한 번 길게 멈춘 것은 장면 수를 낮춘다고 나아지지 않으므로 조금만 친다
+  beat.sum += cost, beat.count++, (beat.late += ms > Math.ceil(beat.n - 0.01) * tick + Math.max(4, tick * 0.6) ? cost : 0);
     if (beat.sum < 1000) return true;
     const bad = Math.max(beat.late / beat.sum, 0.9 - (beat.count * beat.n * tick) / beat.sum), i = list.indexOf(beat.n); // 늦은 장면이 차지한 몫과, 그리지 못한 장면의 몫(주기를 잰 값이 조금 틀릴 수 있어 1할은 봐준다) 가운데 큰 것
     beat.bad = bad > 0.12 ? beat.bad + 1 : 0; // 한 번 버벅인 것은 넘기고, 이어서 밀릴 때만 늦춘다

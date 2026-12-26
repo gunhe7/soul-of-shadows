@@ -1,0 +1,14 @@
+// 창 하나와 그 안의 OpenGL
+#pragma once
+#include "gl.hpp"
+
+namespace Window {
+extern HWND hwnd;
+extern HDC dc;
+extern HGLRC gl;
+/** 창을 만들고 OpenGL 4.3 을 붙인다. show 가 거짓이면 보이지 않는 창 (시험용) */
+void open(const wchar_t *title, int w, int h, bool show, WNDPROC proc);
+void present();
+/** 화면이 바뀌는 때에 맞출지. 0 이면 기다리지 않는다 */
+void vsync(int n);
+} // namespace Window

@@ -1,0 +1,59 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>C++ 게임의 꾸러미 굽기</title>
+<link rel="stylesheet" href="/css/style.css" />
+<canvas id="c" width="16" height="16"></canvas>
+<script>
+  // 게임의 js 를 그대로 불러 모양과 셰이더와 그림을 만든 뒤, 하나씩 pack.mjs 로 보낸다
+  const post = (name, body) => fetch('/pack/' + encodeURIComponent(name), { method: 'POST', body }).then((r) => { if (!r.ok) throw new Error(name); });
+  const load = (src) => new Promise((ok, no) => document.head.append(Object.assign(document.createElement('script'), { src, onload: ok, onerror: no })));
+  const text = (u) => fetch(u, { cache: 'no-store' }).then((r) => r.text());
+  const run = (code) => { const s = document.createElement('script'); s.textContent = code; document.head.append(s); };
+  (async () => {
+    for (const f of ['util', 'map', 'mesh', 'arena', 'decor', 'shaders', 'heroglsl', 'heroes', 'motion', 'beasts', 'lods', 'beastmotion', 'orbart', 'orbtex', 'skills', 'sim', 'rift', 'post', 'fate', 'fatetex', 'engrave', 'wheelglsl']) await load(`/js/${f}.js`);
+    // 원판의 모양은 안에 숨어 있어서, 밖으로 꺼내는 한 줄만 보탠다
+    const wheel = await text('/js/wheelart.js');
+    run(wheel.replace('return { HOLES,', 'return { shapes: { turn: buildTurn, base: buildBase, claw: buildClaw }, HOLES,'));
+    const meta = { programs: [], meshes: [], heroes: [] };
+
+    // 셰이더. 이름과 차례는 render.js 와 wheelart.js 가 컴파일하는 그대로
+    const G = WHEEL_GLSL, src = { G };
+    for (const code of [await text('/js/render.js'), wheel]) for (const [, name, vs, fs] of code.matchAll(/compile\('(\w+)', ([\w.]+), ([\w.]+)\)/g)) meta.programs.push({ name, vs: eval(vs), fs: eval(fs) });
+
+    // 맵과 물건의 모양
+    for (const [k, d] of Object.entries(buildAll())) meta.meshes.push(k), await post(`mesh/${k}.v`, d.v), await post(`mesh/${k}.i`, d.i);
+    for (const [k, f] of Object.entries(FateWheel.shapes)) { const d = f().data(); await post(`wheel/${k}.v`, d.v), await post(`wheel/${k}.i`, d.i); }
+
+    // 유닛과 몬스터. 온전한 모양 뒤에 멀리서 볼 때 쓰는 모양을 이어 붙인다 (render.js 의 hatch 와 같다)
+    const open = (z) => new Response(new Blob([b64bytes(z)]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer();
+    for (const id of [...HERO_IDS, ...BEAST_IDS]) {
+      const D = HERO_DATA[id] || BEAST_DATA[id], buf = await open(D.z), z = new Uint8Array(await open(LOD_DATA[id].z)), n = z.length / 2, ids = new Uint16Array(D.t * 3 + n), parts = [[0, D.t * 3]];
+      ids.set(new Uint16Array(buf, D.n * 20));
+      for (let i = 0, v = 0, o = D.t * 3; i < n; i++) { const q = (z[i] << 8) | z[n + i]; (v = (v + ((q >> 1) ^ -(q & 1))) & 65535), (ids[o + i] = v); }
+      for (const t of LOD_DATA[id].t) parts.push([parts.at(-1)[0] + parts.at(-1)[1], t * 3]);
+      const { z: _, ...rest } = D;
+      meta.heroes.push({ id, parts, ...rest });
+      await post(`hero/${id}.v`, new Uint8Array(buf, 0, D.n * 20)), await post(`hero/${id}.i`, ids);
+    }
+
+    // 그림. 게임이 WebGL 에 올렸을 때의 점을 그대로 읽어 낸다
+    const gl = document.querySelector('#c').getContext('webgl2');
+    const texels = async (name, pic, w, h) => {
+      const t = gl.createTexture(), f = gl.createFramebuffer(), px = new Uint8Array(w * h * 4);
+      gl.bindTexture(gl.TEXTURE_2D, t), gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, pic);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, f), gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+      gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px), gl.deleteFramebuffer(f), gl.deleteTexture(t);
+      (meta.pictures ??= {})[name] = [w, h];
+      await post(`pic/${name}`, px);
+    };
+    const image = async (src) => { const i = Object.assign(new Image(), { src }); await i.decode(); return i; };
+    const orb = await image(ORB_TEX), fate = await image(FATE_TEX);
+    await texels('orb', orb, orb.naturalWidth, orb.naturalHeight), await texels('fate', fate, fate.naturalWidth, fate.naturalHeight);
+    await Engrave.fonts();
+    await texels('tags', Engrave.tags(), 1024, 256);
+
+    Object.assign(meta, { FLOOR_MAP, ISLES, LAMPS, SHOP_ORBS: SHOP.orbs, SHOP_KEEPER: SHOP.keeper, HEROES_AT, LOD_STEP, REACH, PLACE_N, HASH_N, WHEEL_K, WHEEL_Y, WELL_R, HOLE_R, FATE_IDS: FATES.map((f) => f.id), FATE_ORBS: FATES.map((f) => FATE_ART[f.id].orb), FATE_COLS, FATE_ROWS, BONES: BONE.N });
+    await post('meta.json', JSON.stringify(meta));
+    await fetch('/done', { method: 'POST', body: 'ok' });
+  })().catch((e) => fetch('/done', { method: 'POST', body: String(e?.stack || e) }));
+</script>

@@ -68,6 +68,34 @@ const WALLS = mirror4([
   { x: -26.7, z: -24.1, hw: 0.42, hd: 1.3 }, { x: -28.5, z: -3.4, hw: 0.42, hd: 1.1 }, // 타워 대륙의 앞마당
   { x: -50.8, z: -4.6, hw: 0.42, hd: 1 }, // 본진 어귀
 ]);
+/** 미니언이 다니는 세 갈래 길. 왼쪽 본진 어귀에서 한가운데까지만 적고 오른쪽은 거울이라, 두 편이 같은 길을 마주 걸어온다. 타워와 엄폐물 곁을 비켜 간다 */
+const LANES = (() => {
+  const up = [[-57.6, -1.5], [-57.2, -5], [-52.3, -8.4], [-40, -19.6], [-31.5, -23.3], [-27.6, -27], [-23.7, -28.1], [-9.8, -30.5], [0, -30.5]];
+  const mid = [[-57.2, 0], [-41, 0], [-36, 1.2], [-32, 2.5], [-29.9, 1.25], [-24, 0.4], [-15.5, 0.6], [-9.7, 2.4], [0, 2.7]];
+  return [up, mid, up.map(([x, z]) => [x, -z])].map((half) => {
+    const pts = [...half, ...half.slice(0, -1).reverse().map(([x, z]) => [-x, z])], far = [0];
+    for (let i = 1; i < pts.length; i++) far.push(far[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+    return { pts, far, len: far.at(-1) }; // far = 처음부터 그 점까지의 거리
+  });
+})();
+/** p 편의 본진에서 길을 따라 s 만큼 간 자리와 나아가는 방향 [x, z, dx, dz] */
+function laneAt(p, lane, s) {
+  const { pts, far } = LANES[lane], d = p ? -1 : 1;
+  let i = 1;
+  while (i < pts.length - 1 && far[i] < s) i++;
+  const [x0, z0] = pts[i - 1], [x1, z1] = pts[i], L = far[i] - far[i - 1], k = clamp((s - far[i - 1]) / L);
+  return [d * mix(x0, x1, k), mix(z0, z1, k), (d * (x1 - x0)) / L, (z1 - z0) / L];
+}
+/** 길에서 (x, z) 에 가장 가까운 곳 [p 편의 본진에서 그곳까지의 거리, 길에서 벗어난 거리] */
+function laneOf(p, lane, x, z) {
+  const { pts, far } = LANES[lane], X = p ? -x : x;
+  let s = 0, off = 1e9;
+  for (let i = 1; i < pts.length; i++) {
+    const [x0, z0] = pts[i - 1], L = far[i] - far[i - 1], dx = (pts[i][0] - x0) / L, dz = (pts[i][1] - z0) / L, t = clamp((X - x0) * dx + (z - z0) * dz, 0, L), d = Math.hypot(X - x0 - dx * t, z - z0 - dz * t);
+    if (d < off) (off = d), (s = far[i - 1] + t);
+  }
+  return [s, off];
+}
 /** (x0, z0) 에서 (x1, z1) 로 곧게 나아갈 때 엄폐물에 닿는 곳까지의 비율. 닿지 않으면 2 */
 function wallAt(x0, z0, x1, z1, pad = 0.08) {
   const dx = x1 - x0, dz = z1 - z0, lx = Math.min(x0, x1) - 2, hx = Math.max(x0, x1) + 2, lz = Math.min(z0, z1) - 2, hz = Math.max(z0, z1) + 2, a = dx * dx + dz * dz, off = (o) => o.x < lx || o.x > hx || o.z < lz || o.z > hz;
@@ -105,7 +133,6 @@ class Ground {
     this.block = Ground.grid ??= Uint8Array.from({ length: NX * NZ }, (_, c) => +this.shut(Ground.cx(c % NX), Ground.cz((c / NX) | 0))); // 땅은 바뀌지 않는다: 한 번만 잰다
     this.from = new Int32Array(NX * NZ);
     this.que = new Int32Array(NX * NZ);
-    this.flows = new Map();
   }
   /** 광장이나 다리 위인지. m 만큼 안쪽이어야 한다 */
   on(x, z, m = 0) {
@@ -180,19 +207,17 @@ class Ground {
     return [Ground.cx(c % Ground.NX), Ground.cz((c / Ground.NX) | 0)];
   }
   /** s 칸에서 물이 번지듯 모든 칸의 다음 칸을 적는다. e 에 닿으면 그만둔다 */
-  spread(from, s, e = -1, dist = null) {
+  spread(from, s, e = -1) {
     const { NX, NZ } = Ground, que = this.que, block = this.block;
     from.fill(-1);
     let h = 0, t = 0;
     (que[t++] = s), (from[s] = s);
-    if (dist) dist.fill(-1), (dist[s] = 0);
     while (h < t && (e < 0 || from[e] < 0)) {
       const c = que[h++], i = c % NX, j = (c / NX) | 0;
       for (let n = 0; n < 8; n++) {
         const a = Ground.DX[n], b = Ground.DZ[n], p = i + a, q = j + b, k = q * NX + p;
         if (p < 0 || q < 0 || p >= NX || q >= NZ || from[k] >= 0 || block[k] || (a && b && (block[j * NX + p] || block[q * NX + i]))) continue;
         (from[k] = c), (que[t++] = k);
-        if (dist) dist[k] = dist[c] + (a && b ? 1.41 : 1);
       }
     }
   }
@@ -213,24 +238,6 @@ class Ground {
     }
     return best;
   }
-  /** 여럿이 같은 곳으로 갈 때 쓰는 지도. key 마다 한 번만 만든다 */
-  flow(key, gx, gz) {
-    let f = this.flows.get(key);
-    if (!f) {
-      f = { from: new Int32Array(this.from.length), dist: new Float32Array(this.from.length) };
-      this.spread(f.from, this.cell(gx, gz), -1, f.dist);
-      this.flows.set(key, f);
-    }
-    return f;
-  }
-  /** 흐름을 따라 몇 칸 앞의 자리 */
-  ahead(f, x, z, steps = 3) {
-    let c = this.cell(x, z);
-    if (f.from[c] < 0) return [x, z];
-    for (let i = 0; i < steps; i++) c = f.from[c];
-    return [Ground.cx(c % Ground.NX), Ground.cz((c / Ground.NX) | 0)];
-  }
-  far(f, x, z) { const d = f.dist[this.cell(x, z)]; return d < 0 ? 1e9 : d * Ground.S; }
 }
 Ground.S = 0.9;
 Ground.NX = Math.ceil((ARENA.hw * 2) / Ground.S);

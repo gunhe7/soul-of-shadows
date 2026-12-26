@@ -265,9 +265,9 @@ const Brain = {
 
   /** 길의 앞자리: 가장 앞선 아군 미니언의 뒤(back)만큼. 미니언이 없으면 내 타워 곁 */
   front(S, u, lane, back) {
-    const dir = u.p ? -1 : 1, f = S.flow(u.p, lane), off = (u.slot % 3) - 1;
-    let m = null, bd = 1e8;
-    for (const q of S.minions) if (q.p === u.p && q.lane === lane && q.type !== 3) { const d = S.g.far(f, q.x, q.z); if (d < bd) (bd = d), (m = q); }
+    const dir = u.p ? -1 : 1, off = (u.slot % 3) - 1;
+    let m = null, most = -1;
+    for (const q of S.minions) if (q.p === u.p && q.lane === lane && q.type !== 3) { const [s] = laneOf(u.p, lane, q.x, q.z); if (s > most) (most = s), (m = q); }
     if (m && Math.abs(m.x) < HOME_X - 11) return S.g.slide(m.x, m.z, m.x - Math.sin(m.yaw) * back + Math.cos(m.yaw) * off * 0.9, m.z - Math.cos(m.yaw) * back - Math.sin(m.yaw) * off * 0.9);
     const t = S.towers.find((q) => q.p === u.p && q.lane === lane);
     if (t.alive) return S.g.free(t.x + dir * (2.6 - back * 0.4), t.z + off * 1.7);

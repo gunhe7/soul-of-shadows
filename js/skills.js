@@ -65,7 +65,7 @@ function skillVal(id, k, l, power) {
 /** 영혼의 주문: 유닛이 아니라 영혼이 지니고 다닌다 */
 const SPELLS = [
   { id: 'heal', name: '회복', cd: 130, r: 7, own: 0.25, ally: 0.12, text: '내 유닛은 체력의 25%, 가까운 아군은 12%를 바로 되찾고 잠시 빨라집니다' },
-  { id: 'flash', name: '점멸', cd: 150, range: 4.6, text: '마우스 쪽으로 짧게 순간이동합니다. 엄폐물도 넘습니다' },
+  { id: 'flash', name: '점멸', cd: 150, range: 4.6, text: '누르고 있는 이동 키 쪽으로 짧게 순간이동합니다. 서 있으면 바라보는 쪽으로 갑니다. 엄폐물도 넘습니다' },
   { id: 'rally', name: '집합', cd: 360, t: 20, text: '흩어진 아군 유닛 넷이 하던 일을 멈추고 내게 달려와 20초 동안 곁에서 함께 싸웁니다' },
 ];
 const SPELL = Object.fromEntries(SPELLS.map((q, i) => [q.id, i]));

@@ -31,7 +31,7 @@ const App = (() => {
   function fire(k) {
     (aim = null), push({ t: 'cast', k, ...ground() });
   }
-  const spell = (i) => playing() && unit()?.alive && push({ t: 'spell', i, ...ground() });
+  const spell = (i) => playing() && unit()?.alive && (walk(true), push({ t: 'spell', i })); // 점멸은 걷는 쪽으로 가므로, 방금 누른 이동 키부터 알린다
   const NO_KEYS = ['Tab', 'Space', 'AltLeft']; // 게임이 쓰지 않아도 브라우저에 넘기지 않는 키
   addEventListener('keydown', (e) => {
     Sound.unlock();

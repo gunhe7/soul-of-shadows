@@ -368,13 +368,15 @@ class Sim {
     const K = MINION[type], d = p ? 1 : -1, n = this.wave - 1, g = 1 + 0.032 * n + 0.0012 * Math.max(0, n - 26) ** 2;
     // 상대의 바깥 타워가 무너진 길에서는 더 힘차게 민다
     const free = !this.towers.find((t) => t.p !== p && t.lane === lane).alive ? 1.25 : 1;
-    const hp = Math.round(K.hp * g * free);
-    this.minions.push({ id: this.mid++, p, lane, type, r: K.r, rich, x: d * (HOME_X - 3.6 + this.rng() * 0.6), z: (lane - 1) * 3 + this.rng() * 0.8 - 0.4, yaw: (-d * Math.PI) / 2, hp, max: hp, dmg: K.dmg * (1 + 0.03 * n) * free, side: this.rng() * 2 - 1, cd: 0.3, atk: 0, to: -1, think: this.rng() * 0.25, vx: 0, vz: 0, mx: 0, mz: 0, stun: 0, root: 0, fz: 0, slow: 0, slowK: 0, frost: 0, frostT: 0, frostNo: 0 });
+    const hp = Math.round(K.hp * g * free), [sx, sz] = laneAt(p, lane, 0);
+    this.minions.push({ id: this.mid++, p, lane, type, r: K.r, rich, x: sx + d * this.rng() * 0.6, z: sz + this.rng() * 0.8 - 0.4, yaw: (-d * Math.PI) / 2, hp, max: hp, dmg: K.dmg * (1 + 0.03 * n) * free, side: this.rng() * 2 - 1, cd: 0.3, atk: 0, to: -1, think: this.rng() * 0.25, vx: 0, vz: 0, mx: 0, mz: 0, stun: 0, root: 0, fz: 0, slow: 0, slowK: 0, frost: 0, frostT: 0, frostNo: 0 });
   }
-  /** 이 길의 미니언이 향하는 곳까지의 지도: 그 길의 적 타워, 무너졌으면 가까운 쌍둥이 타워, 그다음은 본진 타워 */
-  flow(p, lane) {
-    const far = (t) => Math.abs(t.z - (lane - 1) * 4), up = this.towers.filter((q) => q.p !== p && q.alive), t = up.find((q) => q.lane === lane) || up.filter((q) => q.twin).sort((a, b) => far(a) - far(b))[0] || this.towers[(1 - p) * 4 + 3];
-    return this.g.flow(t.id, t.x, t.z);
+  /** 이 길을 어디까지 밀고 가는지: 그 길의 바깥 타워 앞, 무너졌으면 본진 타워 앞 (쌍둥이 타워도 거기서 닿는다) */
+  reachOf(p, lane) { const t = this.towers.find((q) => q.p !== p && q.lane === lane); return t.alive ? laneOf(p, lane, t.x, t.z)[0] : LANES[lane].len; }
+  /** 미니언이 향할 자리: 정해진 길의 조금 앞. 싸우다 벗어났으면 길로 돌아온다. 여럿이 나란히 걷도록 저마다 조금씩 비켜 선다 */
+  path(m) {
+    const [s, off] = laneOf(m.p, m.lane, m.x, m.z), end = this.reachOf(m.p, m.lane), [x, z, dx, dz] = laneAt(m.p, m.lane, s > end + 1 ? Math.max(end, s - 2.4) : Math.min(end, s + 2.4)), gx = x - dz * m.side * 0.7, gz = z + dx * m.side * 0.7;
+    return off > 1.5 && !this.g.clear(m.x, m.z, gx, gz) ? this.g.next(m.x, m.z, x, z) : [gx, gz];
   }
   /** 미니언 하나의 걸음: 가까운 적을 때리고, 없으면 제 길을 따라간다 */
   march(m, dt) {
@@ -393,7 +395,7 @@ class Sim {
         const d = dist(m, e) - e.r;
         if (K.reach > 3 && d < 6 && this.walled(m, e)) continue; // 엄폐물 너머로는 쏘지 않는다
         if (d < 1.6 || K.reach > 3 || m.reach > 3 ? false : !this.g.clear(m.x, m.z, e.x, e.z) && !e.tower) continue; // 곧장 갈 수 없는 적은 넘보지 않는다
-        if (d > sight || e.hp <= 0 || !this.open(e) || (e.unit && (e.inv > 0 || d > (m.type === 3 ? 7 : 3.9) || !this.sees(m.p, e)))) continue;
+        if (d > sight || e.hp <= 0 || !this.open(e) || (e.unit && (e.inv > 0 || d > (m.type === 3 ? 7 : 3.9) || !this.sees(m.p, e) || (m.type !== 3 && laneOf(m.p, m.lane, e.x, e.z)[1] > 5)))) continue; // 길에서 멀리 벗어난 유닛은 쫓지 않는다
         const s = d + (e.unit ? (m.type === 3 || e.bully > 0 ? -2 : 2.2) : e.tower ? 1.2 : 0) - (e.id === m.to ? 0.7 : 0);
         if (s < bs) (bs = s), (best = e);
       }
@@ -415,11 +417,9 @@ class Sim {
       (gx = e.x), (gz = e.z);
     } else {
       if (m.type === 3) return this.glide(m, dt, 0, 0);
-      if (!(m.look > 0)) (m.look = 0.3 + this.rng() * 0.15), (m.way = this.g.ahead(this.flow(m.p, m.lane), m.x, m.z, 4));
+      if (!(m.look > 0)) (m.look = 0.2 + this.rng() * 0.1), (m.way = this.path(m));
       m.look -= dt;
-      // 여럿이 나란히 걷는다
-      const a = Math.atan2(m.way[0] - m.x, m.way[1] - m.z);
-      (gx = m.way[0] + Math.cos(a) * m.side * 0.7), (gz = m.way[1] - Math.sin(a) * m.side * 0.7);
+      [gx, gz] = m.way;
     }
     const [mx, mz] = this.steer(m, gx, gz, stop, m.r);
     if (mx || mz) m.yaw = dampAng(m.yaw, Math.atan2(mx, mz), 8, dt);
@@ -1110,8 +1110,9 @@ class Sim {
         if (s.spell[a.i] > 0) return no('아직 쓸 수 없습니다');
         const S = SPELLS[a.i], team = this.units.filter((q) => q.p === p && q.alive && q !== u);
         if (S.id === 'flash') { // 묶여 있어도 빠져나갈 수 있다. 기절하면 쓰지 못한다
-          if (!at || u.stun > 0 || u.hop || u.flurry) return;
-          const dx = at.x - u.x, dz = at.z - u.z, k = Math.min(1, S.range / (Math.hypot(dx, dz) || 1));
+          if (u.stun > 0 || u.hop || u.flurry) return;
+          // 사람은 누르고 있는 이동 키 쪽으로, 가만히 서 있으면 바라보는 쪽으로 간다. 컴퓨터는 갈 자리(at)를 정해 준다
+          const [mx, mz] = s.dir, way = mx || mz ? Math.atan2(mx, mz) : u.yaw, dx = at ? at.x - u.x : Math.sin(way) * S.range, dz = at ? at.z - u.z : Math.cos(way) * S.range, k = Math.min(1, S.range / (Math.hypot(dx, dz) || 1));
           this.unrecall(u), (u.dash = null), (u.root = 0), this.blink(u, u.x + dx * k, u.z + dz * k, 'flash');
         } else if (S.id === 'heal') {
           const ids = [];

@@ -55,7 +55,10 @@ S0: {
 // ------------------------------------------------ 회복과 점멸
 {
   const q = stage(1), s = q.S.side[0]; s.sel = 1; q.S.bot[0] = false; q.a.x = -5; q.a.z = 14; q.a.hp = q.a.max * 0.4; q.act({ t: 'spell', i: SPELL.heal }); ok('회복: 체력의 25%를 바로 되찾는다', Math.abs(q.a.hp / q.a.max - 0.65) < 0.02, (q.a.hp / q.a.max).toFixed(2)); const hp = q.a.hp; q.act({ t: 'spell', i: SPELL.heal }); ok('회복: 재사용을 기다려야 한다', q.a.hp === hp && s.spell[SPELL.heal] > 120);
-  const x = q.a.x; q.act({ t: 'spell', i: SPELL.flash, x: x + 20, z: 14 }); ok('점멸: 겨눈 쪽으로 정해진 거리만 옮겨 간다', q.a.x - x > 3 && q.a.x - x < 5, (q.a.x - x).toFixed(1));
+  const go = (mx, mz, yaw = 0, at = {}) => { Object.assign(q.a, { x: 0, z: 14, yaw }), (s.spell[SPELL.flash] = 0), q.act({ t: 'dir', mx, mz }), q.act({ t: 'spell', i: SPELL.flash, ...at }); return [q.a.x, q.a.z - 14]; }, near = ([x, z], X, Z) => Math.hypot(x - X, z - Z) < 0.6, F = SPELLS[SPELL.flash].range, say = (v) => v.map((n) => n.toFixed(1)).join(', ');
+  { const v = go(1, 0, Math.PI), w = go(-1, 0, 0), d = go(0.7071, -0.7071, 0); ok('점멸: 바라보는 쪽이 달라도 누르고 있는 이동 키 쪽으로 간다', near(v, F, 0) && near(w, -F, 0) && near(d, F * 0.7071, -F * 0.7071), [v, w, d].map(say).join(' / ')); }
+  { const v = go(0, 0, -Math.PI / 2); ok('점멸: 서 있으면 바라보는 쪽으로 간다', near(v, -F, 0), say(v)); }
+  { const v = go(0, 0, 0, { x: 15, z: 14 }); ok('점멸: 컴퓨터는 정한 자리 쪽으로 정해진 거리만 간다', near(v, F, 0), say(v)); }
 }
 // ------------------------------------------------ 엄폐물
 {
@@ -65,7 +68,28 @@ S0: {
   { const q = at(2, 3); q.S.blast(q.a, W.x - 1, W.z, 5, 500); const o = at(2, 3); o.S.blast(o.a, W.x + 1.5, W.z, 5, 500); ok('엄폐물: 폭발이 벽 뒤에 닿지 않는다', lost(q) === 0 && lost(o) > 0); }
   { const q = at(2, 4); q.a.lv = 8; q.a.sk = { q: 4, r: 1 }; q.S.cast(q.a, 'r', { x: q.e.x, z: q.e.z }); q.run(1.2); ok('엄폐물: 곧은 궁극기도 막힌다', lost(q) === 0); }
   { const q = at(3, 3); q.S.shoot({ p: 1, by: -1, kind: 'tower', x: W.x + 3, z: W.z, sp: 15, dmg: 100, to: q.a.id, src: 14 }); q.run(1); ok('엄폐물: 높은 데서 쏘는 타워의 빛은 넘어온다', q.a.hp < q.a.max); }
-  const G = new Ground(), F = G.flow('home', -60, 1); ok('엄폐물을 둘러 갈 수 있다', ISLES.every((s) => G.far(F, s.x - s.r * 0.6, s.z) < 1e8) && WALLS.every((w) => BUSHES.every((b) => Math.hypot(Math.max(0, Math.abs(b.x - w.x) - w.hw), Math.max(0, Math.abs(b.z - w.z) - w.hd)) > b.r)), `벽 ${WALLS.length}, 기둥과 수정 ${OBSTACLES.length - 1}`);
+  const G = new Ground(); G.spread(G.from, G.cell(-60, 1)); ok('엄폐물을 둘러 갈 수 있다', ISLES.every((s) => G.from[G.cell(s.x - s.r * 0.6, s.z)] >= 0) && WALLS.every((w) => BUSHES.every((b) => Math.hypot(Math.max(0, Math.abs(b.x - w.x) - w.hw), Math.max(0, Math.abs(b.z - w.z) - w.hd)) > b.r)), `벽 ${WALLS.length}, 기둥과 수정 ${OBSTACLES.length - 1}`);
+}
+// ------------------------------------------------ 미니언의 세 갈래 길
+{
+  const G = new Ground(), each = (f) => LANES.every((L, lane) => { for (let s = 0; s <= L.len; s += 0.3) if (!f(laneAt(0, lane, s), lane, s)) return false; return true; });
+  ok('길: 땅 위로만 나 있고 타워와 엄폐물에 닿지 않는다', each(([x, z]) => !G.shut(x, z, 1)));
+  ok('길: 두 편이 같은 길을 마주 걷는다', each(([x, z], lane) => { const [s, off] = laneOf(1, lane, x, z), [X, Z] = laneAt(1, lane, s); return off < 0.01 && Math.hypot(X - x, Z - z) < 0.01; }) && LANES[0].len === LANES[2].len);
+  const isle = (m) => ISLES.findIndex((s) => Math.hypot(m.x - s.x, m.z - s.z) < s.r - 0.5);
+  /** 한 편의 미니언만 내보내 끝까지 걷게 한다. down = 상대의 바깥 타워가 모두 무너진 뒤 */
+  const go = (p, down) => {
+    const q = stage(), S = q.S, went = [new Set(), new Set(), new Set()]; let off = 0;
+    S.units.forEach((u) => S.home(u)), (S.guard = () => {}); for (const t of S.towers) if (down && t.lane >= 0) (t.hp = 0), (t.alive = false);
+    for (let lane = 0; lane < 3; lane++) for (let i = 0; i < 6; i++) S.recruit(p, lane, i % 3);
+    for (let i = 0; i < 380; i++) { q.run(0.2); for (const m of S.minions) { (m.hp = m.max), went[m.lane].add(isle(m)); if (m.to < 0) off = Math.max(off, laneOf(p, m.lane, m.x, m.z)[1]); } for (const t of S.towers) if (t.alive) t.hp = t.max; }
+    return { off, went: went.map((s) => [...s].filter((i) => i >= 0).sort((a, b) => a - b).join()), to: [0, 1, 2].map((l) => [...new Set(S.minions.filter((m) => m.lane === l).map((m) => m.to))]) };
+  };
+  const a = go(0, false), b = go(1, false), c = go(0, true), d = go(1, true);
+  ok('길: 위, 가운데, 아래로 갈라져 제 길의 타워까지 간다', a.went.join(' ') === '0,1,4,8 0,2,5,9 0,3,6,10' && b.went.join(' ') === '1,4,7,8 2,5,7,9 3,6,7,10' && a.to.join(' ') === '14 15 16' && b.to.join(' ') === '10 11 12', [a, b].map((t) => t.went.join(' / ')).join(' | '));
+  ok('길: 바깥 타워가 무너져도 길이 섞이지 않는다', c.went.join(' ') === '0,1,4,7,8 0,2,5,7,9 0,3,6,7,10' && d.went.join(' ') === c.went.join(' ') && [...c.to, ...d.to].every((t) => t.every((i) => i >= 18)), [c, d].map((t) => t.to.join(' / ')).join(' | '));
+  ok('길: 싸우지 않을 때는 길에서 벗어나지 않는다', Math.max(a.off, b.off, c.off, d.off) < 1.8, [a, b, c, d].map((t) => t.off.toFixed(1)).join(', '));
+  { const q = stage(); q.S.units.forEach((u) => q.S.home(u)); q.S.recruit(0, 0, 0); const m = q.S.minions[0]; Object.assign(m, { x: 0, z: -14 }); q.run(14); const [, off] = laneOf(0, 0, m.x, m.z); ok('길: 멀리 밀려나도 제 길로 돌아온다', off < 1.5, off.toFixed(1)); }
+  { const q = stage(), [x, z] = laneAt(0, 0, LANES[0].len / 2); q.S.units.forEach((u) => q.S.home(u)); q.S.recruit(0, 0, 0); const m = q.S.minions[0]; Object.assign(m, { x, z }), Object.assign(q.e, { x: x + 1, z: z + 3 }); q.run(0.6); const near = m.to; Object.assign(m, { x, z: z + 4.6 }), Object.assign(q.e, { x: x + 1, z: z + 7 }); q.run(0.5); ok('길: 길가의 유닛은 때리지만 멀리 벗어난 유닛은 쫓지 않는다', near === q.e.id && m.to < 0, `${near} -> ${m.to}`); }
 }
 // ------------------------------------------------ 본진 뒤의 집
 {
@@ -137,8 +161,8 @@ S0: {
 }
 // ------------------------------------------------ 땅: 다리는 늘 이어져 있고, 아무도 땅 밖으로 나가지 못한다
 {
-  const G = new Ground(), home = G.flow('home', -60, 1);
-  ok('모든 대륙이 다리로 늘 이어져 있다', ISLES.every((s) => G.far(home, s.x - s.r * 0.6, s.z) < 1e8) && BRIDGES.length === SPANS.length * 2 - 2, `다리 ${BRIDGES.length}개`);
+  const G = new Ground(); G.spread(G.from, G.cell(-60, 1));
+  ok('모든 대륙이 다리로 늘 이어져 있다', ISLES.every((s) => G.from[G.cell(s.x - s.r * 0.6, s.z)] >= 0) && BRIDGES.length === SPANS.length * 2 - 2, `다리 ${BRIDGES.length}개`);
   /** 가운데 타워 대륙과 위쪽 들에서 32방향으로 내보내, 걸음마다 발밑에 땅이 있는지 본다 */
   const roam = (go, orb) => { let out = 0; for (let i = 0; i < 32; i++) { const q = stage(), a = (i * Math.PI) / 16, [x, z] = i & 1 ? [-32, 0] : [0, -33]; if (orb) q.give(q.a, orb); Object.assign(q.a, { x, z }), go(q, Math.sin(a), Math.cos(a)); for (let j = 0; j < 30; j++) { q.run(0.05); if (!q.a.alive || !G.on(q.a.x, q.a.z)) out++; } } return out; };
   const walk = (q, x, z) => (q.a.walk = [x, z]);

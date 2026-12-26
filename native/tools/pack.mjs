@@ -8,6 +8,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { data, art } from './data.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'), OUT = path.join(ROOT, 'native/build');
 const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'].find((f) => f && fs.existsSync(f));
@@ -37,6 +38,7 @@ await new Promise((ok) => (chrome.exitCode === null ? chrome.on('exit', ok) : ok
 try { fs.rmSync(home, { recursive: true, force: true, maxRetries: 8, retryDelay: 250 }); } catch {}
 if (said !== 'ok') console.error('굽지 못했습니다:', said), process.exit(1);
 
+for (const [name, d] of [['data.json', data], ['art.json', art]]) got.set(name, Buffer.from(JSON.stringify(d)));
 const items = [...got].sort(([a], [b]) => (a < b ? -1 : 1)).map(([name, raw]) => ({ name: Buffer.from(name), raw, z: zlib.deflateRawSync(raw, { level: 9 }) }));
 let at = 8 + items.reduce((s, i) => s + 14 + i.name.length, 0);
 const head = Buffer.alloc(at);

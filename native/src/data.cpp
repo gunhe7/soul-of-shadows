@@ -22,7 +22,7 @@ void Data::load(const Json &j) {
   for (int i = 0; i < 3; i++) rule.SIGHT[i] = R["SIGHT"][i].n(), ult[i] = j["ULT_AT"][i].i();
   post = {P["TAKE"].n(), P["MORE"].n(), P["MOST"].n(), P["FADE"].n(), P["SEE"].n(), P["DOOR"].n(), P["WAIT"].n(), P["CRY"].n()};
   rift = {F["FIRST"].n(), F["EVERY"].n(), F["WARN"].n(), F["STAY"].n(), F["LEASH"].n(), F["GROW"].n(), F["FURY"].n(), F["BOON"].n(), {F["XP"][0].n(), F["XP"][1].n()}, {F["GOLD"][0].n(), F["GOLD"][1].n()}, F["HIT"].n()};
-  hw = j["ARENA"]["hw"].n(), hd = j["ARENA"]["hd"].n(), HOME_X = j["HOME_X"].n(), SPRING_X = j["SPRING_X"].n(), SPRING_R = j["SPRING_R"].n(), MOUTH_HOME = j["MOUTH"]["home"].n(), MOUTH_SPRING = j["MOUTH"]["spring"].n(), BRIDGE_W = j["BRIDGE_W"].n(), HOLE_R = j["HOLE_R"].n(), WELL_R = j["WELL_R"].n();
+  hw = j["ARENA"]["hw"].n(), hd = j["ARENA"]["hd"].n(), HOME_X = j["HOME_X"].n(), SPRING_X = j["SPRING_X"].n(), SPRING_R = j["SPRING_R"].n(), MOUTH_HOME = j["MOUTH"]["home"].n(), MOUTH_SPRING = j["MOUTH"]["spring"].n(), BRIDGE_W = j["BRIDGE_W"].n(), HOLE_R = j["HOLE_R"].n(), WELL_R = j["WELL_R"].n(), WHEEL_K = j["WHEEL_K"].n(), WHEEL_Y = j["WHEEL_Y"].n();
   for (const Json &s : j["ISLES"].arr) isles.push_back({s["x"].n(), s["z"].n(), s["r"].n(), s["kind"].str, s["p"].i(-1), s["lane"].i(-1)});
   for (const Json &b : j["BRIDGES"].arr) bridges.push_back({b["g"].i(), b["a"].i(), b["b"].i(), b["dx"].n(), b["dz"].n(), b["x0"].n(), b["z0"].n(), b["x1"].n(), b["z1"].n(), b["len"].n()});
   for (const Json &t : j["TOWERS"].arr) towers.push_back({t["id"].i(), t["p"].i(), t["x"].n(), t["z"].n(), t["r"].n(), t["lane"].i(), (bool)t["core"], (bool)t["twin"]});
@@ -37,6 +37,7 @@ void Data::load(const Json &j) {
     for (const Json &p : l["far"].arr) q.far.push_back(p.n());
     q.len = l["len"].n(), lanes.push_back(std::move(q));
   }
+  for (const Json &n : j["LANE_NAMES"].arr) laneNames.push_back(n.str);
   for (const Json &f : j["FATES"].arr) fates.push_back({f["id"].str, f["name"].str, f["text"].str, f["t"].n()});
   for (const Json &k : j["KINDS"].arr) kinds.push_back({k["id"].str, k["name"].str, k["tag"].str, k["role"].str, k["shot"].str, k["acts"].str, k["text"].str, k["hp"].n(), k["speed"].n(), k["dmg"].n(), k["load"].n(), k["gap"].n(), k["hit"].n(), k["haste"].n(), k["reach"].n(), k["range"].n(), k["fly"].n(), k["wide"].n(), k["back"].n(), k["stance"].n(), k["size"].n(), k["lane"].i()});
   for (const Json &o : j["ORBS"].arr) {

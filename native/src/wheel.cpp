@@ -3,14 +3,12 @@
 #include "render.hpp"
 
 namespace Wheel {
-State S;
 namespace {
 constexpr double RING_R = 0.232, ORB_R = 0.207;
 double K = 4.6, Y = -1.42;
 int COLS = 4, ROWS = 2;
 struct Shape { GLuint vao = 0; GLsizei n = 0; } turn, base, claw;
 GLuint clawBuf = 0, empty = 0, tile = 0, tag = 0, orb = 0;
-struct Claw { double ext = 0.3, open = 0.3, twist = 0; } claws[HOLES];
 float clawData[HOLES * 6 * 8];
 V3 tints[HOLES];
 
@@ -113,27 +111,6 @@ void init(const Pack &pack, const Json &meta) {
   glBindFramebuffer(GL_FRAMEBUFFER, 0), glDeleteFramebuffers(1, &f), glGenerateMipmap(GL_TEXTURE_2D);
   tag = picture(pack, meta, "tags"), orb = picture(pack, meta, "fate");
 }
-
-void step(double dt, const Turn &o) {
-  S.now += dt, S.yaw = o.yaw, S.slot = o.slot, S.stud = o.stud;
-  S.flare += ((o.turning ? 0.9 : 0) - S.flare) * std::min(1.0, dt * (o.turning ? 12 : 3));
-  S.lit += ((o.lit ? 1 : 0) - S.lit) * std::min(1.0, dt * 7);
-  S.live += ((o.lit ? 0.55 + 0.45 * std::sin(S.now * 4.5) : 0) - S.live) * std::min(1.0, dt * 8);
-  if (S.seatHole >= 0 && (S.seatT += dt) > 1.4) S.seatHole = -1;
-  for (int h = 0; h < HOLES; h++) {
-    const bool on = !S.up[h];
-    double ext = on ? 1 : 0.3, open = on ? 0 : 0.34, tw = 0, k = 9;
-    if (h == S.seatHole) {
-      if (S.seatT < 0.575) ext = 1.12, open = -0.1, tw = -0.42, k = 42;
-      else ext = 1.04, open = -0.04, tw = S.seatT < 0.7 ? 0.12 : 0, k = 24;
-    }
-    const double f = 1 - std::exp(-dt * k);
-    Claw &c = claws[h];
-    c.ext += (ext - c.ext) * f, c.open += (open - c.open) * f, c.twist += (tw - c.twist) * f;
-  }
-}
-/** 멈춘 칸의 구슬이 철컥 잠기고 기운이 가운데로 흐른다 */
-void seat(int h, V3 glow) { S.seatHole = h, S.seatT = 0.5, S.seatGlow = glow; }
 
 /** 몸과 발톱과 구슬 */
 void body(const R::Lamp &L, const M4 &LVP, GLuint shadow, double k) {

@@ -51,7 +51,7 @@ struct Data {
   Rules rule;
   PostRules post;
   RiftRules rift;
-  double hw, hd, HOME_X, SPRING_X, SPRING_R, MOUTH_HOME, MOUTH_SPRING, BRIDGE_W, HOLE_R, WELL_R;
+  double hw, hd, HOME_X, SPRING_X, SPRING_R, MOUTH_HOME, MOUTH_SPRING, BRIDGE_W, HOLE_R, WELL_R, WHEEL_K, WHEEL_Y;
   vector<Isle> isles;
   vector<Bridge> bridges;
   vector<TowerSpot> towers;
@@ -60,6 +60,7 @@ struct Data {
   vector<Round> obstacles, bushes;
   vector<Wall> walls;
   vector<Lane> lanes;
+  vector<string> laneNames;
   vector<Fate> fates;
   vector<Kind> kinds;
   vector<OrbKind> orbs;

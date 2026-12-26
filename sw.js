@@ -137,11 +137,11 @@ const FILES = {
   'js/sound.js': '046d76d1f6',
   'js/synth.js': '5f571fb0bb',
   'js/util.js': '018fef9d05',
-  'js/view.js': '1f13bd3de1',
+  'js/view.js': '92375b05a9',
   'js/wheelart.js': '7348af350e',
   'js/wheelglsl.js': '801569eadc',
   'manifest.webmanifest': 'f6eb45cab3',
-  'index.html': '84f32cdd90',
+  'index.html': 'c87d902c68',
 };
 /* 목록 끝 */
 

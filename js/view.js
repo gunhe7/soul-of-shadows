@@ -977,11 +977,12 @@ const View = (() => {
   }
   /** 몬스터의 몸짓과 그 순간의 효과. t 초 뒤에 맞는다 */
   function bact(e, seen, pan, vol) {
-    const b = wild.get(e.id), c = VOID, dark = [0.1, 0.04, 0.2];
+    const c = VOID, dark = [0.1, 0.04, 0.2];
+    let b = wild.get(e.id);
     if (!b) return;
     Beasts.begin(b.mo, e.a, e.t);
     if (!seen) return;
-    const sx = Math.sin(e.yaw), sz = Math.cos(e.yaw), on = (r) => [b.x + sx * r, b.z + sz * r], alive = (f) => () => wild.has(e.id) && f();
+    const sx = Math.sin(e.yaw), sz = Math.cos(e.yaw), on = (r) => [b.x + sx * r, b.z + sz * r], alive = (f) => () => (b = wild.get(e.id)) && f();
     if (e.t > 0.5) Sound.charge(e.t, pan, vol * 0.4);
     later(Math.max(0, e.t - 0.03), alive(() => {
       Sound.beast(e.a, b.kind, pan, vol);

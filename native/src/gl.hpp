@@ -6,6 +6,8 @@
 #include <GL/gl.h>
 #include <GL/glext.h>
 #include <GL/wglext.h>
+#undef near
+#undef far
 #include "base.hpp"
 
 #define GL_LIST(X) \

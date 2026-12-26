@@ -65,11 +65,12 @@ struct State {
   bool show = false;
   double lift = 0;
   struct Fly { double x, y, z, s; };
-  bool flying = false; // 구슬이 하나라도 떠 있는지
-  bool up[HOLES]{};
+  bool up[HOLES]{}; // 구슬이 자리를 떠나 떠 있는지
   Fly fly[HOLES]{};
 };
 extern State S;
+struct Claw { double ext = 0.3, open = 0.3, twist = 0; };
+extern Claw claws[HOLES];
 struct Turn { double yaw = 0; int slot = -1; bool lit = false, turning = false; int stud = -1; };
 void init(const Pack &pack, const Json &meta);
 void step(double dt, const Turn &o);

@@ -1,20 +1,8 @@
 // 그리기 (js/render.js 를 옮긴 것). 셰이더와 모양은 꾸러미의 것을 그대로 쓴다
 #include "render.hpp"
 
-static double realNow() {
-  static LARGE_INTEGER f = [] { LARGE_INTEGER q; QueryPerformanceFrequency(&q); return q; }(), t0 = [] { LARGE_INTEGER q; QueryPerformanceCounter(&q); return q; }();
-  LARGE_INTEGER t;
-  QueryPerformanceCounter(&t);
-  return (double)(t.QuadPart - t0.QuadPart) * 1000.0 / (double)f.QuadPart;
-}
-double (*nowMs)() = realNow;
-
 namespace R {
-Cam cam;
-State state;
 Gfx gfx;
-int W = 0, H = 0;
-double viewW = 1920, viewH = 1080;
 
 namespace {
 constexpr double TILE = 1.2;
@@ -466,25 +454,6 @@ void quad(int mode, int type, double x, double y, double z, double rot, double s
   for (int i = 0; i < IF; i++) d[i] = (float)v[i];
 }
 void light(double x, double y, double z, V3 c, double k, double r) { if (near_(x, y, z, r)) lights.push_back({x, y, z, c, k, r}); }
-
-// ------------------------------------------------ 카메라
-void look(double x, double z, double dist, double dx, double dy) {
-  const double s = std::sin(cam.pitch), c = std::cos(cam.pitch);
-  cam.at = {x + dx, cam.lift, z + dy}, cam.eye = {x + dx, cam.lift + s * dist, z + dy + c * dist};
-  const M4 v = lookAt(cam.eye, cam.at, {0, 1, 0});
-  cam.VP = mul(perspective(cam.fov, (double)W / H, 2, 130), v), cam.ready = true;
-  cam.right = {v[0], v[4], v[8]}, cam.up = {v[1], v[5], v[9]}, cam.fwd = {-v[2], -v[6], -v[10]};
-}
-V3 ground(double px, double py, double y) {
-  const double t = std::tan(cam.fov / 2), nx = ((px / viewW) * 2 - 1) * t * (viewW / viewH), ny = (1 - (py / viewH) * 2) * t;
-  const V3 d = cam.fwd + (cam.right * nx + cam.up * ny);
-  const double k = (y - cam.eye.y) / d.y;
-  return {cam.eye.x + d.x * k, y, cam.eye.z + d.z * k};
-}
-V3 screen(double x, double y, double z) {
-  const V3 p = project(cam.VP, {x, y, z});
-  return {(p.x * 0.5 + 0.5) * viewW, (0.5 - p.y * 0.5) * viewH, p.z};
-}
 
 void frame(const Mood &opt, GLuint target) {
   clock(true);

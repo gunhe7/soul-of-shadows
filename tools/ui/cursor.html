@@ -1,0 +1,65 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>커서 굽기</title>
+<!-- 게임 전용 커서를 그려 css/cursor.css 의 내용을 만든다. 열어서 나온 글을 그대로 붙여 넣는다.
+     커서는 32px 을 넘기지 않는다: 크롬은 그보다 큰 커서가 창 가장자리에 걸리면 윈도우 커서로 바꾼다 -->
+<body style="background:#444;color:#fff;font:14px sans-serif">
+<div id="show"></div><textarea id="out" style="width:90%;height:300px"></textarea>
+<script>
+const DARK = '#0a0518';
+// 64 x 64 로 그린다. 어두운 테두리를 먼저 두껍게 깔고 그 위에 밝은 면을 얹어 어느 바닥에서도 갈라져 보이게 한다
+const rim = (d, w) => `<path d="${d}" fill="${DARK}" stroke="${DARK}" stroke-width="${w}" stroke-linejoin="round"/>`;
+const arrow = (hot) => {
+  const head = 'M4 4L51 21L30 30L21 51Z', gem = 'M33 33L46 37L58 58L37 46Z';
+  const [a, b, c, d] = hot ? ['#ffffff', '#ffe27a', '#ffc021', '#e08a00'] : ['#ffffff', '#fff0cd', '#f0cd85', '#c08a3a'];
+  const [g1, g2] = hot ? ['#fff3c4', '#ffb300'] : ['#d6b4ff', '#7c35ff'];
+  return `<defs><linearGradient id="u" gradientUnits="userSpaceOnUse" x1="4" y1="4" x2="46" y2="26"><stop offset=".25" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>
+    <linearGradient id="l" gradientUnits="userSpaceOnUse" x1="6" y1="8" x2="26" y2="46"><stop offset="0" stop-color="${c}"/><stop offset="1" stop-color="${d}"/></linearGradient></defs>
+    ${rim(head, 7)}${rim(gem, 7)}
+    <path d="M4 4L51 21L30 30Z" fill="url(#u)"/><path d="M4 4L30 30L21 51Z" fill="url(#l)"/>
+    <path d="M33 33L46 37L58 58Z" fill="${g1}"/><path d="M33 33L58 58L37 46Z" fill="${g2}"/>`;
+};
+const spin = (s) => [0, 90, 180, 270].map((a) => `<g transform="rotate(${a} 32 32)">${s}</g>`).join('');
+const cross = (aim) => {
+  const tick = 'M32 23L38.5 7.5L32 3.5L25.5 7.5Z', star = 'M32 25.5L34 30L38.5 32L34 34L32 38.5L30 34L25.5 32L30 30Z', arc = 'M40.6 15.9A18.2 18.2 0 0 1 48.1 23.4';
+  const [a, b] = aim ? ['#fff3b8', '#ffb920'] : ['#ffffff', '#e9d6a6'];
+  return (aim ? spin(`<path d="${arc}" fill="none" stroke="${DARK}" stroke-width="9" stroke-linecap="round"/>`) : '') + spin(rim(tick, 6)) + rim(star, 6)
+    + (aim ? spin(`<path d="${arc}" fill="none" stroke="#ffcf4a" stroke-width="4" stroke-linecap="round"/>`) : '')
+    + spin(`<path d="M32 23L38.5 7.5L32 3.5Z" fill="${b}"/><path d="M32 23L25.5 7.5L32 3.5Z" fill="${a}"/>`) + `<path d="${star}" fill="${a}"/>`;
+};
+const text = () => { const d = 'M24 8H40M32 8V56M24 56H40'; return `<path d="${d}" fill="none" stroke="${DARK}" stroke-width="10" stroke-linecap="square"/><path d="${d}" fill="none" stroke="#fff3d2" stroke-width="4"/>`; };
+// 이름, 그림, 누르는 점(1배 px), 그림을 못 쓸 때의 커서
+const LIST = [['cur', arrow(false), 2, 2, 'default'], ['hand', arrow(true), 2, 2, 'pointer'], ['hit', cross(false), 16, 16, 'crosshair'], ['aim', cross(true), 16, 16, 'crosshair'], ['text', text(), 16, 16, 'text']];
+const bake = async (svg, px) => {
+  const im = new Image(); im.src = 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}" viewBox="0 0 64 64">${svg}</svg>`); await im.decode();
+  const c = Object.assign(document.createElement('canvas'), { width: px, height: px }); c.getContext('2d').drawImage(im, 0, 0, px, px); show.append(c); return c.toDataURL('image/png');
+};
+(async () => {
+  const one = [], two = [];
+  for (const [n, svg, x, y, sys] of LIST) {
+    one.push(`  --${n}1: url(${await bake(svg, 32)});\n  --cur-${n}: var(--${n}1) ${x} ${y}, ${sys};`);
+    two.push(`    --cur-${n}: image-set(var(--${n}1) 1x, url(${await bake(svg, 64)}) 2x) ${x} ${y}, ${sys};`);
+  }
+  out.value = window.CSS_TEXT = `/* 게임 전용 커서. tools/ui/cursor.html 이 만든다. 손으로 고치지 않는다 */
+:root {
+${one.join('\n')}
+}
+@supports (cursor: image-set(url(a.png) 1x) 0 0, auto) {
+  :root {
+${two.join('\n')}
+  }
+}
+html, label, select, input[type=range], input[type=checkbox] { cursor: var(--cur-cur); }
+input, textarea { cursor: var(--cur-text); }
+a[href], button { cursor: var(--cur-hand); }
+body[data-cur=hit] { cursor: var(--cur-hit); }
+body[data-cur=aim] { cursor: var(--cur-aim); }
+/* 에임 감도를 바꿨을 때 게임이 직접 움직이는 커서: 같은 그림을 쓴다 */
+#cursor { position: fixed; left: 0; top: 0; z-index: 30; display: none; width: 0; height: 0; pointer-events: none; will-change: transform; }
+.grip #cursor { display: block; }
+#cursor::before { content: ''; position: absolute; left: -2px; top: -2px; width: 32px; height: 32px; background: var(--cur1) 0 0 / 100% 100%; }
+[data-cur=hit] #cursor::before, [data-cur=aim] #cursor::before { left: -16px; top: -16px; background-image: var(--hit1); }
+[data-cur=aim] #cursor::before { background-image: var(--aim1); }
+`;
+})();
+</script>

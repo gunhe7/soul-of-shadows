@@ -87,10 +87,11 @@ const FILES = {
   'assets/ui/tabs.webp': '46ca5a267d',
   'assets/ui/until.webp': 'd054a67c95',
   'assets/ui/vials.webp': 'eaf0daa624',
-  'css/guide.css': '9f85b903ce',
-  'css/rank.css': 'fa9275e690',
-  'css/social.css': 'ae87c46670',
-  'css/style.css': '34aa5e9f43',
+  'css/cursor.css': 'a9b510f243',
+  'css/guide.css': '14e2bd52bb',
+  'css/rank.css': '6f014bf8d0',
+  'css/social.css': '463fc5f19d',
+  'css/style.css': 'bb2bc1f9d3',
   'js/ai.js': 'a5c40f063f',
   'js/app.js': '40f7df47ba',
   'js/arena.js': 'e9a1561086',
@@ -139,7 +140,7 @@ const FILES = {
   'js/wheelart.js': '7348af350e',
   'js/wheelglsl.js': '801569eadc',
   'manifest.webmanifest': 'f6eb45cab3',
-  'index.html': '305f89da84',
+  'index.html': '7c52370662',
 };
 /* 목록 끝 */
 

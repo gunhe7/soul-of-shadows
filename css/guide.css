@@ -8,7 +8,7 @@
 /* -- 차례 -- */
 .gd-tabs { display: flex; justify-content: center; }
 .gd-tab {
-  display: inline-flex; align-items: center; gap: 7px; height: 40px; padding: 0 22px; margin: 0 -3px; cursor: pointer; white-space: nowrap; font: 800 16px/1 var(--serif); color: #cbbde4; letter-spacing: .02em;
+  display: inline-flex; align-items: center; gap: 7px; height: 40px; padding: 0 22px; margin: 0 -3px; cursor: var(--cur-hand); white-space: nowrap; font: 800 16px/1 var(--serif); color: #cbbde4; letter-spacing: .02em;
   background: none; border: 0 solid transparent; border-image: url(../assets/ui-tab.webp) 0 40 fill / 0 22px / 0 stretch; text-shadow: 0 1px 0 #000, 0 0 6px rgba(0, 0, 0, .9); filter: drop-shadow(0 3px 4px rgba(0, 0, 0, .55)); transition: filter .15s, color .15s;
 }
 .gd-tab i { font: 800 14px/1 Cinzel, serif; color: #e2b866; }
@@ -74,7 +74,7 @@
 .gd-ico kbd { font: 800 13px/1 Cinzel, 'Nanum Myeongjo', serif; color: #ffe2a0; text-shadow: 0 1px 2px #000; letter-spacing: -.02em; text-align: center; }
 .gd-ico kbd.s { font-size: 10.5px; letter-spacing: -.05em; }
 .gd-text li b { color: #ffd98a; }
-.gd-link { padding: 0; font: inherit; font-weight: 800; color: #ffd98a; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.gd-link { padding: 0; font: inherit; font-weight: 800; color: #ffd98a; text-decoration: underline; text-underline-offset: 3px; cursor: var(--cur-hand); }
 .gd-link:hover { color: #fff0cf; }
 
 /* -- 아래 줄 -- */

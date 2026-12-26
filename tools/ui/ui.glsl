@@ -1,5 +1,5 @@
 // 화면 부품의 모양과 재질. 윤곽과 돋을새김은 캔버스에 그린 그림의 거리장(uS)에서 온다. 장면의 1.0 = 화면 50px, +z = 보는 쪽.
-// 재질: 3 금, 7 강철, 20 대리석, 21 칠보, 22 보석, 23 옆면 청동, 24 금판, 27 빛, 28 그림자 천, 29 어두운 바닥
+// 재질: 3 금, 7 강철, 20 대리석, 21 칠보, 22 보석, 23 옆면 청동, 24 금판, 27 빛, 28 그림자 천, 29 어두운 바닥, 30 물들인 쇠
 uniform sampler2D uS;       // r 판의 윤곽, g 금 돋을새김, b 둘째 돋을새김, a 보석 자리(PART 1 에서는 빛). 안쪽이 음수
 uniform vec2 uHalf;         // 거리장이 덮는 반폭과 반높이
 uniform float uP[16];
@@ -106,6 +106,7 @@ Mat material(vec3 p, vec3 n, int m, float i) {
   if (m == 3) { r.metal = 1.; r.alb = mix(vec3(.80, .46, .120), vec3(.95, .62, .20), smoothstep(.28, .64, g)); r.rough = .13 + .13 * f; r.bump = .0009; r.seed = vec3(24.); if (i > .5) { r.alb = vec3(1., .78, .36); r.rough = .20; r.bump = 0.; r.emit = vec3(1., .66, .24) * .10; } }
   else if (m == 23) { r.metal = 1.; r.alb = mix(vec3(.30, .145, .048), vec3(.46, .25, .080), g); r.rough = .30 + .2 * f; r.bump = .002; r.seed = vec3(20.); }
   else if (m == 7) { r.metal = 1.; r.alb = mix(vec3(.80, .83, .92), uHot, .22) * mix(.80, 1.05, g); r.rough = .12 + .12 * f; r.emit = uHot * .05; }
+  else if (m == 30) { r.metal = 1.; r.alb = uTint * mix(.7, 1.15, g); r.rough = .16 + .14 * f; r.bump = .0009; r.seed = vec3(24.); } // 물들인 쇠
   else if (m == 24) { r.metal = 1.; r.alb = mix(vec3(.74, .39, .085), vec3(.92, .57, .17), smoothstep(.25, .65, fbm(p * vec3(1.3, 2.6, 2.)))); r.rough = .26 + .16 * f; r.bump = .0022; r.seed = vec3(4.5, 11., 9.); }
 #if PART == 0
   else if (m == 20 || m == 21) {

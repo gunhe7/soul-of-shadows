@@ -89,7 +89,7 @@ body[data-screen=match] #pill { top: 8px; left: 8px; transform: none; }
 .rr-tags .rise { color: #241503; background: linear-gradient(180deg, #ffe7a8, #d79a3a); } .rr-tags .plus { color: #9fd0ff; background: rgba(28, 66, 140, .8); } .rr-tags .minus { color: #ffaea6; background: rgba(120, 24, 32, .8); }
 .rr.up .rk { animation: rrPop .9s cubic-bezier(.2, 1.5, .4, 1) both; } .rr.down .rk { animation: rrDrop .7s ease-out both; } .rr.up.tier .rr-ray { animation: rrRay 7s linear infinite, rrRayIn .8s both; } .rr.up .rr-name { animation: rrPop .7s .15s cubic-bezier(.2, 1.4, .4, 1) both; }
 @keyframes rrPop { 0% { transform: scale(.3); opacity: 0; filter: brightness(4); } 55% { filter: brightness(2.2); } 100% { transform: none; opacity: 1; } } @keyframes rrDrop { from { transform: translateY(-26px) scale(1.12); opacity: 0; } } @keyframes rrRay { to { rotate: 360deg; } } @keyframes rrRayIn { to { opacity: .8; } }
-#banner .fate { display: flex; align-items: center; justify-content: center; gap: calc(44 * var(--u)); } #banner .fate .rr { margin-bottom: 0; } #banner .fate .stat { margin-top: 0; }
+ #banner .fate .rr { margin: calc(4 * var(--u)) 0 0; gap: calc(5 * var(--u)); } #banner .rr-em { width: calc(132 * var(--u)); } 
 .forfeit { display: grid; justify-items: center; gap: 12px; text-align: center; } .forfeit h1 { font-weight: 800; font-size: 60px; line-height: 1; letter-spacing: .1em; text-indent: .1em; color: #ffe2a4; } .forfeit.lose h1 { color: #ff8d80; } .box .forfeit p { margin: 0; }
 @media (prefers-reduced-motion: reduce) { .rk-big .rk, .rr-ray { animation: none !important; } }
 

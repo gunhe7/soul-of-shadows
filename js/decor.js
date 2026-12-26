@@ -9,7 +9,7 @@ const HEROES_AT = [];
 const FLOATS = [];
 
 const away = (gaps, a) => Math.min(...gaps.map((g) => Math.abs(((a - g.a + Math.PI * 3) % TAU) - Math.PI) - g.h));
-/** 대륙 둘레에서 트인 곳: 땅목의 어귀, 본대와 집이 맞붙은 쪽, 집의 상점 앞. h = 반각 */
+/** 대륙 둘레에서 트인 곳: 다리의 어귀, 본대와 집이 맞붙은 쪽, 집의 상점 앞. h = 반각 */
 const gapsOf = (S, si) => [
   ...GATES.filter((q) => q.i === si).map((q) => ({ a: Math.atan2(q.dx, q.dz), h: Math.asin((BRIDGE_W + 0.16) / S.r) })),
   ...(S.kind === 'home' || S.kind === 'spring' ? [{ a: ((S.kind === 'home') === (S.p === 1) ? 1 : -1) * (Math.PI / 2), h: MOUTH[S.kind] }] : []),

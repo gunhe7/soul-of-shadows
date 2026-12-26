@@ -5,14 +5,13 @@ const App = (() => {
   const myName = () => Cloud.cleanName($('#myname').value) || '영혼';
 
   // ------------------------------------------------ 조작
-  // WASD 로 걷고, 왼쪽 단추를 한 번 누를 때마다 마우스 쪽으로 한 발 쏜다. 적이 없어도 나간다. Q 스킬, R 궁극기, E 회복, F 점멸, G 집합, B 귀환, 1~5 영혼 옮기기, F1~F5 아군 시점. 오른쪽 단추를 누르는 동안 공격 범위가 보인다
+  // 왼쪽 단추를 한 번 누를 때마다 마우스 쪽으로 한 발 쏜다. 적이 없어도 나간다. 오른쪽 단추를 누르는 동안 공격 범위가 보인다. 걷기와 스킬, 영혼 옮기기의 키는 keys.js 에 있다
   const mouse = { x: innerWidth / 2, y: innerHeight / 2, r: false, rt: 0, pin: false, tap: false, world: true }, key = new Set();
-  const opt = { smart: true, ...Store.get('opt', {}) }; // smart: 스킬 키를 떼면 바로 나간다. 아니면 왼쪽 클릭으로 쓴다
+  const opt = { smart: true, sens: 1, ...Store.get('opt', {}) }; // smart: 스킬 키를 떼면 바로 나간다. 아니면 왼쪽 클릭으로 쓴다. sens: 에임 감도
   const cam = { zoom: 1 }; // 화면은 영혼이 깃든 유닛을 따라간다
   let look = null, told = ''; // look = 누르고 있는 동안 들여다보는 아군 { i } 이나 지도의 한 곳 { x, z }. by = 무엇으로 누르고 있는지
   const gaze = (by, to, drag = false) => { if (playing() && (!drag || look?.by === by)) look = { by, ...to }; }, unlook = (by) => { if (look && (!by || look.by === by)) look = null; };
   const soul = (i) => playing() && push({ t: 'soul', i });
-  const WAYS = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
   let aim = null, viaKey = false, firing = 0, steps = [{ at: 0, x: 0, z: 0 }];
   const acts = [];
   const push = (a) => match && acts.length < 12 && acts.push(a);
@@ -33,7 +32,7 @@ const App = (() => {
     (aim = null), push({ t: 'cast', k, ...ground() });
   }
   const spell = (i) => playing() && unit()?.alive && push({ t: 'spell', i, ...ground() });
-  const NO_KEYS = ['Tab', 'Space', 'AltLeft', 'F1', 'F2', 'F3', 'F4', 'F5', ...Object.keys(WAYS)];
+  const NO_KEYS = ['Tab', 'Space', 'AltLeft']; // 게임이 쓰지 않아도 브라우저에 넘기지 않는 키
   addEventListener('keydown', (e) => {
     Sound.unlock();
     if (e.code === 'Escape') {
@@ -44,39 +43,75 @@ const App = (() => {
       if (match) return match.menu();
       if (hall.view !== 'main') return view(hall.view === 'level' ? 'play' : 'main');
     }
-    if (Modal.shown && WAYS[e.code]?.[0]) $('#modal .guide')?.turn(WAYS[e.code][0]);
+    const id = Keys.act(e.code), way = Keys.dir(e.code), [, kind, no] = /^(soul|look)(\d)$/.exec(id) || [];
+    if (Modal.shown && way?.[0]) $('#modal .guide')?.turn(way[0]);
     if (!match || Modal.shown || /INPUT/.test(e.target.tagName)) return;
-    const n = /^(?:Digit|Numpad)([1-5])$/.exec(e.code);
-    if (NO_KEYS.includes(e.code)) e.preventDefault();
+    if (NO_KEYS.includes(e.code) || way || (id && !e.ctrlKey && !e.metaKey)) e.preventDefault();
     if (e.repeat) return;
     key.add(e.code);
-    if (n && match.v?.ph === 'prep') return Prep.pick(+n[1] - 1);
-    if (e.code === 'Space') return match.skip();
+    if (kind === 'soul' && match.v?.ph === 'prep') return Prep.pick(no - 1);
+    if (id === 'skip' && match.v?.ph === 'count') return match.skip();
     if (!playing() || e.ctrlKey || e.altKey || e.metaKey) return;
-    if (n) return HUD.shopping ? HUD.equip(+n[1] - 1) : soul(+n[1] - 1);
-    if (/^F[1-5]$/.test(e.code)) return gaze(e.code, { i: e.code[1] - 1 });
-    switch (e.code) {
-      case 'KeyQ': return cast('q', true);
-      case 'KeyR': return cast('r', true);
-      case 'KeyE': return spell(SPELL.heal);
-      case 'KeyF': return spell(SPELL.flash);
-      case 'KeyG': return spell(SPELL.rally);
-      case 'KeyB': return push({ t: 'recall' });
-      case 'KeyP': return HUD.shop();
-      case 'KeyM': return HUD.mapSize();
-      case 'Tab': return HUD.board(true);
+    if (kind === 'soul') return HUD.shopping ? HUD.equip(no - 1) : soul(no - 1);
+    if (kind === 'look') return gaze(e.code, { i: no - 1 });
+    switch (id) {
+      case 'q': case 'r': return cast(id, true);
+      case 'heal': case 'flash': case 'rally': return spell(SPELL[id]);
+      case 'recall': return push({ t: 'recall' });
+      case 'shop': return HUD.shop();
+      case 'map': return HUD.mapSize();
+      case 'board': return HUD.board(true);
     }
   });
   addEventListener('keyup', (e) => {
     key.delete(e.code), unlook(e.code);
-    const k = { KeyQ: 'q', KeyR: 'r' }[e.code];
-    if (k && aim === k && viaKey && playing()) fire(k);
-    if (e.code === 'Tab') HUD.board(false);
+    const id = Keys.act(e.code);
+    if (aim && aim === id && viaKey && playing()) fire(id);
+    if (id === 'board') HUD.board(false);
   });
   addEventListener('blur', () => (key.clear(), unlook(), HUD.board(false), (mouse.r = false), viaKey && (aim = null)));
-  addEventListener('pointermove', (e) => ((mouse.x = e.clientX), (mouse.y = e.clientY), (mouse.world = !e.target.closest?.('#console, #shop, #board, .mate, #mapbox, button'))));
+  // 에임 감도가 100% 면 윈도우 커서를 그대로 쓴다. 아니면 싸우는 동안 커서를 붙잡고, 움직인 만큼에 감도를 곱해 게임의 커서를 옮긴다.
+  // 붙잡힌 동안의 클릭은 게임의 커서 아래에 있는 것에게 전해 준다. 창이 열리면 놓아준다
+  const PANEL = '#console, #shop, #board, .mate, #mapbox, button', over = (t) => !t?.closest?.(PANEL);
+  const Grip = {
+    on: false, hot: null, press: null,
+    want: () => opt.sens !== 1 && playing() && !match.over && !HUD.shopping && document.hasFocus(),
+    ask() { if (!this.on && this.want()) Promise.resolve(document.body.requestPointerLock?.()).catch(() => {}); },
+    drop() { if (this.on) (this.let = true), document.exitPointerLock(); },
+    /** 게임의 커서 아래에 있는 것 */
+    at: () => document.elementFromPoint(mouse.x, mouse.y),
+    send(t, type, e, more = {}) { t?.dispatchEvent(new (type === 'click' ? MouseEvent : PointerEvent)(type, { bubbles: !/enter|leave/.test(type), cancelable: true, composed: true, clientX: mouse.x, clientY: mouse.y, button: e?.button ?? 0, buttons: e?.buttons ?? 0, pointerId: 1, ...more })); },
+    move(e) {
+      (mouse.x = clamp(mouse.x + e.movementX * opt.sens, 0, innerWidth - 1)), (mouse.y = clamp(mouse.y + e.movementY * opt.sens, 0, innerHeight - 1));
+      this.draw();
+      const t = this.at(), path = (n) => { const l = []; for (; n; n = n.parentElement) l.push(n); return l; };
+      if (t !== this.hot) { const a = path(this.hot), b = path(t); for (const n of a) if (!b.includes(n)) this.send(n, 'pointerleave', e); for (const n of b) if (!a.includes(n)) this.send(n, 'pointerenter', e); this.hot = t; }
+      mouse.world = over(t);
+      if (!mouse.world || this.press) this.send(t, 'pointermove', e);
+    },
+    draw: () => ($('#cursor').style.transform = `translate(${mouse.x}px, ${mouse.y}px)`),
+  };
+  document.addEventListener('pointerlockchange', () => {
+    const on = !!document.pointerLockElement, asked = Grip.let;
+    (Grip.on = on), (Grip.let = false), document.body.classList.toggle('grip', on);
+    if (on) return Grip.draw();
+    if (Grip.hot) Grip.send(Grip.hot, 'pointerleave');
+    (Grip.hot = Grip.press = null), (mouse.r = false);
+    if (!asked && playing() && document.hasFocus()) match.menu(); // Esc 로 커서를 풀었다
+  });
+  for (const type of ['pointermove', 'pointerdown', 'pointerup', 'click', 'contextmenu']) addEventListener(type, (e) => { // 붙잡힌 커서의 일은 여기서 받아 제자리로 보낸다
+    if (!Grip.on || !e.isTrusted) return;
+    e.stopImmediatePropagation(), e.preventDefault();
+    if (type === 'pointermove') return Grip.move(e);
+    if (type === 'click' || type === 'contextmenu') return;
+    const t = Grip.at();
+    Grip.send(t, type, e);
+    if (type === 'pointerdown') Grip.press = t;
+    else { if (e.button === 0 && t && t === Grip.press) Grip.send(t, 'click', e); Grip.press = null; }
+  }, true);
+  addEventListener('pointermove', (e) => { if (e.isTrusted) (mouse.x = e.clientX), (mouse.y = e.clientY), (mouse.world = over(e.target)); });
   addEventListener('pointerdown', (e) => {
-    Sound.unlock();
+    Sound.unlock(), Grip.ask();
     if (!playing() || e.target.closest('button, input, #modal, #console, #shop, #board, #mapbox')) return;
     (mouse.x = e.clientX), (mouse.y = e.clientY);
     if (e.button === 2) { // 누르는 동안 공격 범위를 본다. 잇달아 두 번 누르면 계속 보이고, 다시 두 번 누르면 꺼진다
@@ -94,7 +129,7 @@ const App = (() => {
   /** 걷는 쪽이 바뀌면 알린다 */
   function walk(on) {
     let x = 0, z = 0;
-    if (on) for (const k in WAYS) if (key.has(k)) (x += WAYS[k][0]), (z += WAYS[k][1]);
+    if (on) for (const k of key) { const w = Keys.dir(k); if (w) (x += w[0]), (z += w[1]); }
     (x = Math.sign(x)), (z = Math.sign(z));
     if (x && z) (x *= 0.7071), (z *= 0.7071);
     const was = steps.at(-1);
@@ -107,6 +142,8 @@ const App = (() => {
   function handle(dt) {
     const on = playing(), q = unit();
     walk(on);
+    if (Grip.on ? !Grip.want() : Grip.want() && !Grip.was) Grip.on ? Grip.drop() : Grip.ask();
+    Grip.was = Grip.want();
     if (!on) (aim = null), (mouse.r = mouse.tap = false), unlook();
     const eye = look ? { t: 'look', ...(look.i >= 0 ? { i: look.i } : { x: look.x, z: look.z }) } : { t: 'look' }, tag = JSON.stringify(eye);
     if (tag !== told && acts.length < 12) (told = tag), push(eye);
@@ -134,7 +171,7 @@ const App = (() => {
     newSim() {
       View.reset(this.p, true);
       this.sim = new Sim({ names: this.names });
-      (this.over = this.ready = this.noted = this.alone = false), (this.snaps = []), (this.br = '');
+      (this.over = this.ready = this.noted = this.alone = false), (this.snaps = []);
       if (this.kind === 'guest') return void (this.v = null);
       if (this.kind === 'solo') (this.bot = new Bot(1, this.level)), this.bot.join(this.sim);
       this.v = this.sim.view(0);
@@ -177,9 +214,8 @@ const App = (() => {
       const last = S.at(-1), i = RULE.TEAM + last.v.me.sel, q = last.v.u[i];
       if (last.v.ph === 'fight' && !last.v.ho && last.v.me.fly <= 0 && q.alive && q.hop === undefined) {
         const G = this.sim, now = performance.now(), from = Math.max(now - 260, last.at - Math.min(160, this.link?.rtt() || 40)), sp = q.dash || q.rec ? 0 : last.v.me.v;
-        if (this.br !== last.v.br) (this.br = last.v.br), G.g.set([...last.v.br].map((c) => +(c === '1' || c === '2')));
         G.solid = [...OBSTACLES, ...TOWERS.filter((_, j) => last.v.b[j][0] > 0)];
-        const me = { x: q.x, z: q.z, air: 0, sil: q.sil || 0, o: q.o.map(([t, l]) => ({ t, l })) }, H = 12;
+        const me = { x: q.x, z: q.z, sil: q.sil || 0, o: q.o.map(([t, l]) => ({ t, l })) }, H = 12;
         for (let t = from; t < now; t += H) {
           const w = steps.findLast((s) => s.at <= t) || steps[0], d = Math.min(H, now - t) / 1000;
           if (sp) (me.x += w.x * sp * d), (me.z += w.z * sp * d); else if (t >= last.at) (me.x += q.mx * d), (me.z += q.mz * d);
@@ -213,11 +249,10 @@ const App = (() => {
         if (e.k === 'fight') this.hints();
         const mine = this.v && this.p * RULE.TEAM + this.v.me.sel;
         if (e.k === 'soul') (aim = null), (firing = 0), unlook();
-        if (e.k === 'tremble') this.once('bridge', '붉은 금이 간 땅은 곧 갈라지고, 푸르게 비치는 틈은 곧 메워집니다. 광장으로 피하세요', 6);
         if (e.k === 'spin') this.once('fate', '가운데 제단의 원판이 돕니다. 멈춘 칸의 일이 두 편 모두에게 닥칩니다', 6);
         if (e.k === 'level' && e.id === mine && e.l >= ULT_AT[0]) this.once('ult', '궁극기가 열렸습니다. R을 눌러 겨누고, 떼면 나갑니다', 6);
         if (e.k === 'aim' && e.to === mine) this.once('tower', '타워가 당신을 노립니다. 붉은 사거리 밖으로 나가면 멈춥니다', 6);
-        if (e.k === 'gold' && this.v.me.gold >= this.v.me.cost * 1.4) this.once('draw', '금화가 모였습니다. B를 눌러 집으로 돌아가고, P로 상점을 열어 구슬을 뽑으세요', 7);
+        if (e.k === 'gold' && this.v.me.gold >= this.v.me.cost * 1.4) this.once('draw', `금화가 모였습니다. ${Keys.name('recall')} 키를 눌러 집으로 돌아가고, ${Keys.name('shop')} 키로 상점을 열어 구슬을 뽑으세요`, 7);
         if (e.k === 'draw') this.once('equip', '구슬을 끌어다 조종하지 않는 유닛에게 놓으면 장착됩니다. 뽑을수록 값이 오릅니다', 7);
         if (e.k === 'over') this.onOver(e);
         if (e.k === 'end') this.onEnd(e);
@@ -254,9 +289,9 @@ const App = (() => {
     /** 마지막 결과. 경쟁전은 진행도가 움직이는 것을 보여 주고, 같은 사람과 이어서 하지 않는다 */
     finale() {
       const ranked = this.mode === 'ranked', rec = Store.get('record', { w: 0, l: 0 });
-      HUD.banner(this.won ? '영혼이 승리했습니다' : '영혼이 흩어졌습니다', ranked ? '' : `지금까지 ${rec.w}승 ${rec.l}패`, {
-        lose: !this.won, stat: this.stat, extra: ranked ? Ranked.result(this.change) : null,
-        acts: [ranked ? ['새 상대 찾기', () => (home(), find('ranked')), 'gold'] : this.alone ? null : ['다시 겨루기', () => this.askAgain(), 'gold'], ['홈으로', () => home(), 'stone']].filter(Boolean),
+      HUD.banner(this.won ? '승리' : '패배', ranked ? '' : `지금까지 ${rec.w}승 ${rec.l}패`, {
+        lose: !this.won, stat: this.stat, names: this.names, extra: ranked ? Ranked.result(this.change) : null,
+        acts: [ranked ? ['새 상대 찾기', () => (home(), find('ranked')), 'gold'] : this.alone ? null : ['다시 겨루기', () => this.askAgain(), 'gold'], ['홈으로', () => home()]].filter(Boolean),
       });
     }
     /** 상대와 연결이 끝났다. 승패가 난 뒤면 결과는 그대로 두고, 경쟁전 도중이면 나간 쪽이 패배다 */
@@ -291,12 +326,12 @@ const App = (() => {
       if (!this.teach) return;
       Store.set('hints', seen + 1);
       const say = (s, t) => setTimeout(() => match === this && this.v?.ph === 'fight' && HUD.hint(t, 6.5), s * 1000);
-      say(0.3, 'P를 눌러 상점을 열고 첫 구슬을 뽑아 다른 유닛에게 끌어다 놓으세요');
-      say(8, 'WASD로 움직이고, 왼쪽 단추를 누를 때마다 마우스 쪽으로 한 발씩 공격합니다. 움직이면서도 쏠 수 있습니다');
+      say(0.3, `${Keys.name('shop')} 키를 눌러 상점을 열고 첫 구슬을 뽑아 다른 유닛에게 끌어다 놓으세요`);
+      say(8, `${Keys.span('move')} 키로 움직이고, 왼쪽 단추를 누를 때마다 마우스 쪽으로 한 발씩 공격합니다. 움직이면서도 쏠 수 있습니다`);
       say(16, '금화는 우리 편 다섯이 함께 씁니다. 미니언의 막타를 치면 금화가 들어오고 레벨도 빨리 오릅니다');
-      say(50, '큰 싸움에서는 G를 눌러 집합하세요. 아군 넷이 모두 달려옵니다. 다시 쓰려면 6분이 걸립니다');
-      say(27, '숫자 1~5를 누르면 영혼이 그 유닛으로 옮겨 갑니다. 한 번 옮기면 2분을 기다려야 합니다');
-      say(38, 'F1~F5나 왼쪽 목록을 누르고 있으면 그 아군의 시점으로 봅니다. 작은 지도를 눌러도 그곳을 볼 수 있습니다');
+      say(50, `큰 싸움에서는 ${Keys.name('rally')} 키를 눌러 집합하세요. 아군 넷이 모두 달려옵니다. 다시 쓰려면 6분이 걸립니다`);
+      say(27, `${Keys.span('soul')} 키를 누르면 영혼이 그 유닛으로 옮겨 갑니다. 한 번 옮기면 2분을 기다려야 합니다`);
+      say(38, `${Keys.span('look')} 키나 왼쪽 목록을 누르고 있으면 그 아군의 시점으로 봅니다. 작은 지도를 눌러도 그곳을 볼 수 있습니다`);
     }
     once(key, text, s) {
       if (!this.teach || this.told.has(key)) return;
@@ -310,7 +345,7 @@ const App = (() => {
       const quit = Object.assign(el('button', 'btn red', '그만두기'), { onclick: () => (this.mode === 'ranked' && !this.noted ? this.leave() : (Modal.close(), home())) });
       row.append(back, how, quit), b.append(options(), row);
       this.paused = this.stops;
-      Modal.open(this.stops ? '잠시 멈춤' : '메뉴', b, { onClose: () => (this.paused = false) });
+      Modal.open(this.stops ? '잠시 멈춤' : '메뉴', b, { mid: true, onClose: () => (this.paused = false) });
     }
     /** 멈출 수 있는 판인지. AI 와 겨루는 경쟁전은 사람과 할 때처럼 멈추지 않는다 */
     get stops() { return this.kind === 'solo' && this.mode !== 'ranked'; }
@@ -336,7 +371,7 @@ const App = (() => {
       if (!this.ready && v.ph === 'prep') this.onPrep();
       this.held = v.ho ? (this.held || 0) + 1 : 0;
       if (this.held % 3 !== 2 && this.held > 1) return; // 발동 카드가 떠 있는 동안 전장은 멈춰 있다. 세 장면에 한 번만 다시 그려 카드가 매끄럽게 움직이게 한다
-      View.frame(v, this.paused || v.ho ? 0 : Math.min(dt, 0.05), { aim, zoom: cam.zoom, fire: firing, look, range: mouse.r || mouse.pin, way: mouse.r || mouse.pin ? View.way(mouse.x, mouse.y) : 0 });
+      View.frame(v, this.paused || v.ho ? 0 : Math.min(dt, this.stat ? 0.25 : 0.05), { aim, zoom: cam.zoom, fire: firing, look, range: mouse.r || mouse.pin, way: mouse.r || mouse.pin ? View.way(mouse.x, mouse.y) : 0 });
       HUD.draw(v, dt, aim?.k);
       if (v.ph === 'prep') Prep.update(v);
       const c = $('#count');
@@ -410,17 +445,82 @@ const App = (() => {
     return d;
   }
 
-  /** 조작 설정까지 함께 */
-  function options() {
-    const d = sliders(), row = (name, f) => { const r = el('div', 'row', `<label>${name}</label>`), b = el('div', 'picks'); f(b), r.append(b), d.append(r); };
-    const pick = (b, list, now, on) => list.forEach(([v, name]) => { const x = Object.assign(el('button', '', name), { onclick: () => (Sound.click(), on(v), b.childNodes.forEach((n) => n.setAttribute('aria-checked', n === x))) }); x.setAttribute('role', 'radio'), x.setAttribute('aria-checked', v === now), b.append(x); });
-    row('스킬 쓰기', (b) => pick(b, [[true, '키를 떼면 바로'], [false, '키를 누르고 클릭']], opt.smart, (v) => setOpt('smart', v)));
-    row('크기', (b) => pick(b, [[false, '창'], [true, '전체 화면']], !!document.fullscreenElement, full));
+  /** 고르는 단추 한 줄 */
+  const picks = (list, now, on, cls = '') => { const b = el('div', `picks ${cls}`); list.forEach(([v, name]) => { const x = Object.assign(el('button', '', name), { onclick: () => (Sound.click(), b.childNodes.forEach((n) => n.setAttribute('aria-checked', n === x)), on(v)) }); x.setAttribute('role', 'radio'), x.setAttribute('aria-checked', v === now), b.append(x); }); return b; };
+  const line = (name, ...n) => { const r = el('div', 'row', `<label>${name}</label>`); r.append(...n); return r; };
+  /** 막대 하나. text = 오른쪽에 적는 값 */
+  function bar(name, min, max, step, now, text, on) {
+    const i = Object.assign(el('input'), { type: 'range', min, max, step, value: now }), t = el('output', '', text(now));
+    i.setAttribute('aria-label', name), (i.oninput = () => ((t.textContent = text(+i.value)), on(+i.value)));
+    return line(name, i, t);
+  }
+
+  // 그래픽 설정. 처음에는 '자동': 모습은 '높음'과 같고, 느려질 때만 해상도를 스스로 낮춘다
+  const GFX = {
+    auto: { auto: true, res: 1, shadow: 2048, refl: true, bloom: true, aa: 4 },
+    high: { auto: false, res: 1, shadow: 2048, refl: true, bloom: true, aa: 4 },
+    mid: { auto: false, res: 0.85, shadow: 1024, refl: true, bloom: true, aa: 2 },
+    low: { auto: false, res: 0.65, shadow: 1024, refl: false, bloom: true, aa: 0 },
+  };
+  const gfx = { ...GFX.auto, cap: 0, fps: false, ...Store.get('gfx', {}) };
+  const setGfx = (q) => { Object.assign(gfx, q), Store.set('gfx', gfx), R.quality({ auto: gfx.auto, res: gfx.res, shadow: gfx.shadow, refl: gfx.refl, bloom: gfx.bloom, aa: gfx.aa }), ($('#fps').hidden = !gfx.fps); };
+
+  let page = 'base'; // 보고 있던 설정 쪽
+  const PAGES = {
+    base() {
+      return [...sliders().children, bar('에임 감도', 0.3, 3, 0.05, opt.sens, (v) => `${Math.round(v * 100)}%`, (v) => setOpt('sens', +v.toFixed(2))), line('스킬 쓰기', picks([[true, '키를 떼면 바로'], [false, '키를 누르고 클릭']], opt.smart, (v) => setOpt('smart', v))), line('크기', picks([[false, '창'], [true, '전체 화면']], !!document.fullscreenElement, full))];
+    },
+    gfx(redo) {
+      const level = gfx.auto ? 'auto' : Object.keys(GFX).find((k) => Object.entries(GFX[k]).every(([n, v]) => gfx[n] === v)) || '', ONOFF = [[true, '켜기'], [false, '끄기']];
+      return [
+        line('품질', picks([['auto', '자동'], ['high', '높음'], ['mid', '보통'], ['low', '낮음']], level, (k) => (setGfx(GFX[k]), redo()))),
+        ...(gfx.auto ? [el('p', 'dim', '높음과 같은 모습입니다. 느려질 때만 해상도를 잠시 낮춥니다.')] : []),
+        bar('해상도', 0.5, 1, 0.05, gfx.res, (v) => `${Math.round(v * 100)}%`, (v) => { clearTimeout(bar.t), (bar.t = setTimeout(() => (setGfx({ res: v }), redo()), 180)); }),
+        line('그림자', picks([[2048, '높음'], [1024, '보통'], [0, '끄기']], gfx.shadow, (v) => (setGfx({ shadow: v }), redo()))),
+        line('바닥에 비친 모습', picks(ONOFF, gfx.refl, (v) => (setGfx({ refl: v }), redo()))),
+        line('빛 번짐', picks(ONOFF, gfx.bloom, (v) => (setGfx({ bloom: v }), redo()))),
+        line('프레임 제한', picks([[0, '없음'], [144, '144'], [60, '60']], gfx.cap, (v) => setGfx({ cap: v }))),
+        line('프레임 보기', picks(ONOFF, gfx.fps, (v) => setGfx({ fps: v }))),
+      ];
+    },
+    /** 키: 단추를 누른 뒤 새 키를 누른다. 이미 쓰는 키면 두 동작의 키를 맞바꾼다 */
+    keys(redo) {
+      const grid = el('div', 'keyset'), HOW = '바꿀 키를 누른 다음 새 키를 누르세요. Esc는 취소입니다.', say = el('p', 'dim', HOW), reset = Object.assign(el('button', 'btn stone small', '처음 키로'), { disabled: !Keys.changed, onclick: () => (Sound.click(), Keys.reset(), redo()) });
+      const cap = (id) => Object.assign(el('button', 'cap', esc(Keys.name(id))), { onclick: (e) => (Sound.click(), listen(e.currentTarget, id)) }), group = (name, ...rows) => { const g = el('section', '', `<h4>${name}</h4>`); g.append(...rows); return g; };
+      const row = (name, ...ids) => { const r = el('div', 'ks', `<span>${name}</span>`); r.append(...ids.map((id) => { const c = cap(id); c.setAttribute('aria-label', Keys.title(id)); return c; })); return r; };
+      const G = Object.fromEntries(Keys.GROUPS.map(([n, list]) => [n, list.map(([id, t]) => row(t, id))]));
+      const souls = Keys.GROUPS.find(([n]) => n === '영혼 옮기기')[1].map(([id, t]) => row(t, id, id.replace('soul', 'look')));
+      const unit = group('유닛', ...souls);
+      unit.firstChild.insertAdjacentHTML('beforeend', '<em>영혼 옮기기</em><em>시점 보기</em>'), unit.classList.add('two');
+      grid.append(group('움직이기', ...G['움직이기']), group('싸움', ...G['싸움']), group('화면', ...G['화면']), unit);
+      let stop = null;
+      function listen(b, id) {
+        stop?.(), b.classList.add('on'), (b.textContent = '새 키');
+        const end = () => (removeEventListener('keydown', got, true), removeEventListener('pointerdown', off, true), (stop = null), b.classList.remove('on'), (b.textContent = Keys.name(id)), (say.textContent = HOW));
+        const off = (e) => e.target !== b && end(), got = (e) => {
+          e.preventDefault(), e.stopImmediatePropagation();
+          if (e.repeat) return;
+          if (e.code === 'Escape' || !b.isConnected) return end();
+          const other = Keys.set(id, e.code);
+          if (other === null) return Sound.no(), void (say.textContent = '이 키는 쓸 수 없습니다. 다른 키를 누르세요.');
+          end(), Sound.select(), redo(other ? `${Keys.title(other)} 키가 ${Keys.name(other)}(으)로 바뀌었습니다.` : '');
+        };
+        (stop = end), addEventListener('keydown', got, true), addEventListener('pointerdown', off, true);
+      }
+      const foot = el('div', 'row ks-foot');
+      foot.append(say, reset);
+      return [grid, foot];
+    },
+  };
+  /** 설정: 기본, 그래픽, 키 */
+  function options(more = null) {
+    const d = el('div', 'set'), body = el('div', 'set-page'), draw = (told) => { body.replaceChildren(...PAGES[page](draw)); if (page === 'base' && more) body.append(more); if (told) $('.ks-foot p', body).textContent = told; };
+    d.append(picks([['base', '기본'], ['gfx', '그래픽'], ['keys', '키']], page, (v) => ((page = v), draw()), 'set-tabs'), body), draw();
     return d;
   }
   /** 전체 화면에서는 Ctrl+W 와 Esc 도 게임이 받는다 */
   async function full(on) {
-    try { if (!on) return void (document.fullscreenElement && (await document.exitFullscreen())); await document.documentElement.requestFullscreen(), await navigator.keyboard?.lock?.(['KeyW', 'Escape']); } catch { /* 막힌 창 */ }
+    try { if (!on) return void (document.fullscreenElement && (await document.exitFullscreen())); await document.documentElement.requestFullscreen(), await navigator.keyboard?.lock?.([...Keys.codes(), 'Escape']); } catch { /* 막힌 창 */ }
   }
 
   // ------------------------------------------------ 온라인
@@ -542,9 +642,15 @@ const App = (() => {
     return change;
   }
   const row = (mode, foe, win, change) => Store.set('log', [{ w: +win, f: foe.name, m: mode, at: Date.now(), ...(change && !change.placing ? { d: change.delta } : {}) }, ...Store.get('log', [])].slice(0, 20));
+  /** 무효가 된 경쟁전은 전적에서도 뺀다 */
+  function unrow(win) {
+    const log = Store.get('log', []), i = log.findIndex((g) => g.m === 'ranked'), rec = Store.get('record', { w: 0, l: 0 });
+    if (i < 0) return;
+    log.splice(i, 1), Store.set('log', log), win ? rec.w-- : rec.l--, Store.set('record', rec);
+  }
   async function report(ranked, win, left) {
     if (ranked && Ladder.on()) {
-      try { if ((await Ladder.finish(win, left)) === 'void') say('두 사람의 결과가 서로 달라 이번 경쟁전은 무효로 했습니다', 'warn'); } catch (e) { say(`경쟁전 결과를 아직 서버에 적지 못했습니다. ${Ladder.errorText(e)}`, 'warn'); }
+      try { if ((await Ladder.finish(win, left)) === 'void') unrow(win), say('두 사람의 결과가 서로 달라 이번 경쟁전은 무효로 했습니다', 'warn'); } catch (e) { say(`경쟁전 결과를 아직 서버에 적지 못했습니다. ${Ladder.errorText(e)}`, 'warn'); }
       record();
     }
     Ladder.saveLog().catch(() => {}); // 못 올렸으면 다음 판이 끝날 때 함께 올린다
@@ -814,7 +920,7 @@ const App = (() => {
     pal: () => (Cloud.on() ? Social.open() : friend()),
     orbs: () => Cards.codex(),
     how: showHow,
-    settings() { const d = options(); if (Cloud.on()) d.append(keycode()); Modal.open('설정', d, { slim: true }); },
+    settings: () => Modal.open('설정', options(Cloud.on() ? keycode() : null), { mid: true }),
     hall: () => (Modal.close(), view('main')),
     install: () => Install.open(),
     mute: () => quiet(!hall.mute),
@@ -844,7 +950,7 @@ const App = (() => {
     setInterval(tock, 500);
     $('.lb-ranked').addEventListener('click', (e) => e.target.closest('[data-ranked]') && (Sound.unlock(), Sound.click(), find('ranked')));
     $('#modal').addEventListener('pointerdown', (e) => e.target.id === 'modal' && Modal.close());
-    HUD.build();
+    HUD.build(), Keys.paint(), setGfx({});
     View.init($('#over'), (name) => match?.scene(name));
     $('#myface').style.setProperty('--k', hall.sel), cards(), friendly(), View.reset(0);
     $('#home').addEventListener('pointerdown', (e) => { const i = hall.view === 'main' && !e.target.closest('.lb-top, .lb-side') ? View.pickAt(e.clientX, e.clientY) : -1; if (i >= 0) choose(i); });
@@ -892,10 +998,13 @@ const App = (() => {
     } catch (e) { console.warn('intro', e); }
     removeEventListener('keydown', key, true);
   }
+  let due = 0, seen = 0, seenAt = 0;
   function loop(t) {
     requestAnimationFrame(loop);
+    if (gfx.cap) { if (t < due - 1) return; due = Math.max(due + 1000 / gfx.cap, t); } // 프레임 제한
     const ms = last ? t - last : 16;
     last = t;
+    if (gfx.fps && (seen++, t - seenAt > 500)) setText($('#fps'), `${Math.round((seen * 1000) / (t - seenAt))} FPS`), (seen = 0), (seenAt = t);
     if (!match) {
       if (document.body.dataset.screen !== 'home') return;
       R.pace(ms);

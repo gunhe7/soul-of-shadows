@@ -31,10 +31,9 @@ Object.assign(Sim.prototype, {
     const b = this.ent(f.id);
     if (!b || b.calm > 6 || f.t < -45) this.seal(); // 싸우는 중이면 닫히지 않고 기다린다
   },
-  /** 조짐: 두 진영이 모두 걸어서 갈 수 있는 자리를 고른다. 같은 자리가 잇달아 나오지 않는다 */
+  /** 조짐: 두 진영에서 똑같이 먼 네 자리 가운데 하나. 같은 자리가 잇달아 나오지 않는다 */
   omen() {
-    const f = this.rift, all = [[0, -33], [0, 33], [0, -11.4], [0, 11.4]].map(([x, z], i) => [x, z + (this.rng() - 0.5) * (i < 2 ? 5 : 1.2), i]).filter((q) => q[2] !== f.spot);
-    const open = all.filter(([x, z]) => [-40, 40].every((h) => this.g.linked({ x: h, z: 0 }, { x, z }))), list = open.length ? open : all, [x, z, i] = list[Math.floor(this.rng() * list.length)];
+    const f = this.rift, list = [[0, -33], [0, 33], [0, -11.4], [0, 11.4]].map(([x, z], i) => [x, z + (this.rng() - 0.5) * (i < 2 ? 5 : 1.2), i]).filter((q) => q[2] !== f.spot), [x, z, i] = list[Math.floor(this.rng() * list.length)];
     if (!f.bag.length) f.bag = BEASTS.map((_, k) => [this.rng(), k]).sort((a, b) => a[0] - b[0]).map((q) => q[1]); // 넷이 고루 나온다
     Object.assign(f, { st: 1, t: Math.max(0.1, f.at - this.age), x, z, spot: i, kind: f.bag.pop(), id: -1 });
     this.emit({ k: 'omen', x, z, t: r2(f.t) });
@@ -154,7 +153,7 @@ Object.assign(Sim.prototype, {
     const f = this.rift, s = this.side[p], was = s.hunt;
     s.hunt = [];
     if (!f.st || (f.st === 1 && f.t > 8) || (s.guard >= 0 && this.ent(s.guard).lane < 0)) return;
-    const at = { x: f.x, z: f.z }, list = this.units.filter((u) => u.p === p && u.alive && !u.flee && u.hp > u.max * (was.includes(u.slot) ? 0.35 : 0.6) && (!this.held(u) || this.bot[p]) && !this.leader(u) && dist(u, at) < 48 && (this.drifts(u) || this.g.linked(u, at)));
+    const at = { x: f.x, z: f.z }, list = this.units.filter((u) => u.p === p && u.alive && !u.flee && u.hp > u.max * (was.includes(u.slot) ? 0.35 : 0.6) && (!this.held(u) || this.bot[p]) && !this.leader(u) && dist(u, at) < 48);
     const foes = this.units.filter((u) => u.p !== p && u.alive && dist(u, at) < 10 && this.sees(p, u)).length;
     list.sort((a, b) => dist(a, at) - dist(b, at) - (this.held(a) ? 12 : 0) + (this.held(b) ? 12 : 0));
     const go = list.slice(0, 3);
@@ -205,7 +204,7 @@ const HUNT = {
   hound(S, b, e, d, a) {
     if (b.cd2 <= 0 && d > 3 && d < 8) {
       (b.cd2 = 5.5), (b.yaw = a);
-      const x = e.x + (e.mx || 0) * 0.45, z = e.z + (e.mz || 0) * 0.45, l = Math.hypot(x - b.x, z - b.z) || 1, k = Math.max(0, l - 0.5) / l, [x1, z1] = S.g.free(b.x + (x - b.x) * k, b.z + (z - b.z) * k);
+      const x = e.x + (e.mx || 0) * 0.45, z = e.z + (e.mz || 0) * 0.45, l = Math.hypot(x - b.x, z - b.z) || 1, k = Math.max(0, l - 0.5) / l, [x1, z1] = S.g.land(b.x, b.z, b.x + (x - b.x) * k, b.z + (z - b.z) * k);
       S.round(b, x1, z1, 2.3, 0.75), S.windup(b, 'leap', 0.42, 1.3, () => (b.hop = { t: 0, T: 0.33, x0: b.x, z0: b.z, x1, z1, f: () => S.maul(b, S.around(b.x, b.z, 2.3), 105, { melee: true, slow: 0.35, big: true }) }));
       return true;
     }

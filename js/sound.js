@@ -140,7 +140,7 @@ const Sound = (() => {
     block: (pan) => play((c) => (iron(c, { size: 0.7, vol: 0.2, pan }), clink(c, { base: 3300, vol: 0.09 })), 'block', 0.08),
     dash: (pan, v) => at(v, (c) => noise(c, { dur: 0.24, vol: 0.3 * v, freq: 420, to: 2400, q: 1.2, pan: clamp(pan - 0.3, -1, 1), panTo: clamp(pan + 0.3, -1, 1), rev: 0.15 }), 'dash', 0.05),
     pop: (pan, v, big) => at(v, (c) => (noise(c, { dur: 0.18, vol: 0.3 * v, type: 'lowpass', freq: 1400, to: 200, pan, rev: 0.2 }), breath(c, big ? 220 : 392, { to: big ? 98 : 180, dur: 0.35, vol: 0.09 * v, pan }), big && boom(c, { vol: 0.4 * v, dur: 0.4 })), 'pop', 0.07),
-    die: (pan, v, fall) => at(v, (c) => (dust(c, { dur: 1.3, vol: 0.3 * v, pan }), choir(c, [N.D4, N.F4], { dur: 1.2, vol: 0.08 * v, vowel: 'ah', attack: 0.1 }), fall ? breath(c, 660, { to: 110, dur: 1.1, vol: 0.16 * v, pan }) : boom(c, { vol: 0.55 * v, dur: 0.6 })), 'die', 0.1),
+    die: (pan, v) => at(v, (c) => (dust(c, { dur: 1.3, vol: 0.3 * v, pan }), choir(c, [N.D4, N.F4], { dur: 1.2, vol: 0.08 * v, vowel: 'ah', attack: 0.1 }), boom(c, { vol: 0.55 * v, dur: 0.6 })), 'die', 0.1),
     rise: (pan, v) => at(v, (c) => breath(c, 262, { to: 523, dur: 0.8, vol: 0.07 * v, pan }), 'rise', 0.3),
     thud: (pan, v) => at(v, (c) => (knock(c, 'stone', { vol: 0.6 * v, pan }), boom(c, { vol: 0.35 * v, dur: 0.3 })), 'thud', 0.06),
     puff: (pan, v) => at(v, (c) => (noise(c, { dur: 0.22, vol: 0.24 * v, type: 'lowpass', freq: 2200, to: 300, attack: 0.003, pan, rev: 0.25 }), tone(c, { freq: 300, to: 120, dur: 0.18, vol: 0.12 * v, pan })), 'puff', 0.07),
@@ -158,7 +158,6 @@ const Sound = (() => {
     /** 뽑혀 나오는 숨, 날아가는 바람, 깃드는 순간의 울림 */
     soul: (why) => play((c) => (SFX.swap(c), breath(c, 262, { to: 784, dur: RULE.FLY, vol: 0.13 }), riser(c, { dur: RULE.FLY, vol: 0.13, from: 320, to: 4600 }), boom(c, { vol: 0.5, at: RULE.FLY, dur: 0.8, low: 42, rev: 0.5 }), dust(c, { dur: 0.7, vol: 0.12, at: RULE.FLY }), choir(c, why === 'down' ? [N.D4, N.F4, N.A4] : [N.D4, N.A4, N.D5], { dur: 1.3, vol: 0.12, at: RULE.FLY - 0.04, vowel: 'ah', attack: 0.04 })), 'soul', 0.3),
     warn: () => play((c) => (riser(c, { dur: 0.5, vol: 0.1, from: 400, to: 1800 }), knock(c, 'clack', { vol: 0.3, at: 0.05 })), 'warn', 0.5),
-    tremble: (t = 5) => play((c) => { for (let i = 0; i < 6; i++) knock(c, 'stone', { at: i * 0.17 + (i % 2) * 0.05, vol: 0.2, rate: 0.55 + (i % 3) * 0.08 }); noise(c, { dur: Math.min(3, t), vol: 0.14, type: 'lowpass', freq: 130, to: 210, attack: 0.5, rev: 0.4 }); }, 'tremble', 1),
     shift: () => play((c) => (boom(c, { vol: 0.8, low: 30, dur: 1.3, rev: 0.6 }), dust(c, { dur: 1.8, vol: 0.32 }), [0, 1, 2, 3, 4, 5].forEach((i) => knock(c, i % 2 ? 'stone' : 'bolt', { at: 0.05 + i * 0.12, vol: 0.45, rate: 0.7 + i * 0.09, pan: (i % 2) * 0.8 - 0.4 }))), 'shift', 0.5),
     spin: (v) => play((c) => (riser(c, { dur: 1.1, vol: 0.2 * v, from: 120, to: 1600 }), knock(c, 'bolt', { vol: 0.7 * v, rate: 0.6, rev: 0.6 }), brass(c, [N.D3, N.Eb4], { dur: 0.9, vol: 0.06 * v })), 'spin', 1),
     notch: (v, sp) => at(v, (c) => knock(c, 'clack', { vol: 0.34 * v, rate: 0.9 + Math.min(0.6, sp * 0.05), dur: 0.12 }), 'notch', 0.045),

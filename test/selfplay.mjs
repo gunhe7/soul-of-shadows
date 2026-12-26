@@ -3,7 +3,7 @@ import { seeded } from './load.mjs';
 const [games, la, lb, seed] = [Number(process.argv[2]) || 20, process.argv[3] || '보통', process.argv[4] || '보통', Number(process.argv[5]) || 20261225];
 const rng = seeded(seed);
 const wins = [0, 0], lens = [], use = {}, gains = {}, why = {}, no = {}, dmg = {}, by = {};
-let duel = {}, ttk = [], blows = [], rifts = {}, boonWin = [0, 0], swaps = [0, 0], kills = 0, gold = 0, last = 0, drawn = 0, falls = 0, merged = 0, frame = 0, most = 0, bytes = 0, views = 0, firstTower = [], cost = 0, levels = [0, 0, 0], lastGap = [], early = 0, drops = 0, mdrops = 0, fates = {}, shifts = 0, cut = [0, 0], lvAt = {}, casts = {}, backs = 0, turnout = [], purse = {}, soulLv = [], restLv = [], lead = [], left = 0, purses = [], shots = 0, hits = 0, calls = 0, meet = [], came = 0, could = 0;
+let duel = {}, ttk = [], blows = [], rifts = {}, boonWin = [0, 0], swaps = [0, 0], kills = 0, gold = 0, last = 0, drawn = 0, falls = 0, merged = 0, frame = 0, most = 0, bytes = 0, views = 0, firstTower = [], cost = 0, levels = [0, 0, 0], lastGap = [], early = 0, fates = {}, lvAt = {}, casts = {}, backs = 0, turnout = [], purse = {}, soulLv = [], restLv = [], lead = [], left = 0, purses = [], shots = 0, hits = 0, calls = 0, meet = [], came = 0, could = 0;
 const winners = [];
 const add = (o, k, n = 1) => (o[k] = (o[k] || 0) + n);
 for (let g = 0; g < games; g++) {
@@ -26,10 +26,7 @@ for (let g = 0; g < games; g++) {
         if (e.k === 'soul') { if (e.why === 'move') { lastGap.push(sim.age - soulAt); soulAt = sim.age; swaps[0]++; } else swaps[1]++; }
         if (e.k === 'fall' && !first) (first = sim.age), firstTower.push(first), turnout.push(e.p);
         if (e.k === 'fall') falls++;
-        if (e.k === 'die' && e.fall) drops++;
-        if (e.k === 'mdie' && e.fall) mdrops++;
         if (e.k === 'fate') add(fates, FATES[e.i].name);
-        if (e.k === 'shift') shifts++;
         if (e.k === 'over') add(why, e.why);
         if (e.k === 'breach') (sim.t9 = sim.age), add(rifts, '열림');
         if (e.k === 'seal') add(rifts, '그냥 닫힘 ' + BEASTS[e.i].name);
@@ -56,10 +53,9 @@ for (let g = 0; g < games; g++) {
         sim.control(p, null, r.acts);
       }
       most = Math.max(most, sim.minions.length);
-      if (frame % 60 === 1) for (const u of sim.units) if (u.alive) cut[sim.g.linked(u, { x: u.p ? 40 : -40, z: 0 }) ? 0 : 1]++;
       for (const u of [...sim.units, ...sim.minions, ...sim.beasts]) {
         if (![u.x, u.z, u.hp, u.yaw].every(Number.isFinite)) throw new Error('숫자가 깨졌습니다 ' + JSON.stringify(u));
-        if (!sim.g.on(u.x, u.z, -0.4) && !u.hop && !(u.unit && (u.air > 0 || !u.alive))) throw new Error('섬 밖에 서 있습니다 ' + JSON.stringify([u.id, u.x, u.z, u.type, sim.age]));
+        if (!sim.g.on(u.x, u.z) && u.alive !== false) throw new Error('땅 밖에 서 있습니다 ' + JSON.stringify([u.id, u.x, u.z, u.type, sim.age]));
       }
       for (const s of sim.side) if (!(s.gold >= 0) || s.bag.length > RULE.BAG) throw new Error('주머니나 금화가 어긋났습니다');
       for (const u of sim.units) if (SKILL_KEYS.some((k) => u.sk[k] !== skillAt(k, u.lv)) || u.hp > u.max + 0.01) throw new Error('레벨이 어긋났습니다 ' + JSON.stringify([u.lv, u.sk, u.hp, u.max]));
@@ -88,7 +84,7 @@ console.log(`금화의 출처: 유닛마다 ${purses.map((g, k) => `${KINDS[k].n
 console.log(`피해: ${Object.entries(dmg).map(([k, v]) => `${k} ${(v / n).toFixed(0)}`).join(', ')} | ${Object.entries(by).map(([k, v]) => `${k} ${(v / n).toFixed(0)}`).join(', ')}`);
 console.log(`장착: ${Object.entries(use).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(', ')}`);
 console.log(`이긴 쪽 장착 - 진 쪽 장착: ${Object.entries(gains).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${ORBS[k].name} ${v}`).join(', ')}`);
-console.log(`다리 바뀜 ${(shifts / games).toFixed(1)}번, 떨어진 유닛 ${(drops / games).toFixed(1)} 미니언 ${(mdrops / games).toFixed(1)}, 본진과 끊긴 시간 ${((cut[1] / (cut[0] + cut[1])) * 100).toFixed(0)}%, 원판 ${JSON.stringify(fates)}`);
+console.log(`원판 ${JSON.stringify(fates)}`);
 console.log(`레벨 ${Object.entries(lvAt).map(([k, a]) => `${k}분 ${avg(a).toFixed(1)}`).join(', ')}, 가장 많이 챙긴 유닛 ${avg(soulLv).toFixed(1)} 가장 적게 챙긴 유닛 ${avg(restLv).toFixed(1)}, 집합 ${(calls / n).toFixed(1)}번(8초 뒤 곁에 있는 유닛 ${((100 * came) / (could || 1)).toFixed(0)}%), 귀환 ${(backs / games).toFixed(0)}번, 첫 타워를 부순 쪽이 이김 ${turnout.length}판 중 ${turnout.filter((p, i) => p !== winners[i]).length}`);
 { const mid = (a) => a.sort((x, y) => x - y)[Math.floor(a.length / 2)] ?? 0, solo = ttk.filter((q) => q[1] === 1).map((q) => q[0]), many = ttk.filter((q) => q[1] > 1).map((q) => q[0]); console.log(`교전: 첫 대에서 쓰러질 때까지 가운데값 혼자 ${mid(solo).toFixed(1)}초(${solo.length}번), 여럿이 ${mid(many).toFixed(1)}초(${many.length}번), 맞은 횟수 ${mid(blows)}`); const full = ttk.filter((q) => q[2] > 0.85); console.log(`교전: 성한 몸으로 시작하면 혼자 ${mid(full.filter((q) => q[1] === 1).map((q) => q[0])).toFixed(1)}초(${full.filter((q) => q[1] === 1).length}번), 여럿이 ${mid(full.filter((q) => q[1] > 1).map((q) => q[0])).toFixed(1)}초(${full.filter((q) => q[1] > 1).length}번), 맞은 횟수 ${mid(full.map((q) => q[3]))}`); }
 console.log(`균열 ${JSON.stringify(rifts)}, 균열을 더 많이 차지한 쪽이 이김 ${boonWin[0]} 짐 ${boonWin[1]}`);

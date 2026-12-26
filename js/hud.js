@@ -25,11 +25,11 @@ const Store = {
 
 // ---------------------------------------------------------------- 창
 const Modal = {
-  open(title, body, { slim = false, wide = false, onClose = null } = {}) {
+  open(title, body, { slim = false, mid = false, wide = false, onClose = null } = {}) {
     const m = $('#modal'), was = this.shown && this.onClose;
     (this.onClose = null), was && was();
     $('h2', m).textContent = title;
-    $('.box', m).classList.toggle('slim', slim), $('.box', m).classList.toggle('wide', wide);
+    $('.box', m).classList.toggle('slim', slim), $('.box', m).classList.toggle('mid', mid), $('.box', m).classList.toggle('wide', wide);
     $('.body', m).replaceChildren(...[body].flat());
     (m.hidden = false), (this.onClose = onClose);
   },
@@ -44,7 +44,7 @@ const Modal = {
 /** 스킬 설명 창에 들어가는 글 */
 function skillTip(k, s, l, lv) {
   const id = KINDS[k].id, key = SKILL_KEYS[s], Q = SKILLS[id][key], pow = KINDS[k].dmg * (1 + 0.05 * (lv - 1)), top = Q.cd.length, now = Math.max(1, l);
-  return `<h4>${Q.name}<kbd>${key.toUpperCase()}</kbd></h4><small>${SKILL_KIND[s]}${l ? ` ${l}단계` : ''} · 재사용 ${Q.cd[now - 1]}초${Q.range ? ` · 사거리 ${Q.range}` : ''}</small><p>${Q.say(skillVal(id, key, now, pow))}</p>${l && l < top ? `<p class="up">다음 단계: ${Q.say(skillVal(id, key, l + 1, pow))} (재사용 ${Q.cd[l]}초)</p>` : ''}${l ? '' : `<p class="up">${ULT_AT[0]}레벨에 열립니다</p>`}`;
+  return `<h4>${Q.name}${Keys.cap(key)}</h4><small>${SKILL_KIND[s]}${l ? ` ${l}단계` : ''} · 재사용 ${Q.cd[now - 1]}초${Q.range ? ` · 사거리 ${Q.range}` : ''}</small><p>${Q.say(skillVal(id, key, now, pow))}</p>${l && l < top ? `<p class="up">다음 단계: ${Q.say(skillVal(id, key, l + 1, pow))} (재사용 ${Q.cd[l]}초)</p>` : ''}${l ? '' : `<p class="up">${ULT_AT[0]}레벨에 열립니다</p>`}`;
 }
 
 /** 점수판에 놓는 타워의 차례: 본진, 쌍둥이 둘, 길 셋 */
@@ -63,24 +63,24 @@ const HUD = (() => {
 <i class="art" id="c-art"></i>
 <b id="c-hpt" style="${at(104.5, 66.1, 297, 9.2)}"></b><b id="c-lv" style="${at(66, 62, 24, 24)}"></b>
 <div id="c-orbs"></div>
-<button id="c-shop" style="${at(422, 52, 118, 31)}"><i class="icon" style="${iconAt(ICON.coin)}"></i><b></b><span>상점</span><kbd>P</kbd></button>`;
+<button id="c-shop" style="${at(422, 52, 118, 31)}"><i class="icon" style="${iconAt(ICON.coin)}"></i><b></b><span>상점</span>${Keys.cap('shop')}</button>`;
     skills = SKILL_KEYS.map((k, s) => {
-      const b = el('button', 'skill', `<i class="icon"></i><i class="sweep"></i><b class="cd"></b><kbd>${k.toUpperCase()}</kbd><span class="pips"></span>`);
+      const b = el('button', 'skill', `<i class="icon"></i><i class="sweep"></i><b class="cd"></b>${Keys.cap(k)}<span class="pips"></span>`);
       b.style.cssText = s ? at(162, 10, 52, 52) : at(104, 12, 48, 48);
       b.onclick = () => App.cast(k), hover(b, () => { const q = mineNow(); return q ? skillTip(q.slot, s, q.sk[s], q.lv) : ''; });
       C.append(b);
       return { b, s };
     });
     spells = SPELLS.map((S, i) => {
-      const b = el('button', 'skill small', `<i class="icon" style="${iconAt(ICON[S.id])}"></i><i class="sweep"></i><b class="cd"></b><kbd>${S.key}</kbd>`);
+      const b = el('button', 'skill small', `<i class="icon" style="${iconAt(ICON[S.id])}"></i><i class="sweep"></i><b class="cd"></b>${Keys.cap(S.id)}`);
       b.style.cssText = at(224 + i * 47, 15, 42, 42);
-      b.onclick = () => App.spell(i), hover(b, () => `<h4>${S.name}<kbd>${S.key}</kbd></h4><small>영혼의 주문 · 재사용 ${S.cd >= 180 ? `${S.cd / 60}분` : `${S.cd}초`}</small><p>${S.text}</p>`);
+      b.onclick = () => App.spell(i), hover(b, () => `<h4>${S.name}${Keys.cap(S.id)}</h4><small>영혼의 주문 · 재사용 ${S.cd >= 180 ? `${S.cd / 60}분` : `${S.cd}초`}</small><p>${S.text}</p>`);
       C.append(b);
       return b;
     });
-    const rec = el('button', 'skill round', `<i class="icon" style="${iconAt(ICON.recall)}"></i><i class="sweep"></i><kbd>B</kbd>`);
+    const rec = el('button', 'skill round', `<i class="icon" style="${iconAt(ICON.recall)}"></i><i class="sweep"></i>${Keys.cap('recall')}`);
     (rec.id = 'c-recall'), (rec.style.cssText = at(367, 18, 36, 36)), (rec.onclick = () => send({ t: 'recall' }));
-    hover(rec, () => `<h4>귀환<kbd>B</kbd></h4><small>${RULE.RECALL}초</small><p>움직이지 않고 기다리면 집으로 돌아갑니다. 맞거나 움직이면 끊깁니다.</p>`);
+    hover(rec, () => `<h4>귀환${Keys.cap('recall')}</h4><small>${RULE.RECALL}초</small><p>움직이지 않고 기다리면 집으로 돌아갑니다. 맞거나 움직이면 끊깁니다.</p>`);
     C.append(rec);
     $('#c-orbs').append(...[0, 1, 2].map((i) => { const n = el('span'); n.style.cssText = at(424 + i * 42, 12, 32, 32); return n; }));
     $('#c-shop').onclick = () => shop();
@@ -94,10 +94,10 @@ const HUD = (() => {
     }));
     // 양쪽 유닛 목록
     const row = (k, side) => {
-      const b = el('button', 'mate', `<i class="bust"></i><b class="down"></b><i class="art"></i><b class="lv"></b><span class="who">${KINDS[k].name}</span><span class="hp"><i></i></span><span class="orbs"><i></i><i></i><i></i></span><i class="ult"></i><kbd>${k + 1}</kbd>`);
+      const b = el('button', 'mate', `<i class="bust"></i><b class="down"></b><i class="art"></i><b class="lv"></b><span class="who">${KINDS[k].name}</span><span class="hp"><i></i></span><span class="orbs"><i></i><i></i><i></i></span><i class="ult"></i>${Keys.cap(`soul${k + 1}`)}`);
       if (side === '#allies') { // 누르고 있으면 그 유닛의 시점, 숫자를 누르면 영혼이 옮겨 간다. 깃든 유닛이 쓰러졌을 때는 어디를 눌러도 옮겨 간다
         b.onpointerdown = (e) => { if (e.button) return; if (e.target.tagName === 'KBD' || !mineNow()?.alive) App.soul(k); else App.gaze('mouse', { i: k }); };
-        hover($('kbd', b), () => `<h4>영혼 옮기기<kbd>${k + 1}</kbd></h4><small>재사용 ${RULE.SWAP / 60}분</small><p>${KINDS[k].name}에게 영혼이 옮겨 갑니다. 깃든 유닛이 쓰러졌을 때는 기다리지 않습니다.</p>`);
+        hover($('kbd', b), () => `<h4>영혼 옮기기${Keys.cap(`soul${k + 1}`)}</h4><small>재사용 ${RULE.SWAP / 60}분</small><p>${KINDS[k].name}에게 영혼이 옮겨 갑니다. 깃든 유닛이 쓰러졌을 때는 기다리지 않습니다.</p>`);
       }
       $(side).append(b);
       return b;
@@ -233,8 +233,11 @@ const HUD = (() => {
 
   // ------------------------------------------------ 지도: 땅과 타워와 미니언은 다 보이지만, 유닛은 내 화면에 들어온 것만 보인다
   const MAP_W = ARENA.hw * 2 + 9, MAP_H = ARENA.hd * 2 + 8;
-  let base = null, size = 0;
+  let base = null, size = 0, mapT = 0;
   function mini(v) {
+    const now = performance.now();
+    if (base && now - mapT < 32) return; // 지도는 1초에 서른 번이면 충분하다
+    mapT = now;
     const c = $('#mini'), dpr = Math.min(devicePixelRatio || 1, 2), W = Math.round(c.clientWidth * dpr), H = Math.round(c.clientHeight * dpr), r = dpr * [1, 1.35, 1.9][size]; // r = 표시의 크기: 지도를 키우면 함께 커진다
     if (!W) return;
     if (c.width !== W || c.height !== H || !base) (c.width = W), (c.height = H), (base = null);
@@ -248,23 +251,16 @@ const HUD = (() => {
         q.closePath(), (q.fillStyle = '#26364f'), q.fill(), (q.strokeStyle = '#0a0618'), (q.lineWidth = 1.6 * r), q.stroke();
         disc(q, s.x, s.z, s.r * k), (q.fillStyle = s.kind === 'spring' ? (s.p !== me ? '#9a2c44' : '#2f45b8') : s.kind === 'home' ? (s.p !== me ? '#60182a' : '#1a2468') : '#33205c'), q.fill(), (q.strokeStyle = '#c99a4a'), (q.lineWidth = 1.1 * r), q.stroke();
       });
+      (q.lineWidth = BRIDGE_W * 2 * k), (q.strokeStyle = '#5b4591');
+      for (const b of BRIDGES) q.beginPath(), q.moveTo(X(b.x0), Y(b.z0)), q.lineTo(X(b.x1), Y(b.z1)), q.stroke();
       for (const b of BUSHES) disc(q, b.x, b.z, b.r * k), (q.fillStyle = 'rgba(66,70,210,.6)'), q.fill();
       q.fillStyle = '#a793cf'; // 엄폐물
       for (const w of WALLS) q.fillRect(X(w.x - w.hw), Y(w.z - w.hd), Math.max(1.6 * r, w.hw * 2 * k), Math.max(1.6 * r, w.hd * 2 * k));
       for (const o of OBSTACLES) if (o.kind !== 'altar') disc(q, o.x, o.z, Math.max(1.1 * r, o.r * k)), q.fill();
     }
     g.clearRect(0, 0, W, H);
-    // 땅목: 이어짐, 곧 갈라짐(붉음), 곧 붙음(푸른 점선)
     const blink = 0.55 + 0.45 * Math.sin(performance.now() / 110);
     g.drawImage(base, 0, 0);
-    for (const b of BRIDGES) {
-      const st = v.br[b.g];
-      if (st === '0') continue;
-      g.beginPath(), g.moveTo(X(b.x0), Y(b.z0)), g.lineTo(X(b.x1), Y(b.z1));
-      g.setLineDash(st === '3' ? [3 * r, 3 * r] : []);
-      (g.lineWidth = st === '3' ? 2.4 * r : BRIDGE_W * 2 * k), (g.strokeStyle = st === '1' ? '#5b4591' : st === '2' ? `rgba(255,84,50,${blink})` : `rgba(130,160,255,${blink})`), g.stroke();
-    }
-    g.setLineDash([]);
     // 가운데 원판과 남은 시간
     disc(g, 0, 0, 5.2 * k), (g.fillStyle = v.fate.spin > 0 ? `rgba(255,214,120,${blink})` : 'rgba(110,70,190,.75)'), g.fill(), (g.strokeStyle = '#e9c77f'), (g.lineWidth = r), g.stroke();
     if (v.ph === 'fight' && v.fate.spin <= 0) (g.fillStyle = '#ffe9b8'), (g.font = `700 ${Math.round(10 * r)}px Cinzel, serif`), (g.textAlign = 'center'), (g.textBaseline = 'middle'), g.fillText(String(Math.max(0, Math.ceil(v.fate.in))), X(0), Y(0) + r);
@@ -315,7 +311,7 @@ const HUD = (() => {
     if (worn && !wornAt(worn)) worn = null;
     const o = worn ? wornAt(worn) : Desk.hides(pick) ? null : M.bag[pick], pair = o && !worn && o[1] < RULE.LEVEL && M.bag.some((x, i) => i !== pick && x[0] === o[0] && x[1] === o[1]);
     $('#shop').classList.toggle('away', !here);
-    setText($('#shopnote'), here ? (mixed ? '영혼 혼선이 끝나야 구슬을 끼울 수 있습니다' : '') : '집에 있을 때만 쓸 수 있습니다. B를 눌러 귀환하세요');
+    setText($('#shopnote'), here ? (mixed ? '영혼 혼선이 끝나야 구슬을 끼울 수 있습니다' : '') : `집에 있을 때만 쓸 수 있습니다. ${Keys.name('recall')} 키를 눌러 귀환하세요`);
     setText($('#shopgold'), String(M.gold));
     $('#b-draw').classList.toggle('off', !here || M.gold < M.cost || M.bag.length >= RULE.BAG), setText($('#b-draw small'), String(M.cost));
     setText($('#bagn'), `${M.bag.length} / ${RULE.BAG}`);
@@ -346,10 +342,6 @@ const HUD = (() => {
 
   // ------------------------------------------------ 한 장면
   const effects = (v) => [v.fx[0] > 0 && `암전 ${Math.ceil(v.fx[0])}초. 내 유닛과 타워 둘레만 보입니다`, v.fx[1] > 0 && `과부하 ${Math.ceil(v.fx[1])}초. 스킬과 구슬이 두 배로 빨리 돌아옵니다`, v.fx[2] && '다음 미니언은 금화를 두 배로 줍니다', v.fx[3] > 0 && `역전 방벽 ${Math.ceil(v.fx[3])}초`, v.fx[4] > 0 && `영혼 혼선 ${Math.ceil(v.fx[4])}초. 조종하지 않는 유닛의 구슬이 서로 바뀌었습니다`].filter(Boolean).join(' · ');
-  function onShaky(q, v) { // 곧 갈라질 땅 위에 있는지
-    if (!v.br.includes('2') || ISLES.some((s) => Math.hypot(q.x - s.x, q.z - s.z) < s.r - 0.2)) return false;
-    return BRIDGES.some((b) => { const px = q.x - b.x0, pz = q.z - b.z0, t = px * b.dx + pz * b.dz; return v.br[b.g] === '2' && t > 0 && t < b.len && Math.abs(px * b.dz - pz * b.dx) < BRIDGE_W + 0.3; });
-  }
   /** 재사용 시간을 어둠이 도는 바늘과 숫자로 보인다 */
   function cool(b, left, all) {
     setVar($('.sweep', b), '--f', clamp(left / all).toFixed(3));
@@ -391,10 +383,10 @@ const HUD = (() => {
       until($('#u-rift'), t, st === 2 ? BEASTS[k].name : st ? '균열 열림' : '공허의 균열', st === 1, st === 2 ? t / RIFT.STAY : st ? 1 : t / RIFT.EVERY);
     }
     // 가운데 위의 알림 한 줄
-    const shaky = fight && q.alive && q.hop === undefined && onShaky(q, v), L = App.look, lost = fight && !q.alive && M.fly <= 0 && mine.some((u) => u.alive);
-    const text = !fight ? '' : lost ? '영혼이 옮겨 갈 유닛을 고르세요. 숫자 1~5' : L ? (L.i >= 0 ? `${KINDS[L.i].name}의 시점` : '지도로 보는 중') : M.ral > 0 && !shaky ? `집합! 아군이 ${Math.ceil(M.ral)}초 동안 곁에서 함께 싸웁니다` : shaky ? '이 땅은 곧 갈라집니다. 광장으로 피하세요!' : v.fate.spin > 0 ? '가운데 제단의 원판이 돌고 있습니다' : effects(v) || (hurry ? '곧 달이 집니다. 타워가 더 온전한 쪽이 이깁니다' : '');
+    const L = App.look, lost = fight && !q.alive && M.fly <= 0 && mine.some((u) => u.alive);
+    const text = !fight ? '' : lost ? `영혼이 옮겨 갈 유닛을 고르세요. ${Keys.span('soul')}` : L ? (L.i >= 0 ? `${KINDS[L.i].name}의 시점` : '지도로 보는 중') : M.ral > 0 ? `집합! 아군이 ${Math.ceil(M.ral)}초 동안 곁에서 함께 싸웁니다` : v.fate.spin > 0 ? '가운데 제단의 원판이 돌고 있습니다' : effects(v) || (hurry ? '곧 달이 집니다. 타워가 더 온전한 쪽이 이깁니다' : '');
     setText($('#band'), text);
-    setCls($('#top'), shaky || hurry ? 'danger' : lost || L || M.ral > 0 || v.fate.spin > 0 ? 'day' : '');
+    setCls($('#top'), hurry ? 'danger' : lost || L || M.ral > 0 || v.fate.spin > 0 ? 'day' : '');
     mates(allies, mine, v, true), mates(foes, theirs, v, false);
     for (const [q, p] of [['#b0', me], ['#b1', 1 - me]]) [...$(q).children].forEach((n, i) => { const t = fight ? v.bn[p][i] : 0; n.hidden = t <= 0; if (t > 0) setText($('b', n), String(t)), setVar(n, '--f', (t / RIFT.BOON).toFixed(3)); });
 
@@ -438,7 +430,7 @@ const HUD = (() => {
     while (feed.length > 5) feed.pop().n.remove();
   }
   function hear(e) {
-    if (e.k === 'die') line(e.fall ? `${who(e.id)} 갈라진 틈으로 추락` : e.void ? `<b>균열의 몬스터</b> <i>⚔</i> ${who(e.id)}` : e.by >= 0 ? `${who(e.by)} <i>⚔</i> ${who(e.id)}` : `${who(e.id)} 쓰러짐`);
+    if (e.k === 'die') line(e.void ? `<b>균열의 몬스터</b> <i>⚔</i> ${who(e.id)}` : e.by >= 0 ? `${who(e.by)} <i>⚔</i> ${who(e.id)}` : `${who(e.id)} 쓰러짐`);
     else if (e.k === 'fall') {
       const own = e.p === me;
       line(`<b class="${e.p !== me ? 'r' : 'b'}">${e.core ? '본진' : e.twin ? '쌍둥이' : LANE_NAMES[e.lane]} 타워</b> 무너짐`);
@@ -486,15 +478,16 @@ const HUD = (() => {
     $('#hint').classList.add('on');
     hintT = s;
   }
-  function banner(title, text, { lose = false, big = false, acts = [], stat = null, extra = null } = {}) {
+  function banner(title, text, { lose = false, big = false, acts = [], stat = null, names = [], extra = null } = {}) {
     const b = $('#banner');
     shop(false), board(false);
     (b.className = [lose ? 'lose' : 'victor', big && 'big'].filter(Boolean).join(' ')), (b.hidden = false);
-    ($('h1', b).textContent = title), ($('p', b).textContent = text);
-    const rows = stat && [['쓰러뜨린 유닛', 'kills'], ['부순 타워', 'tow'], ['마지막으로 때린 미니언', 'last'], ['모은 금화', 'gold'], ['뽑은 구슬', 'drawn']];
-    $('.stat', b).innerHTML = rows ? rows.map(([n, k]) => `<b>${Math.round(stat[me][k])}</b><span>${n}</span><b>${Math.round(stat[1 - me][k])}</b>`).join('') : '';
+    ($('h1 span', b).textContent = title), ($('p', b).textContent = text);
+    const rows = [['쓰러뜨린 유닛', 'kills'], ['부순 타워', 'tow'], ['잡은 미니언', 'last'], ['모은 금화', 'gold'], ['뽑은 구슬', 'drawn']], n = (p, k) => Math.round(stat[p][k]);
+    const side = (p) => `<b class="${p === me ? 'us' : 'them'}">${esc(names[p])}</b>${rows.map(([, k]) => `<em class="${n(p, k) >= n(1 - p, k) ? 'top' : ''}">${n(p, k).toLocaleString('en')}</em>`).join('')}`;
+    $('.stat', b).innerHTML = stat ? `<i></i>${rows.map(([t]) => `<span>${t}</span>`).join('')}${side(me)}${side(1 - me)}` : '';
     $('.rr', b)?.remove(), extra && $('.fate', b).prepend(extra);
-    $('.acts', b).replaceChildren(...acts.map(([name, f, cls]) => Object.assign(el('button', `btn ${cls || 'stone'}`, name), { onclick: f })));
+    $('.acts', b).replaceChildren(...acts.map(([name, f, cls]) => Object.assign(el('button', `pill ${cls || ''}`, name), { onclick: f })));
   }
   return {
     build, start, fresh, draw, hear, toast, hint, news, banner, shop, board, mapSize, equip: (i) => equip(i),
@@ -514,7 +507,7 @@ const Prep = (() => {
   function draw() {
     const K = KINDS[st.sel];
     [...$('#roles').children].forEach((b, i) => (b.classList.toggle('on', st.sel === i), b.setAttribute('aria-pressed', st.sel === i)));
-    $('#kit').replaceChildren(...SKILL_KEYS.map((k, s) => { const Q = SKILLS[K.id][k]; return el('div', '', `<i class="icon" style="${iconAt(skillIcon(st.sel, s))}"></i><div><small>${SKILL_KIND[s]}</small><b>${Q.name}<kbd>${k.toUpperCase()}</kbd></b><p>${Q.say(skillVal(K.id, k, 1, K.dmg))}</p></div>`); }));
+    $('#kit').replaceChildren(...SKILL_KEYS.map((k, s) => { const Q = SKILLS[K.id][k]; return el('div', '', `<i class="icon" style="${iconAt(skillIcon(st.sel, s))}"></i><div><small>${SKILL_KIND[s]}</small><b>${Q.name}${Keys.cap(k)}</b><p>${Q.say(skillVal(K.id, k, 1, K.dmg))}</p></div>`); }));
     const go = $('#prepgo');
     (go.textContent = st.ready ? '준비 취소' : '준비 완료'), go.classList.toggle('gold', !st.ready);
   }
@@ -525,7 +518,7 @@ const Prep = (() => {
       $('#prepmore').onclick = () => (Sound.click(), Cards.codex());
       $('#roles').replaceChildren(...KINDS.map((K, i) => {
         const b = Cards.make(`unit:${i}:0`);
-        b.append(el('kbd', '', String(i + 1)));
+        b.insertAdjacentHTML('beforeend', Keys.cap(`soul${i + 1}`));
         b.onclick = () => ((st.sel = i), Sound.select(), draw(), tell({ sel: i }));
         return b;
       }));

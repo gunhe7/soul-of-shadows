@@ -2,7 +2,7 @@
 //
 // 한쪽에 유닛 다섯. 플레이어는 그중 하나에 깃든 '영혼'이다. 나머지 넷은 스스로 싸운다.
 // 조작은 넷이다: 어느 쪽으로 걸을지, 어느 쪽을 칠지, 스킬과 궁극기를 어디에 쓸지. 공격은 겨눈 쪽으로 곧게 나가고, 적이 없어도 나가며, 걸음을 늦추지 않는다.
-// 75~100초마다 영혼은 아무 유닛으로나 옮겨 가고, 그 순간 붙어 있던 대륙의 일부가 갈라지고 다른 대륙이 와서 붙는다.
+// 영혼은 2분에 한 번 원하는 유닛으로 옮겨 가고, 깃든 유닛이 쓰러지면 바로 다른 유닛을 고른다. 대륙은 다리로 늘 이어져 있고, 아무도 땅 밖으로 나가지 못한다.
 // 유닛은 18레벨까지 자란다. 미니언의 막타와 킬을 챙긴 유닛이 경험치를 거의 다 가져가고, 스킬은 레벨을 따라 저절로 오른다.
 // 금화는 한편 다섯이 지갑 하나를 함께 쓴다. 누가 벌든 거기에 쌓이고, 구슬은 그 금화로 뽑는다. 뽑을수록 비싸진다.
 // 금화로 구슬을 뽑고 끼우는 일은 영혼이 깃든 유닛이 본진에 있을 때만 할 수 있다.
@@ -11,13 +11,13 @@
 const RULE = {
   TEAM: 5, BAG: 6, SLOTS: 3, LEVEL: 3, MAX: 18, R: 0.38,
   PREP: 45, COUNT: 9.8, OVER: 6.4, FINALE: 10.4,
-  SWAP: 120, LOST: 3, FLY: 0.7, LAND: [75, 100], LAND_WARN: 5,
+  SWAP: 120, LOST: 3, FLY: 0.7,
   GOLD: 300, DRAW: 300, DRAW_UP: 45, SELL: 90, KILL: 95, STREAK: 35, TOWER_GOLD: 560, INCOME: 1.5, INCOME_AT: 30,
   WAVE_FIRST: 12, WAVE_EVERY: 36, MINIONS: 120,
   REGEN_WAIT: 5, REGEN: 0.03, HOME: 0.2, HOME_R: 6.5, BURN: 0.22, RECALL: 7,
   DOWN: 8, DOWN_LV: 1.5, DOWN_LATE: 1.2, XP: 110, XP_LV: 72, XP_R: 15, XP_HELP: 0.3, XP_NEAR: 0.03, ARC: 0.85, CLEAVE: 0.4, AMMO: 5,
   TOWER_R: 8, TOWER_EVERY: 1, TOWER_DMG: 840, TOWER_GROW: 55, TOWER_HP: 36000, TWIN_HP: 20000, CORE_HP: 44000, BARE: 0.35, WARD: 18000, NIP: 0.65,
-  SEEN: 2.6, SEEN_DARK: 5.2, SIGHT: [18.5, 13.4, 10], AIR: 3, EARLY: 300, FIRM: 0.35, LATE: 720, WANE: 0.7, TIME: 2100,
+  SEEN: 2.6, SEEN_DARK: 5.2, SIGHT: [18.5, 13.4, 10], EARLY: 300, FIRM: 0.35, LATE: 720, WANE: 0.7, TIME: 2100,
   FATE_EVERY: 120, FATE_SPIN: 3.4, FATE_SHOW: 1.8,
 };
 /** n 개를 뽑은 뒤의 뽑기 값 */
@@ -29,7 +29,7 @@ const FATES = [
   { id: 'eclipse', name: '암전', t: 18, text: '온 세상이 어둠에 덮입니다. 내 유닛과 타워 둘레만 보입니다' },
   { id: 'over', name: '과부하', t: 15, text: '모든 구슬과 스킬의 재사용 시간이 절반이 됩니다' },
   { id: 'rich', name: '황금 미니언', t: 0, text: '다음에 나오는 미니언은 금화를 두 배로 줍니다' },
-  { id: 'force', name: '강제 교대', t: 0, text: '두 진영의 영혼이 지금 바로 옮겨 가고 대륙도 움직입니다' },
+  { id: 'force', name: '강제 교대', t: 0, text: '두 진영의 영혼이 지금 바로 다른 유닛으로 옮겨 갑니다' },
   { id: 'ward', name: '역전 방벽', t: 15, text: '밀리고 있는 쪽의 타워에 보호막이 생깁니다' },
   { id: 'titan', name: '거인화', t: 20, text: '지금 영혼이 깃든 유닛이 1.3배로 커지고 튼튼해집니다' },
   { id: 'scramble', name: '영혼 혼선', t: 15, text: '조종하지 않는 유닛 넷의 구슬이 무작위로 서로 뒤바뀝니다' },
@@ -96,9 +96,8 @@ class Sim {
     this.ready = [false, false];
     this.bot = [false, false]; // 이 쪽의 영혼을 컴퓨터가 움직이는지
     this.side = [0, 1].map(() => ({ sel: 0, soulT: 0, look: null, fly: 0, lost: 0, bag: [], gold: RULE.GOLD, earned: 0, spell: SPELLS.map(() => 0), rally: 0, boons: [0, 0, 0, 0], rifts: 0, hunt: [], errand: false, buf: null, dir: [0, 0], aim: 0, fire: 0, ease: 0, told: 0, kills: 0, last: 0, drawn: 0, focus: -1, guard: -1, planT: 0 }));
-    this.landAt = this.landGap();
     this.waveAt = RULE.WAVE_FIRST, this.wave = 0, this.spawn = [];
-    this.g = new Ground(), this.nextOpen = null, this.shiftAt = 0;
+    this.g = new Ground();
     this.fate = { at: RULE.FATE_EVERY, spin: 0, k: -1, bag: [], show: 0 };
     this.dark = this.over = this.wardT = this.mixT = 0, this.rich = false;
     const flip = rng() < 0.5; // 위아래 길을 뒤집어 매번 다른 자리에서 싸운다. 두 진영이 똑같이 뒤집힌다
@@ -115,14 +114,13 @@ class Sim {
     this.beasts = [], this.bid = 0, this.hazards = [], this.rift = { st: 0, at: RIFT.FIRST, t: 0, x: 0, z: 0, spot: -1, kind: 0, id: -1, bag: [] };
     this.relist();
   }
-  landGap() { return RULE.LAND[0] + this.rng() * (RULE.LAND[1] - RULE.LAND[0]); }
   /** 한 번 쓰러지면 사라지는 것들. 레벨과 스킬, 구슬은 여기에 없다 */
   freshUnit() {
     return {
       alive: true, down: 0, vx: 0, vz: 0, mx: 0, mz: 0, stun: 0, root: 0, fz: 0, frost: 0, frostT: 0, frostNo: 0, slow: 0, slowK: 0, sil: 0, inv: 0,
       atk: 0, way: 0, face: 0, foe: -1, foeT: -99, wait: 0, ammo: RULE.AMMO, step: 0, rest: 0, cast: null, dash: null, hop: null, flurry: null, rec: 0,
       shield: 0, shT: 0, emp: 0, empT: 0, veil: 0,
-      calm: 0, loud: 0, rush: 0, haste: 0, crit: 0, heatId: -1, heatN: 0, pushN: 0, shadeT: 2, vorT: 2, leapT: 0, cloneT: 0, willed: false, hush: {}, trail: [], trailT: 0, bully: 0, burn: 0, air: 0, titan: 0, hid: false, lastBy: -1, lastT: -99,
+      calm: 0, loud: 0, rush: 0, haste: 0, crit: 0, heatId: -1, heatN: 0, pushN: 0, shadeT: 2, vorT: 2, leapT: 0, cloneT: 0, willed: false, hush: {}, trail: [], trailT: 0, bully: 0, burn: 0, titan: 0, hid: false, lastBy: -1, lastT: -99,
       think: this.rng() * 0.3, want: null, flee: false, wob: this.rng() * 9, navT: 0, skT: 0,
     };
   }
@@ -179,7 +177,6 @@ class Sim {
     this.clock = this.age;
     this.spin(dt);
     this.swap(dt);
-    this.bridges();
     this.waves(dt);
     this.rifts(dt);
     // 어느 쪽도 먼저 움직이는 이득을 보지 않게, 걸음마다 순서를 뒤집는다
@@ -284,29 +281,6 @@ class Sim {
     this.emit({ k: 'soul', from: a.slot, to: slot, x: a.x, z: a.z, why }, p);
   }
 
-  // ------------------------------------------------ 대륙
-  /** 대륙은 저 혼자 때때로 움직인다. 5초 전에 어느 땅이 갈라지고 붙을지 정해 두고 떤다 */
-  bridges() {
-    if (!this.nextOpen && this.landAt - this.age <= RULE.LAND_WARN) this.tremble(this.landAt);
-    if (this.nextOpen && this.age >= this.shiftAt) this.shift();
-  }
-  tremble(at) {
-    const now = this.g.open;
-    if (!this.nextOpen) this.nextOpen = nextSpans(now, this.rng);
-    this.shiftAt = at;
-    this.g.set(now, now.map((v, i) => (v && this.nextOpen[i] ? 1 : 0)));
-    this.emit({ k: 'tremble', now: now.join(''), next: this.nextOpen.join(''), t: Math.round((at - this.age) * 10) / 10 });
-  }
-  shift() {
-    const was = this.g.open;
-    this.g.set(this.nextOpen);
-    this.emit({ k: 'shift', was: was.join(''), now: this.nextOpen.join('') });
-    (this.nextOpen = null), (this.landAt = this.age + this.landGap());
-    for (const u of this.units) if (u.alive && !u.hop && !this.drifts(u) && !this.g.on(u.x, u.z, -0.35)) this.slain(u, this.age - u.lastT < 5 && u.lastBy >= 0 ? this.units[u.lastBy] : null, 'fall');
-    for (const b of this.beasts) if (!b.hop && !this.g.on(b.x, b.z, -0.3)) [b.x, b.z] = this.g.free(b.x, b.z);
-    for (const m of this.minions) if (m.hp > 0 && !this.g.on(m.x, m.z, -0.3)) (m.hp = 0), this.emit({ k: 'mdie', id: m.id, p: m.p, type: m.type, x: m.x, z: m.z, by: -1, fall: 1 });
-  }
-
   // ------------------------------------------------ 가운데 섬의 공용 원판
   spin(dt) {
     const f = this.fate;
@@ -333,12 +307,10 @@ class Sim {
     else if (F.id === 'over') this.over = F.t;
     else if (F.id === 'rich') this.rich = true;
     else if (F.id === 'force') {
-      // 영혼은 바로 옮겨 가고, 다리는 2초 떨다가 바뀐다
       for (let p = 0; p < 2; p++) {
         const s = this.side[p], live = this.units.filter((u) => u.p === p && u.alive && u.slot !== s.sel);
         if (live.length) this.soul(p, live[Math.floor(this.rng() * live.length)].slot, 'force');
       }
-      this.tremble(this.age + 2);
     } else if (F.id === 'ward') {
       this.wardT = F.t, (e.p = Math.abs(sum[0] - sum[1]) < 1 ? 2 : sum[0] < sum[1] ? 0 : 1);
       for (const t of this.towers) if (t.alive && (e.p === 2 || t.p === e.p)) t.shield = RULE.WARD;
@@ -404,7 +376,7 @@ class Sim {
     const far = (t) => Math.abs(t.z - (lane - 1) * 4), up = this.towers.filter((q) => q.p !== p && q.alive), t = up.find((q) => q.lane === lane) || up.filter((q) => q.twin).sort((a, b) => far(a) - far(b))[0] || this.towers[(1 - p) * 4 + 3];
     return this.g.flow(t.id, t.x, t.z);
   }
-  /** 미니언 하나의 걸음: 가까운 적을 때리고, 없으면 열린 다리를 따라간다. 다리가 끊겨 있으면 기다린다 */
+  /** 미니언 하나의 걸음: 가까운 적을 때리고, 없으면 제 길을 따라간다 */
   march(m, dt) {
     const K = MINION[m.type];
     this.chill(m, dt);
@@ -420,17 +392,16 @@ class Sim {
         if (e.beast && m.type !== 3) continue; // 미니언은 몬스터를 거들떠보지 않는다
         const d = dist(m, e) - e.r;
         if (K.reach > 3 && d < 6 && this.walled(m, e)) continue; // 엄폐물 너머로는 쏘지 않는다
-        if (d < 1.6 || K.reach > 3 || m.reach > 3 ? false : !this.g.clear(m.x, m.z, e.x, e.z) && !e.tower) continue; // 끊긴 틈 너머는 넘보지 않는다
+        if (d < 1.6 || K.reach > 3 || m.reach > 3 ? false : !this.g.clear(m.x, m.z, e.x, e.z) && !e.tower) continue; // 곧장 갈 수 없는 적은 넘보지 않는다
         if (d > sight || e.hp <= 0 || !this.open(e) || (e.unit && (e.inv > 0 || d > (m.type === 3 ? 7 : 3.9) || !this.sees(m.p, e)))) continue;
         const s = d + (e.unit ? (m.type === 3 || e.bully > 0 ? -2 : 2.2) : e.tower ? 1.2 : 0) - (e.id === m.to ? 0.7 : 0);
         if (s < bs) (bs = s), (best = e);
       }
       m.to = best ? best.id : -1;
     }
-    const e = this.ent(m.to), shaky = this.nextOpen && this.g.bad(m.x, m.z) && this.g.isle(m.x, m.z) < 0; // 곧 무너질 다리 위에서는 싸우지 않고 섬으로 피한다
+    const e = this.ent(m.to);
     let gx, gz, stop = 0.2;
-    if (shaky) [gx, gz] = this.g.free(m.x, m.z);
-    else if (e && e.hp > 0 && e.alive !== false) {
+    if (e && e.hp > 0 && e.alive !== false) {
       const d = dist(m, e) - e.r - m.r, a = Math.atan2(e.x - m.x, e.z - m.z);
       if (d <= (m.reach || K.reach)) {
         m.yaw = dampAng(m.yaw, a, 14, dt);
@@ -444,9 +415,8 @@ class Sim {
       (gx = e.x), (gz = e.z);
     } else {
       if (m.type === 3) return this.glide(m, dt, 0, 0);
-      if (!(m.look > 0) || m.ver !== this.g.ver) (m.look = 0.3 + this.rng() * 0.15), (m.ver = this.g.ver), (m.way = this.g.ahead(this.flow(m.p, m.lane), m.x, m.z, 4));
+      if (!(m.look > 0)) (m.look = 0.3 + this.rng() * 0.15), (m.way = this.g.ahead(this.flow(m.p, m.lane), m.x, m.z, 4));
       m.look -= dt;
-      if (!m.way) return this.glide(m, dt, 0, 0);
       // 여럿이 나란히 걷는다
       const a = Math.atan2(m.way[0] - m.x, m.way[1] - m.z);
       (gx = m.way[0] + Math.cos(a) * m.side * 0.7), (gz = m.way[1] - Math.sin(a) * m.side * 0.7);
@@ -603,9 +573,7 @@ class Sim {
     return q && q.alive ? q : null;
   }
   /** 부름을 받고 달려가는 중인지 */
-  rushing(u) { const q = this.leader(u); return !!q && (u.air > 0 || dist(u, q) > 5); }
-  /** 유령 질주와 집합: 발밑에 땅이 없어도 3초까지 떠서 건넌다 */
-  drifts(u) { return !!u.o && u.air < RULE.AIR && (this.lv(u, 'ghost') > 0 || (!!u.unit && this.rushing(u))); }
+  rushing(u) { const q = this.leader(u); return !!q && dist(u, q) > 5; }
   /** 막힌 곳에서 밀어낸다. 부딪혔으면 true */
   collide(u) {
     let hit = false;
@@ -625,12 +593,12 @@ class Sim {
         hit = true;
       }
     }
-    if (!this.drifts(u) && this.g.keep(u)) hit = true; // 섬과 다리의 가장자리
+    if (this.g.keep(u)) hit = true; // 광장과 다리의 가장자리
     return hit;
   }
   speed(u) {
     const r = u.rush > 0 && this.val(u, 'rush');
-    return KINDS[u.k].speed * (1 + this.boon(u.p, 3)) * (1 + 0.004 * (u.lv - 1)) * (1 - u.slowK) * (r ? 1 + r.s : 1) * (u.haste > 0 ? 1.25 : 1) * (this.lv(u, 'ghost') ? (u.air > 0 ? 1.3 : 1.08) : 1) * (this.rushing(u) ? 1.6 : 1);
+    return KINDS[u.k].speed * (1 + this.boon(u.p, 3)) * (1 + 0.004 * (u.lv - 1)) * (1 - u.slowK) * (r ? 1 + r.s : 1) * (u.haste > 0 ? 1.25 : 1) * (this.lv(u, 'ghost') ? 1.08 : 1) * (this.rushing(u) ? 1.6 : 1);
   }
   /** 사람이 걷게 할 수 있는 빠르기. 참가자의 화면이 제 유닛을 앞질러 그리는 데 쓴다 */
   stride(u) { return !u.alive || u.cast || u.dash || u.hop || u.flurry || u.stun > 0 || u.root > 0 ? 0 : r2(this.speed(u)); }
@@ -650,14 +618,6 @@ class Sim {
     const k = this.speed(u);
     (u.mx = damp(u.mx, mx * k, 45, dt)), (u.mz = damp(u.mz, mz * k, 45, dt));
     (u.x += (u.mx + u.vx) * dt), (u.z += (u.mz + u.vz) * dt);
-    if (this.g.on(u.x, u.z)) u.air = 0;
-    else if (this.drifts(u)) u.air += dt;
-    else if (!this.g.on(u.x, u.z, -0.7)) {
-      // 떠 있을 힘이 다했다: 가장 가까운 섬으로 끌려간다
-      const q = { x: u.x, z: u.z };
-      this.g.keep(q, 0.8);
-      return void (u.hop = { t: 0, T: 0.35, x0: u.x, z0: u.z, x1: q.x, z1: q.z });
-    }
     this.collide(u);
     const f = Math.exp(-7 * dt);
     (u.vx *= f), (u.vz *= f);
@@ -708,9 +668,9 @@ class Sim {
     }
     this.move(u, dt, mx, mz);
   }
-  /** (gx, gz) 로 가는 길에서 지금 향할 방향. 길 찾기는 가끔만 하고, 다리가 바뀌면 바로 다시 찾는다 */
+  /** (gx, gz) 로 가는 길에서 지금 향할 방향. 길 찾기는 가끔만 한다 */
   head(u, gx, gz, dt, stop = 0.15) {
-    if (!(u.navT > 0) || u.ver !== this.g.ver || Math.hypot(gx - u.ngx, gz - u.ngz) > 1.2) Brain.route(this, u, gx, gz);
+    if (!(u.navT > 0) || Math.hypot(gx - u.ngx, gz - u.ngz) > 1.2) Brain.route(this, u, gx, gz);
     u.navT -= dt;
     return u.via ? this.steer(u, u.nx, u.nz, 0.1) : this.steer(u, gx, gz, stop);
   }
@@ -739,7 +699,7 @@ class Sim {
   hold(u) { (u.atk = 0), (u.wait = Math.min(u.wait, 0.1)), (u.ammo = Math.min(RULE.AMMO, u.ammo + 1)); }
   /** way 쪽으로 공격을 시작한다. 겨눌 적이 없어도 된다 */
   attack(u, way, auto) {
-    if (u.ammo < 1 || u.atk > 0 || u.wait > 0 || u.stun > 0 || u.dash || u.hop || u.cast || u.air > 0 || !u.alive) return false;
+    if (u.ammo < 1 || u.atk > 0 || u.wait > 0 || u.stun > 0 || u.dash || u.hop || u.cast || !u.alive) return false;
     const K = KINDS[u.k], n = this.pace(u);
     this.unrecall(u);
     // 그림자 밟기: 가장 약해진 적의 등 뒤로
@@ -919,7 +879,6 @@ class Sim {
     const q = u.dash, s = Math.min(q.left, q.sp * dt);
     (u.x += q.dx * s), (u.z += q.dz * s), (q.left -= s);
     const wall = this.collide(u);
-    u.air = this.g.on(u.x, u.z) ? 0 : u.air + dt; // 유령 질주를 낀 채 돌진하면 틈 위에 떠 있을 수 있다
     if (q.on) for (const e of [...this.foes(u.p)]) {
       if (e.tower || q.hit.includes(e) || e.hp <= 0 || dist(u, e) > q.w + e.r + 0.15 || this.walled(u, e) || (e.unit && (e.inv > 0 || e.hop))) continue;
       q.hit.push(e);
@@ -927,12 +886,12 @@ class Sim {
     }
     if (q.left <= 0.001 || (wall && s > 0.05 && !this.g.on(u.x + q.dx * 0.8, u.z + q.dz * 0.8))) (u.dash = null), (u.navT = 0), q.miss?.();
   }
-  /** 순간이동. 끊긴 다리 너머에도 건너간다 */
+  /** 순간이동. 엄폐물을 넘고, 늘 땅 위에 내린다 */
   blink(u, x, z, kind) {
     const q = { x, z, r: RULE.R }, x0 = r2(u.x), z0 = r2(u.z);
     this.collide(q);
     if (this.g.bad(q.x, q.z)) [q.x, q.z] = this.g.free(q.x, q.z);
-    (u.x = q.x), (u.z = q.z), (u.vx = u.vz = u.mx = u.mz = 0), (u.navT = 0), (u.air = 0);
+    (u.x = q.x), (u.z = q.z), (u.vx = u.vz = u.mx = u.mz = 0), (u.navT = 0);
     this.collide(u);
     this.emit({ k: kind, id: u.id, x0, z0, x: u.x, z: u.z });
   }
@@ -1067,7 +1026,7 @@ class Sim {
     if (lp && e.leapT <= 0 && e.hp <= e.max * 0.35 && e.fz <= 0) {
       const t = this.towers.filter((q) => q.alive && q.p === e.p).sort((a, b) => dist(a, e) - dist(b, e))[0];
       if (!t) return;
-      const d = dist(t, e), k = Math.min(1, 8.5 / (d || 1)) * (d < 3 ? 0 : 1), [x1, z1] = d < 3 ? [e.x, e.z] : this.g.free(e.x + (t.x - e.x) * k, e.z + (t.z - e.z) * k);
+      const d = dist(t, e), k = Math.min(1, 8.5 / (d || 1)) * (d < 3 ? 0 : 1), [x1, z1] = d < 3 ? [e.x, e.z] : this.g.land(e.x, e.z, e.x + (t.x - e.x) * k, e.z + (t.z - e.z) * k);
       if (d < 3) return;
       (e.leapT = lp.cd), (e.hop = { t: 0, T: 0.42, x0: e.x, z0: e.z, x1, z1 }), (e.atk = 0), (e.stun = 0), (e.cast = null), (e.dash = null), (e.flurry = null);
       this.emit({ k: 'hop', id: e.id, x: e.x, z: e.z, x1: Math.round(x1 * 10) / 10, z1: Math.round(z1 * 10) / 10 });
@@ -1090,7 +1049,7 @@ class Sim {
       }
       e.streak = 0;
       this.reap(foe, e.x, e.z, 55 + 18 * e.lv, by, helpers);
-      this.emit({ k: 'die', id: e.id, by: by ? by.id : -1, x: e.x, z: e.z, yaw: e.yaw, fall: kind === 'fall' ? 1 : 0, void: kind === 'beast' && !by ? 1 : 0 });
+      this.emit({ k: 'die', id: e.id, by: by ? by.id : -1, x: e.x, z: e.z, yaw: e.yaw, void: kind === 'beast' && !by ? 1 : 0 });
       this.relist();
     } else if (e.beast) this.felled(e, by);
     else if (e.tower) {
@@ -1192,7 +1151,7 @@ class Sim {
     }
     // 여기부터는 본진의 상점
     if (!['draw', 'sell', 'merge', 'equip', 'off'].includes(a.t)) return;
-    if (!this.shop(p)) return no('집에 있을 때만 구슬을 뽑고 끼울 수 있습니다. B로 귀환하세요');
+    if (!this.shop(p)) return no('집에 있을 때만 구슬을 뽑고 끼울 수 있습니다. 먼저 귀환하세요');
     if (a.t === 'draw') {
       const cost = drawCost(s.drawn);
       if (s.gold < cost) return no('금화가 부족합니다');
@@ -1315,7 +1274,6 @@ class Sim {
     return {
       t: r(this.time), ph: this.phase, c: r(this.clock), p, names: this.names, ready: [...this.ready], win: over ? this.win : -1,
       kills: this.side.map((x) => x.kills), wave: Math.max(0, r1(this.waveAt - this.age)),
-      br: this.g.open.map((v, i) => (this.nextOpen ? (v ? (this.nextOpen[i] ? 1 : 2) : this.nextOpen[i] ? 3 : 0) : v)).join(''), // 0 끊김 1 열림 2 곧 무너짐 3 곧 열림
       fate: { in: r1(Math.max(0, this.fate.at - this.age)), k: this.fate.k, spin: r(this.fate.spin) },
       ho: this.fate.show > 0 ? 1 : 0, // 원판의 카드가 나와 있어 모두 멈춰 있는지
       fx: [r1(this.dark), r1(this.over), this.rich ? 1 : 0, r1(this.wardT), r1(this.mixT)],
@@ -1340,8 +1298,7 @@ class Sim {
         if (u.flurry) v.flu = 1;
         if (u.rec > 0) v.rec = r(u.rec / RULE.RECALL);
         if (u.titan > 0) v.ti = 1;
-        if (u.air > 0) v.air = 1;
-        if (this.drifts(u)) v.gh = 1;
+        if (this.lv(u, 'ghost') || this.rushing(u)) v.gh = 1; // 달리는 자리에 잔상이 남는다
         if (u.hop) v.hop = r(clamp(u.hop.t / u.hop.T));
         if (own) {
           if (u.hid) v.hide = 1;

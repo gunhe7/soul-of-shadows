@@ -15,7 +15,7 @@ const View = (() => {
   const clip = { id: -1, am: 0, pop: [] }; // 탄창의 마지막 모습: 칸이 다 차는 순간 반짝이게
   let props = [], echoes = [], zones = [], range = TOWERS.map(() => 0), stones = null, spots = [];
   let gazed = '', shake = 0, stop = 0, flash = 0, flashC = [6, 5, 7], hurt = 0, gray = 0, nightK = 0, altarK = 0.1, wavy = 0, reachK = 0;
-  let cam = { x: 0, z: 0, dist: 27 }, over = null, g = null, lastV = null, cine = null, wreck = [], stage = () => {}, snap = true, soul = null, spans = [], openK = [...START_OPEN], rubble = [], quake = 5;
+  let cam = { x: 0, z: 0, dist: 27 }, over = null, g = null, lastV = null, cine = null, wreck = [], stage = () => {}, snap = true, soul = null;
   let hearth = 0, tilt = [0.98, 0], lift0 = 0; // 마지막 장면에서 카메라가 기우는 정도와 바라보는 높이
   let shine = 1; // 빛의 세기: 의식과 홈에서는 1, 싸움에서는 유닛이 잘 보이도록 낮춘다
   let rite = null, left0 = false; // 시작 의식의 상태, 홈의 유닛들이 흩어지기 시작했는지
@@ -32,7 +32,6 @@ const View = (() => {
     const yaw = keep && fate ? fate.yaw : 0;
     units = Array.from({ length: RULE.TEAM * 2 }, (_, i) => ({ id: i, p: Math.floor(i / RULE.TEAM), k: i % RULE.TEAM, mo: Motion.make(i % RULE.TEAM), seed: ((i * 7.31) % 10) / 10, x: 0, z: 0, yaw: 0, fresh: true, flash: 0, real: 0, big: 1, rec: 0, recA: 0, puff: Math.random(), lift: 0, hp: 1, hpLag: 1, vx: 0, vz: 0, gone: 0, toss: 1, leap: null, wt: 0, foot: 0 }));
     towers = TOWERS.map((t) => ({ ...t, flash: 0, hot: 0, lag: 0, dead: false }));
-    spans = BRIDGES.map((b) => ({ on: !!START_OPEN[b.g], t: 99, k: START_OPEN[b.g], from: START_OPEN[b.g], w: 0 })), (rubble = []);
     fate = { yaw, from: 0, to: 0, t: 1, T: 0, slot: -1, hot: 0, last: 0, sp: 0, lit: 0 };
     mobs.clear(), shots.clear(), wild.clear(), newborn.clear(), (corpses = []), (gate = { k: 0, mark: 0, x: 0, z: 0, mo: Beasts.make('gate') });
     (bodies = []), keep || (fx = []), (jobs = []), (rite = null), (left0 = false), (nums = []), (props = []), (echoes = []), (zones = []), range.fill(0), (shake = stop = flash = hurt = gray = nightK = 0), (cine = soul = lastV = null), (wreck = []), (snap = true);
@@ -181,6 +180,7 @@ const View = (() => {
       }
       // -- 스킬 --
       case 'cast': {
+        units[e.id].busy = time + e.t + 0.45;
         const u = units[e.id], c = TEAM_HOT[u.p], id = KINDS[u.k].id, mine = e.id === mineId, way = [Math.sin(e.yaw), Math.cos(e.yaw)];
         begin(u, e.s, Math.max(e.t, id === 'blade' && e.s === 'q' ? 0.12 : 0.14), 1);
         if (id === 'guard' && e.s === 'r') u.leap = { t: 0, T: e.t, h: 1.7 };
@@ -259,13 +259,12 @@ const View = (() => {
       }
       case 'die': {
         const u = units[e.id], c = TEAM_COL[u.p];
-        Object.assign(u, { gone: 0.001, x, z, yaw: e.yaw, fall: e.fall ? 0.001 : 0 }), (u.mo.act = null);
+        Object.assign(u, { gone: 0.001, x, z, yaw: e.yaw }), (u.mo.act = null);
         if (e.id === mineId) (stop = 0.16), (shake = 0.6), (hurt = 0.8);
         else if (e.by === mineId && mineId >= 0) (stop = 0.12), (shake = 0.4);
-        Sound.die(pan, Math.max(vol, u.p === me ? 0.25 : 0.12), !!e.fall);
+        Sound.die(pan, Math.max(vol, u.p === me ? 0.25 : 0.12));
         if (!seen) break;
-        if (e.fall) say(x, 1.6, z, '추락!', '#ffb08a', 26, 1.3, 0.2);
-        else ring(x, z, c, 0.3, 2.8, 0.7, 1), smoke(x, 0.2, z, [0.1, 0.07, 0.18], 8, 0.5, 1, 1);
+        ring(x, z, c, 0.3, 2.8, 0.7, 1), smoke(x, 0.2, z, [0.1, 0.07, 0.18], 8, 0.5, 1, 1);
         motes(x, z, TEAM_HOT[u.p], 22);
         break;
       }
@@ -275,8 +274,8 @@ const View = (() => {
         if (!seen) break;
         const c = TEAM_HOT[e.p];
         if (e.type === 3) smoke(x, 0.5, z, [0.2, 0.16, 0.34], 7, 0.4, 0.8, 0.7, 0.8);
-        else bodies.push({ x, z, yaw: m ? m.yaw : 0, s: mobSize(e.type), c: m?.rich ? RICH : TEAM_COL[e.p], seed: m ? m.seed : 0.5, t: 0, fall: e.fall, rich: m && m.rich, r: Math.random() });
-        if (!e.fall) motes(x, z, c, e.type === 2 ? 14 : 6, 0.3, 0.9), sparks(x, 0.6, z, c, e.type === 2 ? 12 : 5, 4);
+        else bodies.push({ x, z, yaw: m ? m.yaw : 0, s: mobSize(e.type), c: m?.rich ? RICH : TEAM_COL[e.p], seed: m ? m.seed : 0.5, t: 0, rich: m && m.rich, r: Math.random() });
+        motes(x, z, c, e.type === 2 ? 14 : 6, 0.3, 0.9), sparks(x, 0.6, z, c, e.type === 2 ? 12 : 5, 4);
         Sound.pop(pan, vol * (e.by === mineId ? 0.9 : 0.25), e.type === 2);
         break;
       }
@@ -358,7 +357,7 @@ const View = (() => {
       case 'puff': if (seen) ring(x, z, TEAM_HOT[e.p], 0.2, 1.5, 0.32, 0.9, 0.24), glow(x, 0.9, z, TEAM_HOT[e.p], 1.7, 0.25), sparks(x, 0.9, z, TEAM_HOT[e.p], 9, 5, 0.06, 0.4), smoke(x, 0.6, z, TEAM_COL[e.p].map((v) => v * 0.25 + 0.05), 3, 0.3, 0.8, 0.5, 0.5), Sound.puff(pan, vol * 0.7); break;
       case 'ping': if (seen) sparks(x, 0.9, z, orbCol('bounce', 0.7), 7, 6, 0.05, 0.3), glow(x, 0.9, z, orbCol('bounce'), 0.9, 0.2), Sound.orb('bounce', pan, vol * 0.6); break;
 
-      // -- 영혼과 대륙 --
+      // -- 영혼 --
       case 'heal':
         if (near(x, z, 1.2)) ring(x, z, HEAL, 0.5, 5, 0.6, 0.55, 0.08), Sound.heal(pan, vol);
         for (const [i, n] of e.ids) { const q = units[i]; if (q && !q.gone) pillar(q.x, q.z, HEAL, 0.6, 2.4, 0.8, 0.7, { follow: i }), motes(q.x, q.z, HEAL, 12), n > 0 && say(q.x, 2.6, q.z, `+${n}`, '#9dffb8', i === e.id ? 24 : 18, 1.1); }
@@ -376,26 +375,6 @@ const View = (() => {
         depart(units[me * RULE.TEAM + e.from], x, z, e.why === 'down'), Sound.soul(e.why);
         break;
       }
-      case 'tremble':
-        quake = e.t;
-        BRIDGES.forEach((b, j) => { if (e.now[b.g] === '1' && e.next[b.g] !== '1') for (const s of SEAMS[j]) if (near(s.x, s.z, 1.2)) smoke(s.x, -0.1, s.z, [0.2, 0.15, 0.3], 1, 0.4, 0.8, 0.9, 0.5), sparks(s.x, 0.1, s.z, [1.8, 0.6, 0.2], 3, 3); });
-        (shake = Math.max(shake, 0.2)), Sound.tremble(e.t);
-        break;
-      case 'shift':
-        BRIDGES.forEach((b, j) => {
-          if (e.was[b.g] === e.now[b.g]) return;
-          const split = e.was[b.g] === '1', mx = (b.x0 + b.x1) / 2, mz = (b.z0 + b.z1) / 2, close = near(mx, mz, 1.3);
-          if (split) {
-            for (let i = 0; i < 9 && rubble.length < 160; i++) { const s = pick(SEAMS[j]), n = Math.random() < 0.5 ? 1 : -1; rubble.push({ x: s.x, y: rand(-0.7, 0), z: s.z, vx: b.dx * n * rand(-0.4, 1) + rand(-0.6, 0.6), vz: b.dz * n * rand(-0.4, 1) + rand(-0.6, 0.6), vy: rand(0.5, 3.4), a: rand(TAU), w: rand(-4, 4), u: rand(-4, 4), s: rand(0.3, 0.95), t: -rand(0, 0.25) }); }
-            if (close) { glow(mx, 0.3, mz, [2.2, 0.8, 0.3], 4.5, 0.4, 0.9); for (const s of SEAMS[j]) pillar(s.x, s.z, [1.2, 0.5, 1.5], 0.35, 1.9, 0.6, 0.6), smoke(s.x, -0.2, s.z, [0.26, 0.19, 0.36], 3, 0.7, 1.3, 1.5, 0.65), sparks(s.x, 0.2, s.z, [1.9, 0.8, 0.3], 4, 5); }
-          } else later(0.3, () => {
-            if (!close) return;
-            (shake = Math.max(shake, 0.55)), ring(mx, mz, [0.9, 0.7, 1.7], 0.5, 5.4, 0.6, 0.9, 0.1), Sound.meet?.();
-            for (const s of SEAMS[j]) smoke(s.x, 0, s.z, [0.3, 0.24, 0.42], 2, 0.5, 1.1, 1.1, 0.6), sparks(s.x, 0.15, s.z, [1.5, 1.1, 1.9], 6, 5, 0.06, 0.6), motes(s.x, s.z, [1.4, 1, 0.6], 2, 0.4, 0.8);
-          });
-        });
-        (shake = Math.max(shake, 0.5)), Sound.shift();
-        break;
       case 'unmix': trade(e.mx, FATE_ART.scramble.tint), Sound.equip(false); break;
       case 'spin': {
         const a = fate.yaw % TAU, d = (((-e.i * FateWheel.STEP - a) % TAU) + TAU) % TAU;
@@ -543,7 +522,7 @@ const View = (() => {
   function cheer(F, q, d, pass) {
     const { x, z } = F, C = COOL[1];
     for (let i = 0; i < 9; i++) { const a = (i - 4) * 0.23 + 0.05 * Math.sin(time * 0.5 + i), L = 17, on = smooth(0.1 + Math.abs(i - 4) * 0.08, 0.8 + Math.abs(i - 4) * 0.08, q); R.quad(2, FXT.LASER, x, 0.5, z - 0.6, 0, 0.55 + 0.2 * (i & 1), 0.5, i & 1 ? C : GILT, 0.34 * on, 0, 0, 0, 0, x + Math.sin(a) * L, 0.5 + Math.cos(a) * L, z - 2.5); }
-    R.quad(0, FXT.RUNE, x, 0.05, z + 4.8, 0, 6.6, 6.6, GILT, 0.42 * smooth(0, 1, q), time * 0.12), R.quad(1, FXT.GLOW, x, 2, z, 0, 9, 9, GILT, 0.32), R.light(x, 3.4, z + 8.5, [1.3, 1.05, 0.75], 9, 13), R.light(x, 3, z, GILT, 8, 12);
+    R.quad(0, FXT.RUNE, x, 0.05, z + 4.8, 0, 6.6, 6.6, GILT, 0.42 * smooth(0, 1, q), time * 0.12, 0, 0.24), R.quad(1, FXT.GLOW, x, 2, z, 0, 9, 9, GILT, 0.32), R.light(x, 3.4, z + 8.5, [1.3, 1.05, 0.75], 9, 13), R.light(x, 3, z, GILT, 8, 12);
     LINE.forEach((_, i) => { if (pass(POSE + 0.4 + i * 0.13)) { const o = [lastV.me.sel, ...[0, 1, 2, 3, 4].filter((k) => k !== lastV.me.sel)][i], u = units[me * RULE.TEAM + o]; begin(u, 'r', 0.45), later(0.45, () => (ring(u.x, u.z, i ? C : GILT, 0.3, 2.6, 0.5, 0.9, 0.1), sparks(u.x, 2.4, u.z, i ? C : GILT, 22, 7, 0.09, 0.9))); } });
     for (let n = d * 26; n > Math.random(); n--) put({ t: Math.random() < 0.3 ? FXT.STAR : FXT.GLOW, x: x + rand(-9, 9), y: rand(6, 9), z: z + rand(-1, 8), c: Math.random() < 0.6 ? GILT : C, s0: rand(0.07, 0.2), life: rand(2.2, 3.4), vy: rand(-2.6, -1.2), vx: rand(-0.6, 0.6), rot: rand(TAU), spin: rand(-3, 3), a: 0.9 }); // 내려앉는 빛 조각
     if ((F.fire = (F.fire ?? 0.5) - d) <= 0) { // 하늘의 불꽃
@@ -612,7 +591,7 @@ const View = (() => {
     fallen(d);
     cine || missiles(v, d);
     forts(v, d, mine);
-    crossings(v, d);
+    crossings();
     altar(v, d, dt);
     scenery(v, d);
     cine || guide(v, more, mine);
@@ -624,7 +603,7 @@ const View = (() => {
     altarK = damp(altarK, fate.t < fate.T || rite?.hot ? 1 : 0.12 + 0.6 * fate.hot, 4, dt);
     const F = [mix(0.55, 0.3, nightK), mix(0.2, 0.1, nightK), mix(1.35, 0.8, nightK)];
     shine = snap || rite ? 1 : damp(shine, 0, 2.5, dt);
-    R.frame({ time, glow: mix(GLOW, 1, shine), night: nightK, spots, open: openK, lid: rite ? rite.lid : 1, flame: F, altar: altarK, altarCol: fk, gray, hurt: hurt * 0.5, shift: shake * 0.004, tint: flashC.map((c) => c * flash) });
+    R.frame({ time, glow: mix(GLOW, 1, shine), night: nightK, spots, lid: rite ? rite.lid : 1, flame: F, altar: altarK, altarCol: fk, gray, hurt: hurt * 0.5, shift: shake * 0.004, tint: flashC.map((c) => c * flash) });
     overlay(v, more, dt);
   }
   /** 영혼을 한 걸음 옮기고 그 자리를 돌려준다. 다 왔으면 깃든다 */
@@ -675,7 +654,7 @@ const View = (() => {
   // ------------------------------------------------ 홈 화면
   // 맵 한가운데의 원판을 다섯 유닛이 둘러싸고, 그 사이로 영혼의 빛이 흐른다
   const HOME_R0 = 7.7, HOME_BIG = (1.75 * K0) / K, seatAt = (i) => [Math.sin((i * TAU) / 5) * HOME_R0, -Math.cos((i * TAU) / 5) * HOME_R0];
-  const HOME_V = { ph: 'home', p: 0, fate: { in: 0, k: -1, spin: 0 }, fx: [0, 0, 0, 0, 0], br: START_OPEN.map(Number).join(''), b: TOWERS.map(() => [1000, 1000, -1, 1, 0]), m: [], s: [] };
+  const HOME_V = { ph: 'home', p: 0, fate: { in: 0, k: -1, spin: 0 }, fx: [0, 0, 0, 0, 0], b: TOWERS.map(() => [1000, 1000, -1, 1, 0]), m: [], s: [] };
   /** sel 고른 유닛, mx my 마우스(-1 에서 1), dive 대전으로 빨려 드는 정도(0 에서 1), orbs 유닛마다 도는 구슬 */
   function home(dt, { sel, mx = 0, my = 0, dive = 0, side = 0, orbs = [] }) {
     time += dt, tickNo++;
@@ -717,13 +696,13 @@ const View = (() => {
       const g = pt(i, (time * 0.22 + i * 0.2) % 1, 0);
       R.quad(1, FXT.GLOW, ...g, 0, 0.75, 0.75, cool, 0.9 * (1 - e)), R.light(g[0], 0.6, g[2], cool, 1.6, 3.6);
     }
-    crossings(v, dt), forts(v, dt, -1);
+    crossings(), forts(v, dt, -1);
     fate.yaw += dt * 0.1;
     altar(v, dt, dt);
     scenery(v, dt), effects(dt);
     snap = false;
     altarK = damp(altarK, 0.3, 4, dt);
-    R.frame({ time, night: 0, open: openK, flame: [0.55, 0.2, 1.35], altar: altarK, altarCol: [0.45, 0.35, 0.9], gray: 0, hurt: 0, shift: 0, tint: [0, 0, 0] });
+    R.frame({ time, night: 0, flame: [0.55, 0.2, 1.35], altar: altarK, altarCol: [0.45, 0.35, 0.9], gray: 0, hurt: 0, shift: 0, tint: [0, 0, 0] });
     overlay(v, { dive }, dt);
   }
   /** 홈에서 다른 유닛을 고르면 영혼이 그리로 날아간다 */
@@ -758,13 +737,13 @@ const View = (() => {
       if (!u.gone) u.gone = 2;
       if (u.gone < 1.9) {
         u.gone += d * 0.75;
-        const f = u.fall ? (u.fall += d) : 0, S = sizeOf(u), y = -f * f * 7;
-        Motion.step(m, { dt: d, time, yaw: u.yaw + f * 3, x: u.x, y, z: u.z, vx: 0, vz: 0, s: S, limp: clamp(u.gone * 3.4), flip: f * 1.6 });
-        R.hero(u.k, { x: u.x, y, z: u.z, s: S, c, seed: u.seed, dz: f ? Math.max(0, u.gone - 0.6) : Math.max(0, u.gone - 0.35) * 0.95, flash: Math.max(0, 1 - u.gone * 3), hot: 1, real: u.real }, m.out);
+        const S = sizeOf(u);
+        Motion.step(m, { dt: d, time, yaw: u.yaw, x: u.x, y: 0, z: u.z, vx: 0, vz: 0, s: S, limp: clamp(u.gone * 3.4) });
+        R.hero(u.k, { x: u.x, y: 0, z: u.z, s: S, c, seed: u.seed, dz: Math.max(0, u.gone - 0.35) * 0.95, flash: Math.max(0, 1 - u.gone * 3), hot: 1, real: u.real }, m.out);
       }
       return;
     }
-    if (u.gone) (u.fresh = true), (u.gone = 0), (u.fall = 0);
+    if (u.gone) (u.fresh = true), (u.gone = 0);
     if (q.hid) { (u.hid = 1), (u.fresh = true); return; }
     if (u.hid) (u.hid = 0), near(q.x, q.z, 0.75) && smoke(q.x, 0.4, q.z, [0.24, 0.22, 0.34], 5, 0.4, 0.8, 0.6);
     if (u.fresh) Object.assign(u, { x: q.x, z: q.z, yaw: q.yaw, fresh: false, hpLag: q.hp, vx: 0, vz: 0, jump: 0 }), Motion.reset(m);
@@ -778,9 +757,8 @@ const View = (() => {
     (u.hpLag = q.hp < u.hpLag ? damp(u.hpLag, q.hp, 4, dt) : q.hp), (u.hp = q.hp), (u.real = damp(u.real, q.id === mine ? 1 : 0, 6, dt));
     // 뛰어오르기
     if (u.leap && (u.leap.t += d) >= u.leap.T) u.leap = null;
-    const S = sizeOf(u), k = S / K0, ghost = own && q.hide ? 0.45 : q.air ? 0.35 : 0;
-    u.lift = damp(u.lift, q.air ? 0.6 : 0, 6, d);
-    const Y = (u.y = u.lift + (q.hop !== undefined ? Math.sin(clamp(q.hop) * Math.PI) * 2.1 : 0) + (u.leap ? Math.sin(Math.min(1, u.leap.t / u.leap.T) ** 0.8 * Math.PI) * u.leap.h : 0)), X = u.x, Z = u.z, homeV = v.ph === 'home';
+    const S = sizeOf(u), k = S / K0, ghost = own && q.hide ? 0.45 : 0;
+    const Y = (u.y = (q.hop !== undefined ? Math.sin(clamp(q.hop) * Math.PI) * 2.1 : 0) + (u.leap ? Math.sin(Math.min(1, u.leap.t / u.leap.T) ** 0.8 * Math.PI) * u.leap.h : 0)), X = u.x, Z = u.z, homeV = v.ph === 'home';
     const shot = u.k === 3 && u.toss < 0.95;
     Motion.step(m, { dt: d, time, yaw: u.yaw, x: X, y: Y, z: Z, vx: u.vx, vz: u.vz, s: S, still: q.fz, show: homeV || v.ph === 'prep' || (cine?.win && cine.t >= POSE) ? 1 : 0, kneel: q.rec || (cine && !cine.win && cine.t >= POSE) ? 1 : 0, limp: q.stun && !q.fz ? 0.32 + 0.06 * Math.sin(time * 13) : 0, rec: u.rec * u.rec, ra: u.recA, bare: shot, gust: homeV || cine?.t >= POSE ? [-3 + Math.sin(time * 0.7) * 1.4, 1.2, 0] : undefined });
     R.hero(u.k, { x: X, y: Y, z: Z, s: S, c, seed: u.seed + (q.p !== me && !homeV ? 8 : 0), flash: u.flash, real: u.real, hot: q.emp || u.fade ? 1 : m.act ? 0.45 : 0, ghost, dz: u.fade || 0 }, m.out);
@@ -880,13 +858,12 @@ const View = (() => {
     }
     for (const [id, m] of mobs) if (m.no !== tickNo) mobs.delete(id);
   }
-  /** 쓰러진 미니언: 흩어지거나 구름 아래로 떨어진다 */
+  /** 쓰러진 미니언은 흩어진다 */
   function fallen(d) {
     for (let i = bodies.length - 1; i >= 0; i--) {
       const b = bodies[i];
       if ((b.t += d) > 1.3) { bodies.splice(i, 1); continue; }
-      const f = b.fall ? b.t : 0;
-      R.inst('minion', { x: b.x, y: 0.1 - f * f * 8, z: b.z, yaw: b.yaw + f * 4 * (b.r - 0.5), pitch: f ? f * 3 * (b.r - 0.4) : -b.t * 0.7, roll: f * 2 * (b.r - 0.6), s: b.s, c: b.c, seed: b.seed, dz: f ? Math.max(0, b.t - 0.6) * 1.4 : b.t * 1.1 + 0.05, flash: Math.max(0, 0.8 - b.t * 3), hot: 1, real: b.rich ? 2 : 0 });
+      R.inst('minion', { x: b.x, y: 0.1, z: b.z, yaw: b.yaw, pitch: -b.t * 0.7, s: b.s, c: b.c, seed: b.seed, dz: b.t * 1.1 + 0.05, flash: Math.max(0, 0.8 - b.t * 3), hot: 1, real: b.rich ? 2 : 0 });
     }
   }
 
@@ -1085,51 +1062,9 @@ const View = (() => {
     });
   }
 
-  // ------------------------------------------------ 대륙: 금을 따라 갈라져 멀어지고, 다가와 맞물린다
-  /** 땅목 하나의 두 절반을 놓는다. k 는 붙은 정도(1 = 맞물림, 0 = 다 물러남), hot 은 갈라진 면의 달아오름 */
-  function halves(b, j, k, hot, rock) {
-    const back = PULL[j] * (1 - k), sink = 0.42 * smooth(0, 0.35, 1 - k), far = 1 - k;
-    for (const [n, x, z, dx, dz] of [[0, b.x0, b.z0, b.dx, b.dz], [1, b.x1, b.z1, -b.dx, -b.dz]]) {
-      const w = j * 2.3 + n * 4.1, bob = 0.07 * far * Math.sin(time * 0.8 + w);
-      R.inst(NECK_OF[j], { x: x - dx * back + rock * Math.sin(time * 41 + w), y: bob - sink + rock * 0.8 * Math.sin(time * 37 + w * 2), z: z - dz * back + rock * Math.cos(time * 43 + w), yaw: Math.atan2(dx, dz), pitch: 0.045 * far + rock * 0.12 * Math.sin(time * 29 + w), roll: 0.02 * far * Math.sin(time * 0.6 + w), s: 1, seed: (j * 0.173 + n * 0.41) % 1, c: [0.45, 0.3, 1.2], kind: 2, hot });
-    }
-  }
-  function crossings(v, d) {
-    BRIDGES.forEach((b, j) => {
-      const st = v.br[b.g], on = st === '1' || st === '2', B = spans[j];
-      if (B.on !== on) (B.on = on), (B.t = 0), (B.from = B.k);
-      B.t += d, (B.w = st === '2' || st === '3' ? (B.w || 0) + d : 0);
-      // 붙은 정도: 붙기 전에는 다가오다가 끝에 와서 부딪히고, 갈라지면 처음에 튕기듯 벌어져 천천히 멀어진다
-      if (on) B.k = B.t < 0.32 ? mix(B.from, 1, (B.t / 0.32) ** 2.2) : 1 - (st === '2' ? 0.05 * smooth(0, 5, B.w) : 0);
-      else if (st === '3') B.k = Math.max(B.k, 0.84 * smooth(0, 1, B.w / Math.max(1, quake)) ** 1.6);
-      else { const q = clamp(B.t / 2.4); B.k = Math.min(B.from ?? 0, 1) * (1 - (0.42 * (1 - (1 - Math.min(1, q * 4)) ** 3) + 0.58 * q * q * (3 - 2 * q))); }
-      if (snap) (B.k = on ? 1 : 0), (B.t = 99);
-      const mx = (b.x0 + b.x1) / 2, mz = (b.z0 + b.z1) / 2;
-      if (!near(mx, mz, 1.6)) return;
-      const fresh = Math.max(0, 1 - B.t / 1.6), pulse = 0.5 + 0.5 * Math.sin(time * 9), hot = st === '2' ? 0.3 + 0.5 * smooth(0, 4, B.w) + 0.2 * pulse : fresh * 0.9;
-      halves(b, j, B.k, hot, st === '2' ? 0.03 : st === '3' ? 0.012 : B.t < 0.9 ? 0.05 * (1 - B.t / 0.9) : 0);
-      // 금을 따라 새는 빛
-      const seam = SEAMS[j], c = st === '2' ? [2.2, 0.5, 0.12] : on ? [mix(0.55, 1.5, fresh), mix(0.4, 1.1, fresh), mix(1.4, 0.6, fresh)] : [0.5, 0.35, 1.5], al = st === '2' ? 0.6 + 0.6 * pulse : on ? 0.16 + fresh : 0;
-      if (al > 0.02) for (let i = 0; i + 1 < seam.length; i++) R.quad(2, FXT.LASER, seam[i].x, 0.05, seam[i].z, 0, st === '2' ? 0.13 : 0.08, 0.08, c, al, 0, 0, 0, 0, seam[i + 1].x, 0.05, seam[i + 1].z);
-      if (hot > 0.05) R.light(mx, 0.6, mz, st === '2' ? [1.6, 0.4, 0.12] : [0.8, 0.5, 1.7], 5 * hot, 7);
-      const yaw = Math.atan2(b.dx, b.dz);
-      if (st === '2') {
-        R.quad(0, FXT.RECT, mx, 0.09, mz, yaw, BRIDGE_W, b.len / 2 - 0.9, [1.6, 0.28, 0.08], 0.4 + 0.45 * pulse, 0);
-        if (Math.random() < d * 10) { const s = pick(seam); smoke(s.x, -0.1, s.z, [0.24, 0.17, 0.3], 1, 0.4, 0.8, 0.9, 0.6), sparks(s.x, 0.1, s.z, [1.8, 0.7, 0.25], 3, 3, 0.05, 0.5); }
-      } else if (st === '3') {
-        R.quad(0, FXT.RECT, mx, 0.05, mz, yaw, BRIDGE_W, b.len / 2 - 0.9, [0.45, 0.6, 1.6], 0.3 + 0.25 * pulse, 0);
-        if (Math.random() < d * 5) { const n = Math.random() < 0.5 ? 1 : -1, back = PULL[j] * (1 - B.k) * n, s = pick(seam); smoke(s.x - b.dx * back, -0.9, s.z - b.dz * back, [0.2, 0.16, 0.34], 1, 0.4, 1, 1.1, 0.45); }
-      }
-    });
-    // 갈라질 때 떨어져 나간 조각
-    for (const p of rubble) {
-      if ((p.t += d) < 0) continue;
-      (p.vy -= 11 * d), (p.x += p.vx * d), (p.y += p.vy * d), (p.z += p.vz * d);
-      if (near(p.x, p.z, 1.3)) R.inst('chunk', { x: p.x, y: p.y, z: p.z, yaw: p.a + p.t * p.w, pitch: p.t * p.w * 0.8, roll: p.t * p.u, s: p.s, seed: p.a % 1, dz: smooth(0.9, 1.9, p.t) * 0.95, c: [0.45, 0.3, 1.2], kind: 2, hot: 0.5 });
-    }
-    rubble = rubble.filter((p) => p.t < 1.9);
-    openK = openK.map((k, g) => (snap ? +(v.br[g] === '1' || v.br[g] === '2') : damp(k, v.br[g] === '1' || v.br[g] === '2' ? 1 : 0, 3, d)));
-  }
+  // ------------------------------------------------ 대륙을 잇는 다리: 똑같은 두 절반을 마주 놓는다
+  const HALVES = BRIDGES.flatMap((b, j) => [[b.x0, b.z0, b.dx, b.dz], [b.x1, b.z1, -b.dx, -b.dz]].map(([x, z, dx, dz], n) => ({ m: NECK_OF[j], mx: (b.x0 + b.x1) / 2, mz: (b.z0 + b.z1) / 2, o: { x, y: 0, z, yaw: Math.atan2(dx, dz), s: 1, seed: (j * 0.173 + n * 0.41) % 1, c: [0.45, 0.3, 1.2], kind: 2 } })));
+  function crossings() { for (const h of HALVES) if (near(h.mx, h.mz, 1.6)) R.inst(h.m, h.o); }
 
   // ------------------------------------------------ 가운데 제단: 공용 원판과 모래시계
   const F0 = (id) => FATE_ART[id].orb[0].map((x, i) => x * 0.6 + FATE_ART[id].orb[1][i] * 0.5);
@@ -1346,8 +1281,9 @@ const View = (() => {
         if (Q.type === 'spot') { const k = Math.min(1, R0 / (l || 1)), r = Q.radius || 0.8; R.quad(0, FXT.RANGE, u.x + (a.x - u.x) * k, 0.06, u.z + (a.z - u.z) * k, 0, r, r, C, 1, 0, 0, 3.2); }
       }
     }
-    // 오른쪽 단추를 누르는 동안: 내 공격이 닿는 범위, 보이는 적 타워의 사거리
-    reachK = damp(reachK, more.range && u && !u.gone && q.alive ? 1 : 0, 16, 1 / 60);
+    // 오른쪽 단추를 누르는 동안: 내 공격이 닿는 범위, 보이는 적 타워의 사거리. 스킬을 겨누고 쓰는 동안에는 비켜 준다
+    if (u && a) u.busy = Math.max(u.busy || 0, time + 0.25);
+    reachK = damp(reachK, more.range && u && !u.gone && q.alive && !(u.busy > time) ? 1 : 0, 16, 1 / 60);
     if (reachK > 0.02 && u) {
       const r = attackRange(q) + 0.2;
       R.quad(0, FXT.RANGE, u.x, 0.055, u.z, 0, r * (0.85 + 0.15 * reachK), r * (0.85 + 0.15 * reachK), C, reachK);

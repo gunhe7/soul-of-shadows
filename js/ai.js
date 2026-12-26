@@ -60,19 +60,10 @@ const Brain = {
     return null;
   },
 
-  /** 다음에 향할 자리. 곧 무너질 다리 위라면 우선 벗어난다. 유령 질주는 짧은 틈을 곧장 건넌다 */
+  /** 다음에 향할 자리 */
   route(S, u, gx, gz) {
-    const g = S.g;
-    (u.ngx = gx), (u.ngz = gz), (u.navT = 0.3 + S.rng() * 0.2), (u.ver = g.ver);
-    const man = S.held(u) && !S.bot[u.p]; // 사람이 고른 길은 말리지 않는다
-    if (S.nextOpen && !man && g.bad(u.x, u.z) && g.isle(u.x, u.z) < 0) return ([u.nx, u.nz] = g.free(u.x, u.z)), (u.via = true);
-    if (S.drifts(u)) {
-      const d = Math.hypot(gx - u.x, gz - u.z), n = Math.ceil(d / 0.6);
-      let gap = 0, most = 0;
-      for (let i = 1; i <= n; i++) (gap = g.on(u.x + ((gx - u.x) * i) / n, u.z + ((gz - u.z) * i) / n) ? 0 : gap + 0.6), (most = Math.max(most, gap));
-      if (most < 11 && g.on(gx, gz)) return (u.nx = gx), (u.nz = gz), (u.via = false);
-    }
-    [u.nx, u.nz] = g.next(u.x, u.z, gx, gz) || g.slide(u.x, u.z, gx, gz); // 길이 끊겼으면 가장자리까지
+    (u.ngx = gx), (u.ngz = gz), (u.navT = 0.3 + S.rng() * 0.2);
+    [u.nx, u.nz] = S.g.next(u.x, u.z, gx, gz);
     u.via = Math.hypot(u.nx - gx, u.nz - gz) > 0.05;
   },
 
@@ -111,16 +102,8 @@ const Brain = {
     if (u.flee || errand) {
       const e = foes.sort((a, b) => a[1] - b[1])[0];
       // 아무도 쫓아오지 않으면 그 자리에서 귀환한다
-      const shaky = S.nextOpen && S.g.bad(u.x, u.z) && S.g.isle(u.x, u.z) < 0;
-      if (!danger && !shaky && !home && (near > 10.5 || (u.rec > RULE.RECALL * 0.6 && near > 7)) && u.calm > (u.rec > 0 ? 0 : 1.2) && !small.some(([m, d]) => d < 5.5 && m.p !== p) && Math.abs(u.x - hx) > 21) return { recall: true, gx: u.x, gz: u.z, to: -1 };
-      let to = [hx, (u.slot - 2) * 1.1];
-      if (!S.lv(u, 'ghost') && !S.g.linked(u, { x: to[0], z: to[1] })) {
-        // 본진으로 가는 다리가 끊겼다: 이어진 내 타워로, 그것도 없으면 적에게서 멀리
-        const t = S.towers.find((q) => q.alive && q.p === p && !q.core && S.g.linked(u, { x: q.x - dir * 2.4, z: q.z }));
-        if (t) to = [t.x - dir * 2.4, t.z];
-        else if (e) to = S.g.slide(u.x, u.z, u.x * 2 - e[0].x, u.z * 2 - e[0].z);
-      }
-      return { flee: true, gx: to[0], gz: to[1], to: e ? e[0].id : -1, stop: 0.6 };
+      if (!danger && !home && (near > 10.5 || (u.rec > RULE.RECALL * 0.6 && near > 7)) && u.calm > (u.rec > 0 ? 0 : 1.2) && !small.some(([m, d]) => d < 5.5 && m.p !== p) && Math.abs(u.x - hx) > 21) return { recall: true, gx: u.x, gz: u.z, to: -1 };
+      return { flee: true, gx: hx, gz: (u.slot - 2) * 1.1, to: e ? e[0].id : -1, stop: 0.6 };
     }
     // 타워를 함께 덮칠 만한지
     const dive = (t) => t && ((t.hp < t.max * 0.2 && pals.length >= 3) || (call && dist(call, t) < RULE.TOWER_R + 1) || (edge > 2 && pals.length >= 4 && hp > 0.6)) && S.open(t) && !(t.to === u.id && hp < 0.6);
@@ -130,7 +113,7 @@ const Brain = {
       let out = [hx, 0], bd = 1e9;
       for (let i = 0; i < 16; i++) {
         const x = danger.x + Math.sin((i * TAU) / 16) * R1, z = danger.z + Math.cos((i * TAU) / 16) * R1, d = Math.hypot(x - u.x, z - u.z) - dir * (danger.x - x) * 0.25;
-        if (d < bd && !S.g.bad(x, z) && S.g.linked(u, { x, z })) (bd = d), (out = [x, z]);
+        if (d < bd && !S.g.bad(x, z)) (bd = d), (out = [x, z]);
       }
       return { gx: out[0], gz: out[1], to: e ? e[0].id : -1 };
     }
@@ -144,7 +127,6 @@ const Brain = {
     }
     if (hunt) goal = S.g.free(S.rift.x - dir * (far ? 5 : 2.6), S.rift.z + (u.slot - 2) * 1.1); // 균열로 간다
     if (post) goal = post;
-    const drift = S.drifts(u), cut = (e) => !drift && !S.g.linked(u, e); // 걸어서 닿을 수 없는 자리
 
     // 때릴 상대 고르기
     let best = null, bs = 0.05;
@@ -166,7 +148,6 @@ const Brain = {
       if (farm && !call) v -= 1.2;
       if (call) v += (mark === e.id ? 2.5 : 0) - (dist(e, call) > 9 ? 6 : 0); // 영혼이 때리는 적을 함께 때린다
       if (shut(e, d)) v -= 1.3;
-      if (d > R0 + 0.4 && cut(e)) v -= 8;
       rate(e, v);
     }
     for (const [e, d] of small) {
@@ -174,7 +155,7 @@ const Brain = {
       // 마지막 한 대를 노린다. 곧 쓰러뜨릴 수 있는 미니언이 있으면 헛손질을 아낀다
       const kill = e.hp <= pw * 1.02;
       let v = (kill ? 3.7 + (farm || soul ? 1.8 : 0) : 1.4 + (S.lv(u, 'chain') ? 0.4 : 0) - (e.hp < pw * 2 ? 0.7 : 0)) + (e.type === 2 ? 0.5 : 0) - d * 0.24;
-      if ((d > R0 && (S.peril(u, e.x, e.z) || cut(e))) || (call && dist(e, call) > 6)) v -= 5;
+      if ((d > R0 && S.peril(u, e.x, e.z)) || (call && dist(e, call) > 6)) v -= 5;
       if (kill && shut(e, d)) v -= 1.6;
       rate(e, v);
     }
@@ -184,13 +165,12 @@ const Brain = {
       if (e.hp < pw * 3) v += 2.5; // 마지막 한 대가 모든 것을 가른다
       if (call) v += mark === e.id ? 2.5 : dist(e, call) > 9 ? -6 : 0;
       if (shut(e, d)) v -= 0.8;
-      if (d > R0 + 0.4 && cut(e)) v = -1;
       rate(e, v);
     }
     for (const [e, d] of big) {
       const cover = S.covered(e), sg = S.lv(u, 'siege');
       let v = 2.8 + (cover ? 0.6 : 0) + (sg ? 1.6 : 0) + (e.core ? 1 : 0) + (1 - e.hp / e.max) * 1.8 - (near < 7 ? 0.8 : 0) - d * 0.06;
-      if ((!cover && !dive(e)) || (d > R0 + 1 && cut({ x: e.x - dir * (e.r + 0.8), z: e.z }))) v = -1;
+      if (!cover && !dive(e)) v = -1;
       else if (call) v += mark === e.id ? 2.5 : dist(e, call) > 9 ? -6 : 0;
       if (shut(e, d)) v -= 0.8;
       rate(e, v);
@@ -216,7 +196,7 @@ const Brain = {
       if (dist(t, best) - best.r > R0 + 0.4) (gx = t.x + ((u.x - t.x) / q) * R1), (gz = t.z + ((u.z - t.z) / q) * R1);
     }
     // 섬 밖으로 물러서지는 않는다: 갈 수 있는 데까지만
-    if (!drift && S.g.bad(gx, gz)) {
+    if (S.g.bad(gx, gz)) {
       if (far || d < R0 + 0.3) [gx, gz] = S.g.slide(u.x, u.z, gx, gz); else (gx = best.x), (gz = best.z);
     }
     return { gx, gz, to: best.id, stop: 0.3, edge };

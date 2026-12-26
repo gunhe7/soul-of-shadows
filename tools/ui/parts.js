@@ -256,3 +256,18 @@ const coin = { plate: (g) => (ring(g, 0, 0, 10.4), g.fill()) }, seat = { plate: 
 (PARTS.stud0 = stud({ draw: coin, tint: [0.02, 0.05, 0.24] })), (PARTS.stud1 = stud({ draw: coin, tint: [0.26, 0.09, 0.01], hot: HOT.amber, glow: 0.12 })), (PARTS.stud2 = stud({ draw: coin, tint: [0.24, 0.012, 0.02] }));
 (PARTS.stud3 = stud({ draw: seat, puff: 0 })), (PARTS.stud4 = stud({ gems: [[0, 0, 15, 7.4]], gemc: 1, tint: [0.96, 0.26, 0.022], hot: [1.5, 0.62, 0.1], exp: 1.5, bloom: 0.16 })), (PARTS.stud5 = stud({ draw: seat, floor: 21, puff: -0.02, tint: [0.5, 0.02, 0.02], hot: HOT.red, glow: 0.35 }));
 SHEETS.studs = { parts: [0, 1, 2, 3, 4, 5].map((i) => 'stud' + i), cols: 3, quality: 0.95 };
+
+// ---------------------------------------------------------------- 마지막 장면: 승리와 패배의 글씨, 그 아래 버튼. 자리는 css/style.css 의 #banner 와 짝을 이룬다
+/** 560 x 236. 위에 작은 영문과 양옆의 금선, 가운데 큰 글씨, 아래에 가는 매듭 */
+const verdict = (big, small, o) => {
+  const fine = (g) => { text(g, small, 0, -88, 24, '700 %px Cz', 13, 0.2); for (const s of [-1, 1]) taper(g, s * 122, s * 266, -88, 2.6), g.fill(), star(g, s * 122, -88, 9, 2.4), g.fill(), taper(g, s * 16, s * 168, 100, 2.6), g.fill(), dia(g, s * 27, 100, 2.6, 4), g.fill(); star(g, 0, 100, 13, 3.4), g.fill(); };
+  const word = (g) => text(g, big, 0, 10, 146, '800 %px NM', 30, 0.6);
+  return { w: 560, h: 236, px: 2.5, fine: 3, soft: 14, floor: 0, D: 0.2, k: 0.4, puff: 0, bloom: 0.1, draw: { gold: fine, second: word }, ...o };
+};
+PARTS.win = verdict('승리', 'VICTORY', { second: [0.95, 0.42, 30], gold: [0.95, 0.42], tint: [1.0, 0.63, 0.22], hot: HOT.amber, exp: 1.2 });
+PARTS.lose = verdict('패배', 'DEFEAT', { second: [0.95, 0.42, 30], gold: [0.95, 0.42], tint: [0.62, 0.05, 0.045], hot: HOT.red, exp: 1.15 });
+SHEETS.finale = { parts: ['win', 'lose'], cols: 1, quality: 0.93 };
+/** 버튼 208 x 48: 금판, 검보라 */
+const pill = (o) => ({ w: 208, h: 48, px: 3, fine: 2, soft: 2, D: 0.12, k: 0.13, floor: 20, puff: 0, ring: 0, tint: [0.045, 0.014, 0.17], hot: HOT.viol, glow: 0.05, bloom: 0.06, exp: 1.15, draw: { plate: (g) => (poly(g, [[-100, 0], [-84, -20], [84, -20], [100, 0], [84, 20], [-84, 20]]), g.fill()) }, ...o });
+(PARTS.pill0 = pill({ floor: 30, tint: [1.0, 0.66, 0.26], puff: 0.05, exp: 1.45 })), (PARTS.pill1 = pill({}));
+SHEETS.pills = { parts: ['pill0', 'pill1'], cols: 1, quality: 0.93 };

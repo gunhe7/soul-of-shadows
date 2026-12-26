@@ -1,13 +1,11 @@
 // 맵의 구조물: 구름 바다 위에 떠 있는 대륙들. 가운데의 광장은 판과 같은 보라 대리석과 금테로 쌓고, 둘레는 이끼 낀 들과 절벽이다.
 // 부딪히는 것의 자리는 map.js 에 있고, 여기서는 그 자리에 맞춰 모양만 만든다.
 'use strict';
-/** 대륙마다 땅목이 닿는 곳: i 대륙, g 땅목 쌍의 번호, (dx, dz) 가운데에서 본 방향 */
+/** 대륙마다 다리가 닿는 곳: i 대륙, g 다리 쌍의 번호, (dx, dz) 가운데에서 본 방향 */
 const GATES = BRIDGES.flatMap((b) => [{ i: b.a, g: b.g, dx: b.dx, dz: b.dz }, { i: b.b, g: b.g, dx: -b.dx, dz: -b.dz }]);
-/** 길이가 같은 땅목끼리 같은 모양을 쓴다. NECK_OF[다리 번호] = 모양 이름 */
+/** 길이가 같은 다리끼리 같은 모양을 쓴다. NECK_OF[다리 번호] = 모양 이름 */
 const NECK_LEN = [...new Set(BRIDGES.map((b) => b.len.toFixed(2)))], NECK_OF = BRIDGES.map((b) => 'neck' + NECK_LEN.indexOf(b.len.toFixed(2)));
 const NECKS = Object.fromEntries(NECK_LEN.map((l, i) => ['neck' + i, () => buildNeck(+l, i)]));
-/** 갈라진 금이 지나는 자리들 (붙어 있을 때) */
-const SEAMS = BRIDGES.map((b) => FAULT.filter(([x]) => Math.abs(x) < BRIDGE_W + 0.7).map(([x, f]) => ({ x: (b.x0 + b.x1) / 2 + b.dx * f + b.dz * x, z: (b.z0 + b.z1) / 2 + b.dz * f - b.dx * x })));
 /** 차원문: 북쪽 섬 뒤의 단 위에 서 있다 */
 const NORTH = ISLES[4].z - ISLES[4].r + 14.6;
 const GATE_AT = [0, 4.0, -18.7 + NORTH], GATE_R = 2.9;
@@ -69,7 +67,7 @@ function buildArena() {
     LAMPS.push([x, y, z, big ? 0.9 : 0.5]);
   };
 
-  // ------------------------------------------------ 대륙: 광장의 턱과 난간, 땅목 어귀의 기둥, 둘레의 땅
+  // ------------------------------------------------ 대륙: 광장의 턱과 난간, 다리 어귀의 기둥, 둘레의 땅
   ISLES.forEach((S, si) => {
     const at = [S.x, 0, S.z], R = S.r;
     const gaps = gapsOf(S, si);
@@ -252,44 +250,37 @@ function tree(b, p, s) {
   }
 }
 
-/** 땅목의 절반. z 가 상대 대륙 쪽이고, 끝은 갈라진 금(FAULT)을 따라 들쭉날쭉하다. 똑같은 것을 돌려 놓으면 맞물린다 */
+/** 다리의 절반. z 가 상대 대륙 쪽이고, 똑같은 것을 돌려 놓으면 가운데에서 빈틈없이 이어진다 */
 function buildNeck(len, no) {
-  const b = new Builder(), M = MAT, h = len / 2, W = BRIDGE_W, xs = FAULT.map((q) => q[0]);
+  const b = new Builder(), M = MAT, h = len / 2, W = BRIDGE_W, up = [0, 1, 0];
   meshSeed = 4471 + no * 97;
-  const cutAt = (x) => { let i = xs.findIndex((v) => v >= x); if (i <= 0) i = i ? xs.length - 1 : 1; return h + mix(FAULT[i - 1][1], FAULT[i][1], (x - xs[i - 1]) / (xs[i] - xs[i - 1])); };
-  // 바닥돌: 금테 두른 대리석. 금 가까이에서는 깨져 밑돌이 드러난다
-  for (let i = 0; i < xs.length - 1; i++) if (xs[i] > -W - 0.01 && xs[i + 1] < W + 0.01) { const s = b.nv, n = [0, 1, 0]; b.vtx([xs[i], -0.075, -0.3], 0, 0, M.STONE, 9, 0.8, n), b.vtx([xs[i + 1], -0.075, -0.3], 1, 0, M.STONE, 9, 0.8, n), b.vtx([xs[i + 1], -0.075, cutAt(xs[i + 1])], 1, 1, M.STONE, 9, 0.8, n), b.vtx([xs[i], -0.075, cutAt(xs[i])], 0, 1, M.STONE, 9, 0.8, n), b.quad(s, s + 1, s + 2, s + 3); }
-  const rows = Math.floor((h - 0.1) / 1.02), cw = (W * 2 - 0.5) / 4;
-  for (let j = 0; j < rows; j++) for (let i = 0; i < 4; i++) {
-    const x = (i - 1.5) * cw, z = 0.42 + j * 1.02, end = Math.min(cutAt(x - cw / 2 + 0.05), cutAt(x), cutAt(x + cw / 2 - 0.05)) - 0.05, z1 = Math.min(z + 0.48, end);
-    if (z1 - (z - 0.48) < 0.3) continue;
-    b.box([x, -0.068 + mrnd(-0.008, 0.008), (z - 0.48 + z1) / 2], [cw / 2 - 0.03, 0.042, (z1 - z + 0.48) / 2], M.MARBLE, 0, 0.022);
-  }
-  for (let i = 0; i < 9; i++) { const x = mrnd(-W + 0.2, W - 0.2), s = mrnd(0.05, 0.13); b.box([x, -0.03, cutAt(x) - mrnd(0.12, 0.6)], [s, s * 0.45, s * 0.8], M.MARBLE, mrnd(0, 3), 0.012); }
-  for (const s of [-1, 1]) for (let z = 1.5; z < h - 0.45; z += 0.98) if (mrnd() < 0.8) b.box([s * (W - 0.06), 0.0, z], [0.12, 0.1, 0.42], M.MARBLE, mrnd(-0.03, 0.03), 0.035);
-  // 양옆의 들. 해안은 들쭉날쭉하지만 금에서는 폭이 같다
-  const rowsZ = Math.max(3, Math.round(h / 0.62)), edge = (s, t) => mix(W + 0.65 + 0.46 * Math.sin(t * h * 1.7 + s * 2 + no) + 0.2 * Math.sin(t * h * 4.3 + s), W + 1, t ** 3);
+  // 바닥: 대리석 판을 고르게 깔고, 양옆에 턱을 두른다
+  { const s = b.nv; for (const [x, z] of [[-W, -0.3], [W, -0.3], [W, h], [-W, h]]) b.vtx([x, -0.075, z], x, z, M.STONE, 9, 0.8, up); b.quad(s, s + 1, s + 2, s + 3); }
+  const rows = Math.round(h / 1.02), rz = h / rows, cw = (W * 2 - 0.5) / 4;
+  for (let j = 0; j < rows; j++) for (let i = 0; i < 4; i++) b.box([(i - 1.5) * cw, -0.068 + mrnd(-0.008, 0.008), (j + 0.5) * rz], [cw / 2 - 0.03, 0.042, rz / 2 - 0.03], M.MARBLE, 0, 0.022);
+  const curbs = Math.max(1, Math.round((h - 1.1) / 0.98)), cz = (h - 1.1) / curbs;
+  for (const s of [-1, 1]) for (let i = 0; i < curbs; i++) b.box([s * (W - 0.06), 0, 1.1 + (i + 0.5) * cz], [0.12, 0.1, cz / 2 - 0.03], M.MARBLE, 0, 0.035);
+  // 양옆의 들. 해안은 들쭉날쭉하지만 가운데에서는 폭이 같다
+  const rowsZ = Math.max(3, Math.round(h / 0.62)), edge = (s, t) => mix(W + 0.65 + 0.46 * Math.sin(t * h * 1.7 + s * 2 + no) + 0.2 * Math.sin(t * h * 4.3 + s), W + 1, t ** 3), at = (t) => mix(-0.3, h, t);
   for (const s of [-1, 1]) {
     b.part();
     const is = b.ni, s0 = b.nv, C = [0, 0.16, 0.6, 1], Y = [-0.075, -0.1, -0.15, -0.4];
-    for (let j = 0; j <= rowsZ; j++) for (let i = 0; i < 4; i++) { const t = j / rowsZ, x = mix(W, edge(s, t), C[i]) * s; b.vtx([x, Y[i] + (i === 2 ? 0.05 * Math.sin(j * 1.9 + s) * (1 - t) : 0), mix(-0.3, cutAt(x), t)], x, t, M.TURF, 9, 1); }
+    for (let j = 0; j <= rowsZ; j++) for (let i = 0; i < 4; i++) { const t = j / rowsZ, x = mix(W, edge(s, t), C[i]) * s; b.vtx([x, Y[i] + (i === 2 ? 0.05 * Math.sin(j * 1.9 + s) * (1 - t) : 0), at(t)], x, t, M.TURF, 9, 1); }
     b.grid(s0, 4, rowsZ + 1), b.smoothNormals(is);
     for (let i = s0; i < b.nv; i++) if (b.v[i].n[1] < 0) b.v[i].n = V.mul(b.v[i].n, -1);
   }
-  // 절벽과 갈라진 면. 갈라진 면에는 땅속의 빛이 비친다
-  const line = [];
-  for (let j = 0; j <= rowsZ; j++) { const t = j / rowsZ, x = -edge(-1, t); line.push([x, -0.4, mix(-0.3, cutAt(x), t), 0]); }
-  for (const [x] of FAULT) if (Math.abs(x) < W + 0.9) line.push([x, Math.abs(x) <= W ? -0.075 : -0.075 - 0.325 * ((Math.abs(x) - W) / 1), cutAt(x), 1]);
-  for (let j = rowsZ; j >= 0; j--) { const t = j / rowsZ, x = edge(1, t); line.push([x, -0.4, mix(-0.3, cutAt(x), t), 0]); }
+  // 절벽. 가운데에서는 흔들지 않아 두 절반이 꼭 맞는다
   const lev = [[-0.5, 0.0, 0.03], [-1.0, 0.03, 0.07], [-1.7, 0.16, 0.08], [-2.6, 0.42, 0.1], [-3.5, 0.8, 0.05]];
-  const pt = [line.map((p) => p.slice(0, 3)), ...lev.map(([y, m, w]) => line.map((p) => { const e = m + mrnd(-w, w), z = Math.max(0, p[2]); return [p[0] * (1 - e), y + mrnd(-0.12, 0.12), z * (1 - e * 0.42)]; }))];
-  for (let j = 0; j < pt.length - 1; j++) for (let q = 0; q < line.length - 1; q++) { const m = line[q][3] && line[q + 1][3] ? M.CORE : M.ROCK; b.facet(pt[j][q], pt[j][q + 1], pt[j + 1][q + 1], m), b.facet(pt[j][q], pt[j + 1][q + 1], pt[j + 1][q], m); }
+  for (const s of [-1, 1]) {
+    const line = Array.from({ length: rowsZ + 1 }, (_, j) => { const t = s < 0 ? j / rowsZ : 1 - j / rowsZ; return [s * edge(s, t), -0.4, at(t), t < 1 ? 1 : 0]; });
+    const pt = [line, ...lev.map(([y, m, w]) => line.map((p) => [p[0] * (1 - m - mrnd(-w, w) * p[3]), y + mrnd(-0.12, 0.12) * p[3], p[2]]))];
+    for (let j = 0; j < pt.length - 1; j++) for (let q = 0; q < rowsZ; q++) b.facet(pt[j][q], pt[j][q + 1], pt[j + 1][q + 1], M.ROCK), b.facet(pt[j][q], pt[j + 1][q + 1], pt[j + 1][q], M.ROCK);
+  }
   for (let i = 0; i < 3 + h; i++) fang(b, [mrnd(-W, W) * 0.72, -2.3, mrnd(0.4, h * 0.8)], mrnd(0.4, 0.8), mrnd(1.4, 3));
-  for (let i = 0; i < 7; i++) { const x = mrnd(-W, W); crystal(b, [x, mrnd(-1.5, -0.7), cutAt(x) - 0.25], [mrnd(-0.5, 0.5), mrnd(-0.5, 0.15), 1], mrnd(0.4, 0.7), mrnd(0.06, 0.11), M.CRYSTAL, 5, i); }
   for (const s of [-1, 1]) for (let i = 0; i < h; i++) { const t = mrnd(0.15, 0.85), x = s * mix(W + 0.2, edge(s, t), 0.6); if (mrnd() < 0.5) crystal(b, [x, -0.16, t * h], [mrnd(-0.4, 0.4), 1, mrnd(-0.4, 0.4)], mrnd(0.22, 0.5), mrnd(0.05, 0.09), M.CRYSTAL, 5, i); else { const k = mrnd(0.1, 0.22); crystal(b, [x, -0.2, t * h], [mrnd(-0.6, 0.6), 1, mrnd(-0.6, 0.6)], k * 1.5, k, M.ROCK, 6, i); } }
   return b;
 }
-/** 갈라질 때 떨어지는 땅 조각: 깨진 바닥돌 밑에 바위가 붙어 있다 */
+/** 본진 타워가 무너질 때 튀는 땅 조각: 깨진 바닥돌 밑에 바위가 붙어 있다 */
 function buildChunk() {
   const b = new Builder(), M = MAT, n = 7, top = [], low = [];
   meshSeed = 8123;

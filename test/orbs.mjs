@@ -7,7 +7,7 @@ const V = (t, l = 1) => Object.fromEntries(Object.entries(ORBS[t].v).map(([k, v]
 /** 아무도 스스로 움직이지 않는 빈 경기장. 모두 제 본진에 두고, 가운데 섬에 a(내 쪽)와 e(상대)만 세운다 */
 function stage(kind = 1) {
   const S = new Sim({ rng });
-  (S.phase = 'fight'), (S.waveAt = S.landAt = S.fate.at = S.rift.at = 1e9);
+  (S.phase = 'fight'), (S.waveAt = S.fate.at = S.rift.at = 1e9);
   S.units.forEach((u) => ((u.inv = 0), S.home(u)));
   Brain.drive = (s, u, dt) => { if (u.go) s.attack(u, Math.atan2(u.go.x - u.x, u.go.z - u.z), false); s.move(u, dt, ...(u.walk || [0, 0])); };
   S.guard = () => {}, S.plan = () => {}, S.bot = [true, true];
@@ -65,7 +65,7 @@ S0: {
   { const q = at(2, 3); q.S.blast(q.a, W.x - 1, W.z, 5, 500); const o = at(2, 3); o.S.blast(o.a, W.x + 1.5, W.z, 5, 500); ok('엄폐물: 폭발이 벽 뒤에 닿지 않는다', lost(q) === 0 && lost(o) > 0); }
   { const q = at(2, 4); q.a.lv = 8; q.a.sk = { q: 4, r: 1 }; q.S.cast(q.a, 'r', { x: q.e.x, z: q.e.z }); q.run(1.2); ok('엄폐물: 곧은 궁극기도 막힌다', lost(q) === 0); }
   { const q = at(3, 3); q.S.shoot({ p: 1, by: -1, kind: 'tower', x: W.x + 3, z: W.z, sp: 15, dmg: 100, to: q.a.id, src: 14 }); q.run(1); ok('엄폐물: 높은 데서 쏘는 타워의 빛은 넘어온다', q.a.hp < q.a.max); }
-  const G = new Ground(SPANS.map(() => 1)); ok('엄폐물을 둘러 갈 수 있다', ISLES.every((s) => G.linked({ x: s.x - s.r * 0.6, z: s.z }, { x: -60, z: 1 })) && WALLS.every((w) => BUSHES.every((b) => Math.hypot(Math.max(0, Math.abs(b.x - w.x) - w.hw), Math.max(0, Math.abs(b.z - w.z) - w.hd)) > b.r)), `벽 ${WALLS.length}, 기둥과 수정 ${OBSTACLES.length - 1}`);
+  const G = new Ground(), F = G.flow('home', -60, 1); ok('엄폐물을 둘러 갈 수 있다', ISLES.every((s) => G.far(F, s.x - s.r * 0.6, s.z) < 1e8) && WALLS.every((w) => BUSHES.every((b) => Math.hypot(Math.max(0, Math.abs(b.x - w.x) - w.hw), Math.max(0, Math.abs(b.z - w.z) - w.hd)) > b.r)), `벽 ${WALLS.length}, 기둥과 수정 ${OBSTACLES.length - 1}`);
 }
 // ------------------------------------------------ 본진 뒤의 집
 {
@@ -135,14 +135,18 @@ S0: {
   q.act({ t: 'look', i: 0 }); q.run(0.02); ok('다른 아군의 시점으로 보면 그 화면의 적이 보인다', seen()); q.act({ t: 'look' }); q.run(0.02); ok('시점을 거두면 다시 보이지 않는다', !seen());
   q.act({ t: 'look', x: q.e.x, z: 0 }); q.run(0.02); ok('지도로 본 곳은 곁에 아군이 있으면 보인다', seen()); m.x = -60; q.run(0.02); ok('지도로 본 곳에 아군이 없으면 적은 보이지 않는다', !seen()); q.act({ t: 'look' });
 }
-// ------------------------------------------------ 떠 있는 대륙
+// ------------------------------------------------ 땅: 다리는 늘 이어져 있고, 아무도 땅 밖으로 나가지 못한다
 {
-  const set = (v) => SPANS.map(() => v), cross = (t) => { const q = stage(); q.S.g.set(set(0)); if (t) q.give(q.a, t); Object.assign(q.a, { x: -23.5, z: 0 }); q.a.walk = [1, 0]; q.run(3.2); return q; };
-  ok('갈라진 틈은 건널 수 없다', cross().a.x < -21, cross().a.x.toFixed(1)); const g = cross('ghost'); ok('유령 질주는 틈을 건넌다', g.a.x > -17.4 && g.a.alive, g.a.x.toFixed(1));
-  { const q = stage(); q.S.g.set(set(0)); q.give(q.a, 'leap'); q.a.hp = HP * 0.37; q.a.x = -16.4; q.a.z = 0; q.e.x = -14.8; q.e.z = 0; q.e.go = q.a; q.run(0.2); q.e.go = null; q.run(0.8); ok('이탈 도약은 틈을 건넌다', q.a.alive && q.a.x < -22, q.a.x.toFixed(1)); }
-  { const q = stage(4); q.S.g.set(set(0)); q.give(q.a, 'shade'); q.a.shadeT = 0; q.a.x = -22.6; q.a.z = 0; q.e.x = -16.6; q.e.z = 0; q.a.go = q.e; q.run(0.2); ok('그림자 밟기는 틈을 건넌다', q.a.x > -17.5, q.a.x.toFixed(1)); }
-  { const q = stage(), S = q.S; q.a.x = -20; q.a.z = 0; S.g.set(set(1)); S.landAt = S.age + 5; S.nextOpen = null; q.run(0.05); const n = S.nextOpen; ok('움직이기 5초 전에 땅이 떨린다', n && q.saw('tremble').length === 1); n[6] = 0; S.g.set(S.g.open, S.g.open.map((v, i) => (v && n[i] ? 1 : 0))); q.run(5); ok('갈라지는 땅 위에 있으면 떨어진다', !q.a.alive && q.saw('shift').length === 1 && q.saw('die')[0].fall === 1); const gap = S.landAt - S.age; ok('대륙은 75~100초마다 움직인다', gap > 74 && gap <= 100, gap.toFixed(0)); }
-  let o = new Ground().open, cut = 0; for (let i = 0; i < 400; i++) { const n = nextSpans(o, rng), G = new Ground(n); if (ISLES.some((s) => !G.linked({ x: s.x - s.r * 0.6, z: s.z }, { x: -60, z: 1 }))) cut++; o = n; } ok('대륙이 움직여도 모든 섬이 이어진다', !cut, '400번');
+  const G = new Ground(), home = G.flow('home', -60, 1);
+  ok('모든 대륙이 다리로 늘 이어져 있다', ISLES.every((s) => G.far(home, s.x - s.r * 0.6, s.z) < 1e8) && BRIDGES.length === SPANS.length * 2 - 2, `다리 ${BRIDGES.length}개`);
+  /** 가운데 타워 대륙과 위쪽 들에서 32방향으로 내보내, 걸음마다 발밑에 땅이 있는지 본다 */
+  const roam = (go, orb) => { let out = 0; for (let i = 0; i < 32; i++) { const q = stage(), a = (i * Math.PI) / 16, [x, z] = i & 1 ? [-32, 0] : [0, -33]; if (orb) q.give(q.a, orb); Object.assign(q.a, { x, z }), go(q, Math.sin(a), Math.cos(a)); for (let j = 0; j < 30; j++) { q.run(0.05); if (!q.a.alive || !G.on(q.a.x, q.a.z)) out++; } } return out; };
+  const walk = (q, x, z) => (q.a.walk = [x, z]);
+  ok('걸어서는 땅 밖으로 나가지 못한다', !roam(walk)); ok('유령 질주를 껴도 땅 밖으로 나가지 못한다', !roam(walk, 'ghost'));
+  ok('집합에 달려올 때도 땅 위로만 온다', !roam((q, x, z) => (walk(q, x, z), (q.S.side[0].rally = 20), q.S.rushing(q.a) || bad++)));
+  ok('밀려나도 땅 밖으로 나가지 않는다', !roam((q, x, z) => ((q.a.x += x * 9), (q.a.z += z * 9), (q.a.vx = x * 40), (q.a.vz = z * 40)))); ok('돌진해도 땅 밖으로 나가지 않는다', !roam((q, x, z) => q.S.lunge(q.a, Math.atan2(x, z), 14, 24, 1, null), 'ghost'));
+  ok('이탈 도약은 땅 위로만 뛴다', !roam((q, x, z) => { q.give(q.a, 'leap'), (q.a.x += x * 9), (q.a.z += z * 9), q.S.g.keep(q.a), (q.a.hp = HP * 0.36), q.S.hurt(q.a, HP * 0.03, q.e, 'atk'), q.a.hop || bad++; }));
+  ok('점멸은 늘 땅 위에 내린다', !roam((q, x, z) => q.S.blink(q.a, q.a.x + x * 13, q.a.z + z * 13, 'flash')));
 }
 // ------------------------------------------------ 공용 원판 일곱 칸
 {
@@ -150,7 +154,7 @@ S0: {
   { const q = hit('eclipse', (q) => { q.S.side[0].sel = 1; q.e.x = 6; }), hid = () => !('x' in q.S.view(0).u[6]); q.run(0.05); ok('암전: 화면 안이라도 멀면 보이지 않는다', hid()); q.e.x = 0; q.run(0.05); ok('암전: 곁에 있으면 보인다', !hid()); q.e.x = 6; q.run(T('eclipse') + 0.1); ok(`암전: ${T('eclipse')}초 뒤 걷힌다`, !hid()); }
   { const q = hit('over', (q) => (q.a.shadeT = 10)); q.run(2); ok('과부하: 재사용 시간이 두 배로 빨리 준다', near(q.a.shadeT, 6, 0.1), q.a.shadeT.toFixed(1)); }
   { const q = hit('rich'); q.S.waveAt = 0; q.run(0.05); q.S.waveAt = 1e9; const m = q.S.minions[0], u = q.S.units[(1 - m.p) * 5]; q.S.hurt(m, 1e6, u, 'atk'); const g = q.S.side[u.p].gold - RULE.GOLD; ok('황금 미니언: 금화 두 배, 금빛으로 보인다', g === MINION[m.type].gold * 2 && !q.S.rich && m.rich, g); }
-  { const q = hit('force', (q) => (q.S.landAt = 20)), s = q.S.events.filter((e) => e.k === 'soul'); q.run(2.1); ok('강제 교대: 두 영혼이 바로 옮겨 가고 대륙이 움직인다', s.length === 2 && q.saw('shift').length === 1 && q.S.landAt > 70); }
+  { const q = hit('force'), s = q.S.events.filter((e) => e.k === 'soul'); ok('강제 교대: 두 영혼이 바로 옮겨 간다', s.length === 2); }
   { const q = hit('ward', (q) => (q.S.towers[4].hp -= 500)); q.S.minions = []; const w = q.S.towers[5], h = w.hp; q.S.hurt(w, 300, q.a, 'atk'); ok('역전 방벽: 밀리는 쪽 타워를 지킨다', w.hp === h && q.S.towers[0].shield === 0 && w.shield > 0); q.run(T('ward') + 0.1); ok(`역전 방벽: ${T('ward')}초 뒤 사라진다`, w.shield === 0); }
   { const q = hit('titan'), u = q.S.unit(0, q.S.side[0].sel); ok('거인화: 영혼이 깃든 유닛만 체력 1.3배', u.max === Math.round(KINDS[u.k].hp * 1.3) && q.a.max === HP, u.max); q.run(T('titan') + 0.1); ok(`거인화: ${T('titan')}초 뒤 돌아온다`, u.max === KINDS[u.k].hp); }
   {
@@ -177,5 +181,5 @@ S0: {
   { const q = stage(), S = q.S; S.rift.at = RIFT.WARN; q.run(RIFT.WARN + 0.5); const n = S.beasts.length; q.run(RIFT.STAY + 7); ok('균열: 아무도 싸우지 않으면 닫힌다', n > 0 && !S.beasts.length && q.saw('seal').length === 1); }
 }
 for (const t of ORB_IDS) for (let l = 1; l <= 3; l++) if (/undefined|NaN/.test(orbText(t, l))) ok(`설명 ${t}`, false);
-console.log(bad ? `\n${bad}가지가 어긋났습니다` : `\n구슬 ${ORB_IDS.length}종과 공격, 지갑, 성장, 영혼, 타워, 시야, 대륙, 원판, 균열의 규칙 ${all}가지가 모두 맞습니다`);
+console.log(bad ? `\n${bad}가지가 어긋났습니다` : `\n구슬 ${ORB_IDS.length}종과 공격, 지갑, 성장, 영혼, 타워, 시야, 땅, 원판, 균열의 규칙 ${all}가지가 모두 맞습니다`);
 process.exit(bad ? 1 : 0);

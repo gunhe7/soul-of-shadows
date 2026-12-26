@@ -10,10 +10,10 @@
 <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/icon-32.png?v=865a54f7db">
 <link rel="icon" type="image/png" sizes="64x64" href="assets/icons/icon-64.png?v=d1948c0683">
 <link rel="apple-touch-icon" href="assets/icons/apple-touch-180.png?v=bbd18503e0">
-<link rel="stylesheet" href="css/style.css?v=64bdf15cb6">
+<link rel="stylesheet" href="css/style.css?v=5695612f30">
 <link rel="stylesheet" href="css/guide.css?v=9f85b903ce">
 <link rel="stylesheet" href="css/social.css?v=ae87c46670">
-<link rel="stylesheet" href="css/rank.css?v=0aa6d03192">
+<link rel="stylesheet" href="css/rank.css?v=fa9275e690">
 </head>
 <body data-screen="home">
 
@@ -71,10 +71,13 @@
   <ol id="feed"></ol>
   <div id="console"></div>
   <div id="b0" class="boons"></div><div id="b1" class="boons"></div>
-  <div id="mapbox"><canvas id="mini" aria-label="지도"></canvas><kbd title="지도 크기 바꾸기">M</kbd></div>
+  <div id="mapbox"><canvas id="mini" aria-label="지도"></canvas><kbd data-key="map" title="지도 크기 바꾸기"></kbd></div>
   <p id="hint"></p>
   <p id="toast"></p>
+  <b id="fps" hidden></b>
 </section>
+
+<i id="cursor" aria-hidden="true"></i>
 
 <section id="shop" class="win" hidden>
   <header><h2>구슬 상점</h2><p id="shopnote"></p><i class="icon coin"></i><b id="shopgold"></b><button class="btn x">닫기</button></header>
@@ -100,7 +103,7 @@
 </section>
 
 <div id="veil" aria-hidden="true"></div>
-  <section id="banner" hidden><i class="rays" aria-hidden="true"></i><h1></h1><p></p><div class="fate"><div class="stat"></div></div><div class="acts"></div></section>
+  <section id="banner" hidden><i class="rays" aria-hidden="true"></i><h1><i></i><span></span></h1><p></p><div class="fate"><div class="stat"></div></div><div class="acts"></div></section>
 <div id="count" hidden></div>
 
 <div id="cutin" class="cutin" hidden></div>
@@ -113,10 +116,10 @@
 <div id="load"></div>
 
 <script src="js/util.js?v=018fef9d05"></script>
-<script src="js/map.js?v=d6fc448989"></script>
+<script src="js/map.js?v=9d6d2b368c"></script>
 <script src="js/mesh.js?v=7cc221f686"></script>
-<script src="js/arena.js?v=e5a9e90150"></script><script src="js/decor.js?v=e97fea9e17"></script>
-<script src="js/shaders.js?v=f43a2c80ac"></script>
+<script src="js/arena.js?v=fc9a94d418"></script><script src="js/decor.js?v=9bed85b8a2"></script>
+<script src="js/shaders.js?v=2a690d3434"></script>
 <script src="js/heroglsl.js?v=c72d2042ba"></script>
 <script src="js/heroes.js?v=13cf5356ea"></script>
 <script src="js/motion.js?v=3aa6bec2fe"></script>
@@ -124,27 +127,28 @@
 <script src="js/beastmotion.js?v=c155bd3c4f"></script>
 <script src="js/orbart.js?v=59afcedb20"></script>
 <script src="js/orbtex.js?v=4638114a78"></script>
-<script src="js/skills.js?v=dc90b6d1c9"></script>
-<script src="js/sim.js?v=570cebddb5"></script>
-<script src="js/rift.js?v=18bbaee3af"></script>
+<script src="js/skills.js?v=3ea2ebff66"></script>
+<script src="js/sim.js?v=a343b87857"></script>
+<script src="js/rift.js?v=e1adcbbc1f"></script>
 <script src="js/fate.js?v=598ee6a078"></script>
 <script src="js/fatetex.js?v=977ff9222c"></script>
 <script src="js/engrave.js?v=3563ba850b"></script>
 <script src="js/wheelglsl.js?v=801569eadc"></script>
 <script src="js/wheelart.js?v=7348af350e"></script>
-<script src="js/render.js?v=9e8f58d753"></script>
+<script src="js/render.js?v=f8b365f1b5"></script>
 <script src="js/synth.js?v=013b7e057b"></script>
-<script src="js/sound.js?v=73e4460d54"></script>
+<script src="js/sound.js?v=03756d5cfa"></script>
 <script src="js/glbridge.js?v=f747ae3db5"></script>
 <script src="js/forgewasm.js?v=5d493eb06b"></script>
 <script src="js/forge.js?v=697ab3052a"></script>
 <script src="js/deskwasm.js?v=935661f986"></script>
 <script src="js/desk3d.js?v=d6886dde41"></script>
-<script src="js/ai.js?v=69a49bf9dc"></script>
-<script src="js/view.js?v=99dd8699f4"></script>
+<script src="js/ai.js?v=26ff101b87"></script>
+<script src="js/view.js?v=3370cf358a"></script>
 <script src="js/peerjs.min.js?v=7604d8c31b"></script>
-<script src="js/net.js?v=a9eb1cd2c6"></script>
-<script src="js/hud.js?v=27229d2fe8"></script>
+<script src="js/net.js?v=9dbb7cb693"></script>
+<script src="js/hud.js?v=bb9318816e"></script>
+<script src="js/keys.js?v=0f19277287"></script>
 <script src="js/app.js?v=40f7df47ba"></script>
 <script src="js/cloud.js?v=0c5cda42c9"></script>
 <script src="js/rank.js?v=0d60fe7d5c"></script>
@@ -152,8 +156,8 @@
 <script src="js/friends.js?v=3a04237751"></script>
 <script src="js/social.js?v=a220aec572"></script>
 <script src="js/ranked.js?v=c028dc58ca"></script>
-<script src="js/guide.js?v=7a302a0a52"></script>
+<script src="js/guide.js?v=5b4b317e6a"></script>
 <script src="js/cards.js?v=bc64aec4da"></script>
-<script src="js/main.js?v=0cacc76d12"></script>
+<script src="js/main.js?v=942406cbef"></script>
 </body>
 </html>

@@ -8,7 +8,7 @@ const Guide = (() => {
   const note = (title, sub = '', head = '') => `<figcaption class="gd-note">${head}<span><b>${title}</b>${sub ? `<small>${sub}</small>` : ''}</span></figcaption>`;
   const shot = (file, inner = '', cls = '') => `<figure class="gd-shot ${cls}"><img src="assets/guide/${file}.webp" alt="" loading="lazy" decoding="async" draggable="false">${inner}</figure>`;
   const fate = (i) => `<i class="gd-orb" style="background:url(${FATE_TEX}) ${(i % FATE_COLS) * (100 / (FATE_COLS - 1))}% ${Math.floor(i / FATE_COLS) * 100}% / ${FATE_COLS * 100}% ${FATE_ROWS * 100}%"></i>`;
-  const icon = (n) => `<i class="icon ${n}"></i>`, key = (t) => `<kbd${/[가-힣]{3}|.{5}/.test(t) ? ' class="s"' : ''}>${t}</kbd>`, min = (s) => (s % 60 ? `${s}초` : `${s / 60}분`);
+  const icon = (n) => `<i class="icon ${n}"></i>`, key = (t) => `<kbd${/[가-힣]{3}|.{5}/.test(t) ? ' class="s"' : ''}>${esc(t)}</kbd>`, min = (s) => (s % 60 ? `${s}초` : `${s / 60}분`);
 
   const PAGES = [
     {
@@ -24,9 +24,9 @@ const Guide = (() => {
       title: '영혼', lead: '다섯 그림자를 옮겨 다닌다', art: 'one',
       pics: () => shot('soul', tag(50, 32.5, '영혼이 깃든 유닛', 'gold') + tag(21.6, 31, '스스로 싸운다') + tag(78.4, 31, '스스로 싸운다') + note('원하는 유닛으로 옮겨 간다', `한 번 옮기면 ${min(RULE.SWAP)} 동안 옮길 수 없습니다.`)),
       lines: () => [
-        [key('1~5'), '숫자를 누르거나 왼쪽 목록의 <b>숫자 단추</b>를 누르면 그 유닛으로 옮겨 갑니다.'],
+        [key(Keys.span('soul')), '이 키를 누르거나 왼쪽 목록의 <b>숫자 단추</b>를 누르면 그 유닛으로 옮겨 갑니다.'],
         [icon('soul'), `깃든 유닛이 쓰러지면 기다리지 않고 <b>${RULE.LOST}초</b> 안에 고릅니다. 고르지 않으면 가장 가까운 유닛으로 갑니다.`],
-        [key('G'), '<b>집합</b>하면 20초 동안 넷이 모두 달려와 함께 싸웁니다. 다시 쓰려면 <b>6분</b>이 걸립니다.'],
+        [key(Keys.name('rally')), '<b>집합</b>하면 20초 동안 넷이 모두 달려와 함께 싸웁니다. 다시 쓰려면 <b>6분</b>이 걸립니다.'],
         [icon('move'), '상대는 영혼이 어디에 깃들었는지 모릅니다. 움직임을 보고 알아내야 합니다.'],
       ],
     },
@@ -37,8 +37,8 @@ const Guide = (() => {
         [key('클릭'), `탄은 <b>${RULE.AMMO}발</b>까지 다시 찹니다. 적이 없어도 나가고, 저절로 맞지는 않습니다.`],
         [key('우클릭'), '누르는 동안 공격 범위가 보입니다. <b>두 번</b> 누르면 계속 보입니다.'],
         [icon('def'), '무너진 벽과 기둥은 날아오는 공격도, 칼도, 폭발도 막습니다. <b>타워의 빛</b>만 넘어옵니다.'],
-        [key('Q R'), `<b>스킬</b>과 <b>궁극기</b>. 궁극기는 ${ULT_AT[0]}레벨에 열리고, 누르고 있는 동안 겨눕니다.`],
-        [key('E F'), '<b>회복</b>은 나와 가까운 아군의 체력을 채우고, <b>점멸</b>은 마우스 쪽으로 순간이동해 엄폐물과 갈라진 틈도 건넙니다.'],
+        [key(`${Keys.name('q')} ${Keys.name('r')}`), `<b>스킬</b>과 <b>궁극기</b>. 궁극기는 ${ULT_AT[0]}레벨에 열리고, 누르고 있는 동안 겨눕니다.`],
+        [key(`${Keys.name('heal')} ${Keys.name('flash')}`), '<b>회복</b>은 나와 가까운 아군의 체력을 채우고, <b>점멸</b>은 마우스 쪽으로 순간이동해 엄폐물도 넘습니다.'],
       ],
     },
     {
@@ -54,19 +54,10 @@ const Guide = (() => {
       title: '구슬', lead: '뽑고, 끼우고, 합친다', art: 'big',
       pics: () => shot('draw', note('주머니에서 뽑는다', '뽑을수록 값이 오른다')) + shot('fit', note('끌어서 끼우고 뺀다', '조종하지 않는 유닛만')) + shot('merge', note('같은 구슬은 합친다', '3단계까지 강해진다'), 'good'),
       lines: () => [
-        [key('B'), '구슬은 <b>집</b>에서만 뽑고 끼웁니다. 집은 본진 타워 뒤의 <b>구슬 상점</b>입니다.'],
-        [key('P'), '집에서 <b>상점</b>을 엽니다. 주머니를 눌러 뽑고, 필요 없는 구슬은 주머니에 떨어뜨려 팝니다.'],
+        [key(Keys.name('recall')), '구슬은 <b>집</b>에서만 뽑고 끼웁니다. 집은 본진 타워 뒤의 <b>구슬 상점</b>입니다.'],
+        [key(Keys.name('shop')), '집에서 <b>상점</b>을 엽니다. 주머니를 눌러 뽑고, 필요 없는 구슬은 주머니에 떨어뜨려 팝니다.'],
         [icon('soul'), `구슬은 유닛마다 <b>${RULE.SLOTS}개</b>. 지금 조종하는 유닛에게는 끼울 수 없습니다. 끼운 구슬을 누르면 <b>빼거나 팔</b> 수 있습니다.`],
         [icon('rift'), `구슬은 모두 ${Object.keys(ORBS).length}가지입니다. <button class="gd-link" data-guide-codex>구슬 도감</button>`],
-      ],
-    },
-    {
-      title: '대륙', lead: '땅은 갈라지고, 다시 이어진다', art: 'two',
-      pics: () => shot('crack', note('붉은 금', `${RULE.LAND_WARN}초 뒤 갈라진다`), 'bad') + shot('gap', note('푸른 틈', '곧 다가와 이어진다')),
-      lines: () => [
-        [icon('wheel'), `떠 있는 대륙은 <b>${RULE.LAND[0]}~${RULE.LAND[1]}초</b>마다 움직입니다.`],
-        [icon('move'), '갈라질 때 금 위에 있으면 <b>떨어집니다</b>. 작은 지도에서도 이어진 길이 보입니다.'],
-        [icon('def'), '길이 끊기면 적도 건너오지 못합니다. 지킬 때와 밀 때를 고르세요.'],
       ],
     },
     {
@@ -92,18 +83,18 @@ const Guide = (() => {
       pics: () => shot('bush', note('달풀', '들어가면 밖에서 보이지 않는다')) + shot('gaze', note('아군의 시점', '누르고 있는 동안 본다')),
       lines: () => [
         [icon('soul'), '적 유닛은 <b>내 화면</b>에 들어온 것만 보입니다. 작은 지도에는 미니언이 늘 보이고, 적 유닛은 보이는 만큼만 나옵니다.'],
-        [key('F1~F5'), '누르는 동안 그 아군의 시점으로 봅니다. 왼쪽 목록을 <b>누르고 있어도</b> 됩니다.'],
+        [key(Keys.span('look')), '누르는 동안 그 아군의 시점으로 봅니다. 왼쪽 목록을 <b>누르고 있어도</b> 됩니다.'],
         [icon('wheel'), '작은 지도를 누르면 그곳을 봅니다. 곁에 아군이 없으면 <b>땅만</b> 보입니다.'],
       ],
     },
   ];
-  const KEYS = [['이동', 'W A S D'], ['스킬', 'Q'], ['궁극기', 'R'], ['회복', 'E'], ['점멸', 'F'], ['집합', 'G'], ['귀환', 'B'], ['상점', 'P'], ['지도 크기', 'M'], ['점수판', 'Tab']];
+  const KEYS = () => [['이동', Keys.span('move')], ...['q', 'r', 'heal', 'flash', 'rally', 'recall', 'shop', 'map', 'board'].map((id) => [Keys.title(id), Keys.name(id)])];
 
   /** 창에 넣을 한 벌을 만든다. codex: 구슬 도감 열기 */
   function make(codex) {
     const root = el('div', 'guide', `<nav class="gd-tabs" aria-label="차례">${PAGES.map((p, i) => `<button class="gd-tab" data-guide="${i}"><i>${i + 1}</i>${p.title}</button>`).join('')}</nav>
 <div class="gd-pages">${PAGES.map((p) => `<section class="gd-page"><div class="gd-art a-${p.art}">${p.pics()}</div><div class="gd-text"><h4>${p.title}</h4><p>${p.lead}</p><ul>${p.lines().map(([i, t]) => `<li><i class="gd-ico">${i}</i><span>${t}</span></li>`).join('')}</ul></div></section>`).join('')}</div>
-<div class="gd-nav"><button class="btn stone small" data-step="-1">이전</button><p class="gd-keys">${KEYS.map(([n, k]) => `<span>${n} <kbd>${k}</kbd></span>`).join('')}</p><button class="btn gold small" data-step="1">다음</button></div>`);
+<div class="gd-nav"><button class="btn stone small" data-step="-1">이전</button><p class="gd-keys">${KEYS().map(([n, k]) => `<span>${n} <kbd>${esc(k)}</kbd></span>`).join('')}</p><button class="btn gold small" data-step="1">다음</button></div>`);
     const tabs = [...root.querySelectorAll('.gd-tab')], pages = [...root.querySelectorAll('.gd-page')], [prev, next] = root.querySelectorAll('[data-step]');
     let cur = 0;
     const show = (i) => {

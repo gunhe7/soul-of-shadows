@@ -5,10 +5,10 @@ const SKILL_KEYS = ['q', 'r'], SKILL_KIND = ['스킬', '궁극기'];
  *  cast 는 힘을 모으는 시간(그동안 멈춘다), p 는 공격력을 얼마나 더하는지, v 는 단계마다의 수치, go 는 터지는 순간 하는 일 */
 const SKILLS = {
   guard: {
-    q: { name: '방패 돌진', type: 'dir', range: 5.6, width: 0.75, cast: 0.1, move: true, cd: [12, 11, 10, 9, 8], p: 0.8, v: { d: [260, 400, 540, 680, 820], t: [0.8, 0.9, 1, 1.1, 1.2], h: [440, 720, 1000, 1280, 1560] },
+    q: { name: '방패 돌진', type: 'dir', range: 5.6, width: 0.75, cast: 0.1, move: true, cd: [12, 11, 10, 9, 8], p: 0.8, v: { d: [260, 400, 540, 680, 820], t: [0.8, 0.9, 1, 1.1, 1.2], h: [900, 1450, 2000, 2550, 3100] },
       say: (v) => `방패를 앞세워 돌진하며 3초 동안 체력 ${v.h}만큼의 보호막을 두릅니다. 부딪힌 적 유닛은 피해 ${v.d}를 입고 ${v.t}초 동안 기절합니다`,
       go(S, u, c, v) { S.cover(u, v.h, 3), S.lunge(u, c.yaw, 5.6, 17, 0.75, (e) => { S.hurt(e, v.d, u, 'skill', { big: true }); if (!e.unit && !e.beast) return void ((e.vx += Math.cos(c.yaw) * 7), (e.vz -= Math.sin(c.yaw) * 7)); S.daze(e, v.t); return true; }); } },
-    r: { name: '성벽 강림', type: 'self', radius: 4.3, cast: 0.55, cd: [90, 78, 66], p: 1.4, v: { d: [600, 1040, 1480], t: [1, 1.25, 1.5], h: [880, 1400, 1920] },
+    r: { name: '성벽 강림', type: 'self', radius: 4.3, cast: 0.55, cd: [90, 78, 66], p: 1.4, v: { d: [600, 1040, 1480], t: [1, 1.25, 1.5], h: [1800, 2900, 4000] },
       say: (v) => `높이 뛰어올라 땅에 검을 꽂습니다. 둘레의 적은 피해 ${v.d}를 입고 ${v.t}초 동안 기절하고, 가까운 아군은 체력 ${v.h}만큼의 보호막을 얻습니다`,
       go(S, u, c, v) { S.blast(u, u.x, u.z, 4.3, v.d, { stun: v.t, big: true }); for (const q of S.units) if (q.p === u.p && q.alive && dist(q, u) < 7) S.cover(q, v.h, 4); } },
   },
@@ -64,5 +64,8 @@ function skillVal(id, k, l, power) {
 }
 /** 영혼의 주문: 유닛이 아니라 영혼이 지니고 다닌다 */
 const SPELLS = [
+  { id: 'heal', name: '회복', key: 'E', cd: 130, r: 7, own: 0.25, ally: 0.12, text: '내 유닛은 체력의 25%, 가까운 아군은 12%를 바로 되찾고 잠시 빨라집니다' },
+  { id: 'flash', name: '점멸', key: 'F', cd: 150, range: 4.6, text: '마우스 쪽으로 짧게 순간이동합니다. 엄폐물과 갈라진 틈도 건넙니다' },
   { id: 'rally', name: '집합', key: 'G', cd: 360, t: 20, text: '흩어진 아군 유닛 넷이 하던 일을 멈추고 내게 달려와 20초 동안 곁에서 함께 싸웁니다. 갈라진 틈도 건너옵니다' },
 ];
+const SPELL = Object.fromEntries(SPELLS.map((q, i) => [q.id, i]));

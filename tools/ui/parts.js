@@ -57,8 +57,8 @@ const play = (hot) => ({
 });
 (PARTS.play = play(false)), (PARTS.playhot = play(true));
 SHEETS.play = { parts: ['play', 'playhot'], cols: 1 };
-// ---------------------------------------------------------------- 아이콘 스무 개
-// 차례는 js/hud.js 의 ICON 과 같다: 유닛 다섯의 스킬과 궁극기, 집합, 귀환, 금화, 영혼, 원판, 균열, 강화 넷(방어, 공격, 회복, 이동)
+// ---------------------------------------------------------------- 아이콘 스물두 개
+// 차례는 js/hud.js 의 ICON 과 같다: 유닛 다섯의 스킬과 궁극기, 집합, 귀환, 금화, 영혼, 원판, 균열, 강화 넷(방어, 공격, 회복, 이동), 점멸, 회복
 const at = (g, x, y, a, f, k = 1) => (g.save(), g.translate(x, y), g.rotate(a), g.scale(k, k), f(), g.restore());
 const TEAL = [0.008, 0.13, 0.17], ROSE = [0.3, 0.01, 0.1], GREEN = [0.012, 0.17, 0.04];
 Object.assign(HOT, { teal: [0.42, 1, 0.92], rose: [1, 0.34, 0.58], green: [0.5, 1, 0.45] });
@@ -163,22 +163,32 @@ const ICONS = [
   ico(RED, 'red', { second: (g) => at(g, 0, 13, 0, () => blade(g, 54, 8.5)), gold: (g) => at(g, 0, 14, 0, () => hilt(g, 8.5, 17)), light: (g) => [-1, 1].forEach((m) => at(g, m * 23, 12, m * 0.2, () => (poly(g, [[-4, 0], [0, -34], [4, 0], [0, 10]]), g.fill()))) }),
   ico(GREEN, 'green', { light: (g) => (heart(g, 0, 2, 0.98), erase(g, () => (line(g, 9, [0, -10], [0, 14]), line(g, 9, [-12, 2], [12, 2])))), gold: (g) => (line(g, 5, [0, -9], [0, 13]), line(g, 5, [-11, 2], [11, 2])) }, { light: 0.15 }),
   ico(TEAL, 'teal', { gold: (g) => (chev(g, 5, 0, 1.6, 9), chev(g, 25, 0, 1.6, 9)), light: (g) => (wake(g, [[-46, -8, -18, 6], [-48, -4, 0, 8], [-46, -8, 18, 6]])) }),
+  // 점멸: 자리를 건너뛴 별과 두고 온 잔상
+  ico(BLUE, 'blue', {
+    light(g) { star(g, -26, 25, 19, 5.5), (g.lineWidth = 3.4), (g.lineJoin = 'round'), g.stroke(); at(g, -6, 6, -0.785, () => { for (const [y, l, w] of [[0, 19, 7], [-12, 13, 4.4], [12, 13, 4.4]]) taper(g, -l, l, y, w), g.fill(); }); },
+    gold: (g) => (star(g, 16, -15, 31, 8), g.fill()),
+  }, { gems: [[16, -15, 6, 8]], light: 0.16 }),
+  // 회복: 빛의 십자
+  ico(GREEN, 'green', {
+    light: (g) => (line(g, 14, [0, -17], [0, 17]), line(g, 14, [-17, 0], [17, 0])),
+    gold(g) { ring(g, 0, 0, 36), (g.lineWidth = 6), g.stroke(); for (let i = 0; i < 4; i++) at(g, 0, 0, (i * Math.PI) / 2, () => (star(g, 0, -37, 10, 3), g.fill())); },
+  }, { light: 0.2, bloom: 0.32 }),
 ];
 ICONS.forEach((q, i) => (PARTS['ico' + i] = q));
 SHEETS.icons = { parts: ICONS.map((q, i) => 'ico' + i), cols: 5, cell: [160, 160], quality: 0.9 };
 
-// ---------------------------------------------------------------- 조작판: 474 x 92. 싸움터를 가리지 않게 한 줄로 낮게 깐다. 자리는 js/hud.js 의 build 와 짝을 이룬다
-const CX = (x) => x - 237, CY = (y) => y - 46;
+// ---------------------------------------------------------------- 조작판: 558 x 92. 싸움터를 가리지 않게 한 줄로 낮게 깐다. 자리는 js/hud.js 의 build 와 짝을 이룬다
+const CX = (x) => x - 279, CY = (y) => y - 46;
 const socket = (g, x, y, w, h, c, lw, out = lw / 2 + 0.3) => { cut(g, CX(x) - out, CY(y) - out, w + out * 2, h + out * 2, c + out * 0.6), (g.lineWidth = lw), (g.lineJoin = 'round'), g.stroke(); };
 PARTS.console = {
-  w: 474, h: 92, px: 3, fine: 1.5, soft: 2, D: 0.2, k: 0.42, floor: 20, puff: 0.04, ring: 0, tint: [0.05, 0.016, 0.17], hot: HOT.viol, glow: 0.02, gold: [1.5, 0.08], bloom: 0.08, top: 0.8, exp: 1.15,
-  discs: [{ x: CX(48), y: CY(46), r: 41, z: 0.08, k: 0.46, D: 0.32, floor: 20 }, { x: CX(300), y: CY(36), r: 23.5, z: 0.02, k: 0.26, D: 0.14, floor: 20 }, ...[0, 1, 2].map((i) => ({ x: CX(356 + 42 * i), y: CY(28), r: 20.5, z: 0.015, k: 0.22, D: 0.14, floor: 20 }))],
-  gems: [[CX(467), 0, 4, 6], [CX(329), CY(46), 3.4, 6]],
+  w: 558, h: 92, px: 3, fine: 1.5, soft: 2, D: 0.2, k: 0.42, floor: 20, puff: 0.04, ring: 0, tint: [0.05, 0.016, 0.17], hot: HOT.viol, glow: 0.02, gold: [1.5, 0.08], bloom: 0.08, top: 0.8, exp: 1.15,
+  discs: [{ x: CX(48), y: CY(46), r: 41, z: 0.08, k: 0.46, D: 0.32, floor: 20 }, { x: CX(385), y: CY(36), r: 23.5, z: 0.02, k: 0.26, D: 0.14, floor: 20 }, ...[0, 1, 2].map((i) => ({ x: CX(440 + 42 * i), y: CY(28), r: 20.5, z: 0.015, k: 0.22, D: 0.14, floor: 20 }))],
+  gems: [[CX(551), 0, 4, 6], [CX(413), CY(46), 3.4, 6]],
   draw: {
-    plate: (g) => (poly(g, [[-186, -41], [220, -41], [232, -29], [232, 28], [220, 41], [-186, 41]]), g.fill()),
+    plate: (g) => (poly(g, [[-228, -41], [262, -41], [274, -29], [274, 28], [262, 41], [-228, 41]]), g.fill()),
     gold(g) {
-      socket(g, 104, 12, 48, 48, 3, 3.6), socket(g, 162, 10, 52, 52, 4, 4), socket(g, 224, 12, 48, 48, 3, 3.6), socket(g, 104, 68, 214, 11, 2, 2.8);
-      line(g, 1.6, [CX(329), CY(14)], [CX(329), CY(38)]), line(g, 1.6, [CX(329), CY(54)], [CX(329), CY(78)]);
+      socket(g, 104, 12, 48, 48, 3, 3.6), socket(g, 162, 10, 52, 52, 4, 4), [224, 271, 318].forEach((x) => socket(g, x, 15, 42, 42, 3, 3.4)), socket(g, 104, 68, 298, 11, 2, 2.8);
+      line(g, 1.6, [CX(413), CY(14)], [CX(413), CY(38)]), line(g, 1.6, [CX(413), CY(54)], [CX(413), CY(78)]);
     },
   },
 };

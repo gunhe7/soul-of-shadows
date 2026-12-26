@@ -1,18 +1,22 @@
 // 보여 주기: 규칙(sim.js)이 내준 모습(view)과 소식(events)을 3D 장면과 효과로 바꾼다. 규칙은 하나도 바꾸지 않는다.
 'use strict';
-// 파랑, 빨강, 그리고 균열의 보라
-const TEAM_COL = [[0.16, 0.36, 1.0], [1.0, 0.12, 0.1], [0.55, 0.16, 1.0]];
-const TEAM_HOT = [[0.45, 0.66, 1.4], [1.4, 0.4, 0.34], [0.95, 0.36, 1.9]];
+// 내 편은 언제나 파랑, 상대는 언제나 빨강, 그리고 균열의 보라. 어느 쪽에서 시작했든 그렇게 보이도록 대전마다 맞춘다 (View.reset)
+const COOL = [[0.16, 0.36, 1.0], [0.45, 0.66, 1.4]], WARM = [[1.0, 0.1, 0.08], [1.5, 0.16, 0.12]];
+const TEAM_COL = [COOL[0], WARM[0], [0.55, 0.16, 1.0]];
+const TEAM_HOT = [COOL[1], WARM[1], [0.95, 0.36, 1.9]];
+const FOE = [1.7, 0.05, 0.05]; // 상대와 몬스터의 공격. 어두운 테두리와 밝은 심을 함께 그려 바닥과 갈라 보이게 한다
 const BOON_COL = [[0.35, 0.65, 1.7], [1.7, 0.4, 0.25], [0.45, 1.5, 0.6], [0.4, 1.3, 1.6]], BOON_HEX = ['#7fb0ff', '#ff7a5e', '#7dea94', '#7fe6f2']; // 방어, 공격, 회복, 이동
-const SOUL = [1.6, 1.05, 0.35], SOUL_V = [0.75, 0.32, 1.9], SOUL_W = [1.9, 1.6, 1.15]; // 영혼의 금빛, 꼬리에 감기는 보랏빛, 한가운데의 흰빛
+const SOUL = [1.6, 1.05, 0.35], SOUL_V = [0.75, 0.32, 1.9], SOUL_W = [1.9, 1.6, 1.15], HEAL = [0.3, 1.35, 0.55]; // 영혼의 금빛, 꼬리에 감기는 보랏빛, 한가운데의 흰빛, 회복의 초록빛
 const orbIndex = (t) => ORB_ORDER.indexOf(t);
 const orbCol = (t, k = 0.45) => ORB_ART[t].tint.map((v, i) => mix(v, ORB_ART[t].hot[i], k) * 1.25);
 
 const View = (() => {
-  let time = 0, tickNo = 0, me = 0, units = [], towers = [], mobs = new Map(), shots = new Map(), bodies = [], fx = [], jobs = [], nums = [];
+  let time = 0, tickNo = 0, me = 0, units = [], towers = [], mobs = new Map(), shots = new Map(), bodies = [], fx = [], jobs = [], nums = [], hand = 1;
+  const clip = { id: -1, am: 0, pop: [] }; // 탄창의 마지막 모습: 칸이 다 차는 순간 반짝이게
   let props = [], echoes = [], zones = [], range = TOWERS.map(() => 0), stones = null, spots = [];
   let gazed = '', shake = 0, stop = 0, flash = 0, flashC = [6, 5, 7], hurt = 0, gray = 0, nightK = 0, altarK = 0.1, wavy = 0, reachK = 0;
-  let cam = { x: 0, z: 0, dist: 27 }, over = null, g = null, lastV = null, cine = null, snap = true, soul = null, spans = [], openK = [...START_OPEN], rubble = [], quake = 5;
+  let cam = { x: 0, z: 0, dist: 27 }, over = null, g = null, lastV = null, cine = null, wreck = [], stage = () => {}, snap = true, soul = null, spans = [], openK = [...START_OPEN], rubble = [], quake = 5;
+  let hearth = 0, tilt = [0.98, 0], lift0 = 0; // 마지막 장면에서 카메라가 기우는 정도와 바라보는 높이
   let shine = 1; // 빛의 세기: 의식과 홈에서는 1, 싸움에서는 유닛이 잘 보이도록 낮춘다
   let rite = null, left0 = false; // 시작 의식의 상태, 홈의 유닛들이 흩어지기 시작했는지
   let fate = null, wild = new Map(), corpses = [], newborn = new Set(), gate = null;
@@ -23,14 +27,15 @@ const View = (() => {
   const GLOW = 0.6; // 싸움에서의 빛의 세기
   /** keep: 홈에서 이어질 때. 원판의 각도와 흩어지는 연기를 그대로 둔다 */
   function reset(p, keep = false) {
-    me = p;
+    (me = p), (R.state.side = p ? -1 : 1);
+    for (const q of [0, 1]) [TEAM_COL[q], TEAM_HOT[q]] = q === p ? COOL : WARM;
     const yaw = keep && fate ? fate.yaw : 0;
     units = Array.from({ length: RULE.TEAM * 2 }, (_, i) => ({ id: i, p: Math.floor(i / RULE.TEAM), k: i % RULE.TEAM, mo: Motion.make(i % RULE.TEAM), seed: ((i * 7.31) % 10) / 10, x: 0, z: 0, yaw: 0, fresh: true, flash: 0, real: 0, big: 1, rec: 0, recA: 0, puff: Math.random(), lift: 0, hp: 1, hpLag: 1, vx: 0, vz: 0, gone: 0, toss: 1, leap: null, wt: 0, foot: 0 }));
     towers = TOWERS.map((t) => ({ ...t, flash: 0, hot: 0, lag: 0, dead: false }));
     spans = BRIDGES.map((b) => ({ on: !!START_OPEN[b.g], t: 99, k: START_OPEN[b.g], from: START_OPEN[b.g], w: 0 })), (rubble = []);
     fate = { yaw, from: 0, to: 0, t: 1, T: 0, slot: -1, hot: 0, last: 0, sp: 0, lit: 0 };
     mobs.clear(), shots.clear(), wild.clear(), newborn.clear(), (corpses = []), (gate = { k: 0, mark: 0, x: 0, z: 0, mo: Beasts.make('gate') });
-    (bodies = []), keep || (fx = []), (jobs = []), (rite = null), (left0 = false), (nums = []), (props = []), (echoes = []), (zones = []), range.fill(0), (shake = stop = flash = hurt = gray = nightK = 0), (cine = soul = lastV = null), (snap = true);
+    (bodies = []), keep || (fx = []), (jobs = []), (rite = null), (left0 = false), (nums = []), (props = []), (echoes = []), (zones = []), range.fill(0), (shake = stop = flash = hurt = gray = nightK = 0), (cine = soul = lastV = null), (wreck = []), (snap = true);
   }
 
   // ------------------------------------------------ 효과의 재료
@@ -111,19 +116,19 @@ const View = (() => {
     for (let i = zones.length - 1; i >= 0; i--) {
       const e = zones[i], c = TEAM_HOT[e.p], k = clamp((e.t += d) / e.T);
       if (e.t > e.T) { zones.splice(i, 1); continue; }
-      if (e.p > 1) { // 몬스터가 때릴 자리: 차오르는 테두리만
-        if (e.arc) R.quad(0, FXT.CONE, e.x, 0.055, e.z, e.yaw, e.r, e.r, c, 0.75, k, 0, e.arc); else R.quad(0, FXT.CIRCLE, e.x, 0.055, e.z, 0, e.r, e.r, c, 0.75, k);
+      if (e.p !== me) { // 상대와 몬스터가 때릴 자리: 어두운 바닥에 붉은 테두리, 안쪽부터 붉게 차오른다
+        R.quad(0, FXT.DANGER, e.x, 0.055, e.z, e.yaw || 0, e.r, e.r, FOE, 1, k, 0, e.arc || 0);
         continue;
       }
-      R.quad(0, FXT.CIRCLE, e.x, 0.055, e.z, 0, e.r, e.r, c, 0.95, k), R.quad(0, FXT.RUNE, e.x, 0.06, e.z, 0, e.r * 0.96, e.r * 0.96, c, 0.5 + 0.6 * k, time * 1.6 + k * 2);
+      R.quad(0, FXT.CIRCLE, e.x, 0.055, e.z, 0, e.r, e.r, c, 0.7, k), R.quad(0, FXT.RUNE, e.x, 0.06, e.z, 0, e.r * 0.96, e.r * 0.96, c, 0.4 + 0.4 * k, time * 1.6 + k * 2);
       R.light(e.x, 0.8, e.z, c, 1 + 3 * k, 5);
     }
   }
   /** 두 자리 사이에 선을 긋는 베기 */
   const slit = (a, b, y, c, w = 0.34, life = 0.24) => (beam(FXT.LASER, [a[0], y, a[1]], [b[0], y, b[1]], c, w, life, 1.1), beam(FXT.LASER, [a[0], y, a[1]], [b[0], y, b[1]], [1.6, 1.6, 1.7], w * 0.3, life * 0.8, 1));
-  const crescent = (u, yaw, r, arc, c, dir = 1, life = 0.26, y = 0.8, o = {}) => put({ m: 0, t: FXT.SLASH, x: u.x, y, z: u.z, rot: yaw, c, s0: r, s1: r * 1.08, life, a: 1, in: 0, out: 0.45, q2: arc, q3: dir, follow: u.id, ...o });
+  const crescent = (u, yaw, r, arc, c, dir = 1, life = 0.26, y = 0.8, o = {}) => put({ m: 0, t: u.p === me ? FXT.SLASH : FXT.SLASH_FOE, x: u.x, y, z: u.z, rot: yaw, c, s0: r, s1: r * 1.08, life, a: 1, in: 0, out: 0.45, q2: arc, q3: dir, follow: u.id, ...o });
   // ------------------------------------------------ 숫자와 글
-  const say = (x, y, z, text, color = '#fff3d2', size = 22, life = 0.95, up = 1.1) => nums.length < 90 && nums.push({ x: x + rand(-0.12, 0.12), y, z, text, color, size, life, age: 0, up });
+  const say = (x, y, z, text, color = '#fff3d2', size = 22, life = 0.95, up = 1.1, side = 0) => nums.length < 90 && nums.push({ x: x + rand(-0.12, 0.12), y, z, text, color, size, life, age: 0, up, side }); // side: 체력바를 가리지 않게 옆으로 비키는 쪽
 
   // ------------------------------------------------ 소식
   const body = (id) => (id < 10 ? units[id] : id < 30 ? towers[id - 10] : id < 100 ? wild.get(id) : mobs.get(id));
@@ -157,9 +162,9 @@ const View = (() => {
         u.flash = 1;
         if (e.id >= 10 && !mob) u.hot = 1;
         if (!seen) break;
-        const c = TEAM_HOT[e.kind === 'beast' ? 2 : beast ? units[e.by]?.p ?? 0 : 1 - (tp ?? 0)], big = e.big || e.crit, y = unit ? 1.95 * sizeOf(u) / K0 : mob ? 1.4 : beast ? 1 + u.s : 3.2, by = e.by >= 0 ? units[e.by] : null;
-        if (byMine || toMine) say(x, y, z, String(e.d) + (e.crit ? '!' : ''), toMine ? '#ff9b86' : e.crit ? '#ffd76a' : e.kind === 'skill' ? '#b9d2ff' : '#fff6e0', big ? 30 : 23);
-        else if (unit && (by || e.kind === 'tower' || e.kind === 'beast')) say(x, y, z, String(e.d), tp === me ? '#e58d7c' : '#cfc4e6', 15, 0.7);
+        const c = TEAM_HOT[e.kind === 'beast' ? 1 - me : beast ? units[e.by]?.p ?? 0 : 1 - (tp ?? 0)], big = e.big || e.crit, side = unit ? (hand = -hand) : 0, y = unit ? 1.25 * sizeOf(u) / K0 : mob ? 1.4 : beast ? 1 + u.s : 3.2, by = e.by >= 0 ? units[e.by] : null;
+        if (byMine || toMine) say(x, y, z, String(e.d) + (e.crit ? '!' : ''), toMine ? '#ff9b86' : e.crit ? '#ffd76a' : e.kind === 'skill' ? '#b9d2ff' : '#fff6e0', big ? 26 : 20, 0.95, unit ? 0.9 : 1.1, side);
+        else if (unit && (by || e.kind === 'tower' || e.kind === 'beast')) say(x, y, z, String(e.d), tp === me ? '#e58d7c' : '#cfc4e6', 14, 0.7, 0.7, side);
         if (e.kind !== 'minion' || toMine) {
           const a = by ? Math.atan2(x - by.x, z - by.z) : rand(TAU), n = byMine || toMine ? (big ? 14 : 8) : 4;
           put({ t: FXT.STAR, x, y: 0.95, z, c, s0: big ? 1.5 : 0.95, s1: 0.2, rot: rand(TAU), life: 0.16, in: 0, a: byMine || toMine ? 1 : 0.6 });
@@ -184,9 +189,10 @@ const View = (() => {
           Sound.charge(e.t, pan, vol * (mine ? 1 : 0.5));
           for (let i = 0; i < 14; i++) later(rand(0, e.t * 0.6), () => { const a = rand(TAU), r = rand(1.2, 2.2); put({ t: FXT.GLOW, x: u.x + Math.sin(a) * r, y: rand(0.3, 2), z: u.z + Math.cos(a) * r, c, s0: 0.14, s1: 0.04, life: 0.28, vx: (-Math.sin(a) * r) / 0.28, vz: (-Math.cos(a) * r) / 0.28, in: 0.1 }); });
         }
-        if (id === 'guard' && e.s === 'r') put({ m: 0, t: FXT.CIRCLE, x, y: 0.055, z, c, s0: 4.3, s1: 4.3, life: e.t, a: 1, in: 0.05, out: 0.95 });
-        if (id === 'mage' && e.s === 'r') put({ m: 0, t: FXT.GROUND, x: x + way[0] * 7, y: 0.055, z: z + way[1] * 7, rot: e.yaw, c, s0: 1.15, s1: 1.15, sy: 7, life: e.t, a: 1.1, in: 0.1, out: 0.95 }), flat(FXT.RUNE, x, z, c, 0.6, 1.9, e.t + 0.2, 1, { ease: 1, spin: 3 });
-        if (id === 'star' && e.s === 'r') put({ m: 0, t: FXT.GROUND, x: x + way[0] * 6, y: 0.055, z: z + way[1] * 6, rot: e.yaw, c, s0: 0.85, s1: 0.85, sy: 6, life: e.t, a: 0.9, in: 0.1, out: 0.95 });
+        const lane = (far, w, a) => put({ m: 0, t: u.p === me ? FXT.GROUND : FXT.DANGER, x: x + way[0] * far, y: 0.055, z: z + way[1] * far, rot: e.yaw, c: u.p === me ? c : FOE, s0: w, s1: w, sy: far, life: e.t, a: u.p === me ? a : 1, in: 0.1, out: 0.95, q2: u.p === me ? 0 : -1 });
+        if (id === 'guard' && e.s === 'r') put({ m: 0, t: u.p === me ? FXT.CIRCLE : FXT.DANGER, x, y: 0.055, z, c: u.p === me ? c : FOE, s0: 4.3, s1: 4.3, life: e.t, a: 1, in: 0.05, out: 0.95 });
+        if (id === 'mage' && e.s === 'r') lane(7, 1.15, 1.1), flat(FXT.RUNE, x, z, c, 0.6, 1.9, e.t + 0.2, 1, { ease: 1, spin: 3 });
+        if (id === 'star' && e.s === 'r') lane(6, 0.85, 0.9);
         break;
       }
       case 'fire': {
@@ -197,7 +203,7 @@ const View = (() => {
         switch (id + e.s) {
           case 'guardq': ring(x, z, c, 0.4, 2, 0.45, 1); for (let i = 0; i < 6; i++) later(i * 0.05, () => (echo(u, TEAM_COL[u.p], 0.28), smoke(u.x, 0.1, u.z, [0.24, 0.2, 0.42], 2, 0.3, 0.8, 0.6, 0.6), glow(u.x + sx * 0.7, 1, u.z + cz * 0.7, c, 1.6, 0.2, 0.7))); break;
           case 'guardr': {
-            for (let i = 0; i < 3; i++) later(i * 0.07, () => ring(x, z, i ? c : [1.5, 1.2, 0.7], 0.4, 4.6 - i * 0.6, 0.55, 1.3, 0.2));
+            for (let i = 0; i < 3; i++) later(i * 0.07, () => ring(x, z, i || u.p !== me ? c : [1.5, 1.2, 0.7], 0.4, 4.6 - i * 0.6, 0.55, 1.3, 0.2));
             for (let i = 0; i < 14; i++) { const a = (i * TAU) / 14; spike(x + Math.sin(a) * 4, z + Math.cos(a) * 4, TEAM_COL[u.p].map((q) => q * 0.7), 1.25, 1.5, a, 0.05 + i * 0.012); }
             pillar(x, z, c, 1.6, 4, 0.8, 1.2), flat(FXT.SCORCH, x, z, c, 3.4, 3.4, 2.4, 1), smoke(x, 0.2, z, [0.24, 0.2, 0.42], 16, 2.2, 1.4, 1.2, 0.8), sparks(x, 0.4, z, c, 34, 10, 0.1, 0.8), (shake = Math.max(shake, 0.6 * vol));
             break;
@@ -212,6 +218,7 @@ const View = (() => {
           case 'mageq': glow(e.tx, 0.6, e.tz, c, 2, 0.4), beam(FXT.LASER, orbAt(u), [e.tx, 0.2, e.tz], c, 0.12, 0.3, 0.8); break;
           case 'mager': {
             const o = tipAt(u), far = 14.4 * Math.min(1, wallAt(x, z, x + sx * 14.4, z + cz * 14.4)), b = [x + sx * far, 1, z + cz * far], h = c.map((q) => q * 0.5 + 0.8);
+            if (u.p !== me) beam(FXT.DART, o, b, FOE, 1.25, 0.42);
             beam(FXT.LASER, o, b, c, 2.4, 0.55, 1.4), beam(FXT.LASER, o, b, h, 1.0, 0.45, 1.5), beam(FXT.BOLT, o, b, h, 1.7, 0.4, 1.2);
             for (let i = 0; i < 12; i++) { const r = 1 + i * 1.12; if (r > far) break; const px = x + sx * r, pz = z + cz * r; ring(px, pz, c, 0.3, 1.5, 0.5, 0.6), sparks(px, 0.8, pz, c, 5, 6, 0.08), i % 2 && smoke(px, 0.2, pz, TEAM_COL[u.p].map((q) => q * 0.3 + 0.05), 2, 0.6, 1, 0.9, 0.6); }
             put({ m: 0, t: FXT.GROUND, x: x + sx * far / 2, y: 0.055, z: z + cz * far / 2, rot: e.yaw, c, s0: 1.2, s1: 0.3, sy: far / 2, life: 0.5, a: 1.4, in: 0, out: 0.3 }), (flash = Math.max(flash, 0.16 * vol)), (flashC = c.map((q) => q * 5)), (shake = Math.max(shake, 0.5 * vol));
@@ -225,12 +232,12 @@ const View = (() => {
       }
       case 'cone': zones.push({ x, z, r: e.r, yaw: e.yaw, arc: e.arc, p: 2, t: 0, T: e.t }); break;
       case 'zone': zones.push({ x, z, r: e.r, p: e.p, t: 0, T: e.t }), later(e.t, () => {
-        if (e.p > 1 || !near(x, z, 1.15)) return;
+        if (e.p > 1 || !near(x, z, 1.15)) return; // 몬스터의 것은 몸짓(bact)이 그린다
         const c = TEAM_HOT[e.p];
         for (let i = 0; i < 9; i++) { const a = i * 2.4, r = Math.sqrt(i / 9) * e.r * 0.85; spike(x + Math.sin(a) * r, z + Math.cos(a) * r, TEAM_COL[e.p].map((q) => q * 0.8), rand(0.7, 1.1), 1.1, a, i * 0.012); }
         pillar(x, z, c, 1.7, 3, 0.7, 1.1), ring(x, z, c, 0.4, e.r + 0.4, 0.45, 1.2, 0.2), sparks(x, 0.3, z, c, 24, 7, 0.08), Sound.skill('mage', 'burst', pan, vol);
       }); break;
-      case 'boom': if (seen) ring(x, z, TEAM_HOT[e.p], 0.4, 3, 0.5, 1.4, 0.22), ring(x, z, [1.5, 1.2, 0.8], 0.2, 2, 0.35, 1), glow(x, 1, z, TEAM_HOT[e.p], 4.5, 0.4), sparks(x, 0.8, z, TEAM_HOT[e.p], 34, 10, 0.1), smoke(x, 0.4, z, TEAM_COL[e.p].map((q) => q * 0.25 + 0.06), 12, 0.8, 1.3, 1, 0.8), flat(FXT.SCORCH, x, z, TEAM_HOT[e.p], 2, 2, 2, 1), (shake = Math.max(shake, 0.4 * vol)), Sound.skill('star', 'burst', pan, vol); break;
+      case 'boom': if (seen) ring(x, z, TEAM_HOT[e.p], 0.4, 3, 0.5, 1.4, 0.22), ring(x, z, e.p === me ? [1.5, 1.2, 0.8] : TEAM_HOT[e.p], 0.2, 2, 0.35, 1), glow(x, 1, z, TEAM_HOT[e.p], 4.5, 0.4), sparks(x, 0.8, z, TEAM_HOT[e.p], 34, 10, 0.1), smoke(x, 0.4, z, TEAM_COL[e.p].map((q) => q * 0.25 + 0.06), 12, 0.8, 1.3, 1, 0.8), flat(FXT.SCORCH, x, z, TEAM_HOT[e.p], 2, 2, 2, 1), (shake = Math.max(shake, 0.4 * vol)), Sound.skill('star', 'burst', pan, vol); break;
       case 'cover': { const u = units[e.id]; if (near(u.x, u.z)) glow(u.x, 1, u.z, [0.3, 0.8, 1.4], 2, 0.35, 0.8), ring(u.x, u.z, [0.3, 0.8, 1.4], 1.5, 0.7, 0.35, 0.8); break; }
       case 'daze': if (seen) ring(x, z, [1.5, 1.2, 0.6], 0.3, 1.3, 0.3, 0.9), sparks(x, 1.5, z, [1.5, 1.3, 0.7], 8, 4, 0.06, 0.4), e.id === mineId && say(x, 2.3, z, '기절', '#ffe08a', 20, 0.9), Sound.daze(pan, vol * (e.id === mineId ? 1 : 0.5)); break;
       case 'root': if (seen && e.id < 10) for (let i = 0; i < 5; i++) spike(x + Math.sin(i * 1.26) * 0.62, z + Math.cos(i * 1.26) * 0.62, [0.4, 0.35, 1.2], 0.62, e.t, i * 1.26); break;
@@ -274,15 +281,15 @@ const View = (() => {
         break;
       }
       case 'fall': { // 타워가 무너진다
-        const t = towers[e.id - 10], c = TEAM_HOT[e.p], y = e.core ? 5.7 : 3.4, k = e.core ? 2.2 : 1;
+        const t = towers[e.id - 10], c = TEAM_HOT[e.p], y = 3.4, k = 1;
         t.dead = true;
+        if (e.core) { (cine = { id: e.id - 10, x, z, p: e.p, win: e.p !== me, t: 0 }), (flash = 0.5), (flashC = c.map((q) => q * 5)), (shake = 1), (stop = 0.3), Sound.coreCrack(); break; }
         (flash = near(x, z) ? 0.7 : 0.15), (flashC = c.map((v) => v * 6)), (shake = near(x, z) ? 1 : 0.35);
         for (let i = 0; i < 4; i++) later(i * 0.12, () => ring(x, z, i & 1 ? c : [1.5, 1, 0.5], 0.5, (4 + i * 1.6) * k, 0.8, 1.2, 0.2));
         pillar(x, z, c, 1.7 * k, 5 * k, 1.6, 1.3);
         sparks(x, y, z, c, 60, 11, 0.12, 1.1), sparks(x, 1.2, z, [1.4, 1, 0.6], 40, 8, 0.1, 0.9), smoke(x, 0.4, z, [0.22, 0.17, 0.3], 26, 1.6 * k, 1.7, 1.8, 0.9), motes(x, z, c, 40, 1.4, 4);
         flat(FXT.SCORCH, x, z, c, 3 * k, 3 * k, 6, 1);
-        if (e.core) (cine = { x, z, t: 0 }), (stop = 0.35);
-        Sound.towerFall(pan, Math.max(0.5, vol), !!e.core, e.p === me);
+        Sound.towerFall(pan, Math.max(0.5, vol), false, e.p === me);
         break;
       }
       case 'aim':
@@ -307,19 +314,20 @@ const View = (() => {
         break;
       case 'thud': if (seen) ring(x, z, [0.8, 0.7, 1.3], 0.3, 1.7, 0.4, 0.8), smoke(x, 0.1, z, [0.24, 0.2, 0.36], 7, 0.5, 0.7, 0.6, 0.6), Sound.thud(pan, vol); break;
       case 'hop': if (seen) smoke(x, 0.2, z, orbCol('leap').map((v) => v * 0.3), 8, 0.4, 0.9, 0.7, 0.7), beam(FXT.LASER, [x, 0.5, z], [e.x1, 0.5, e.z1], orbCol('leap'), 0.24, 0.4, 0.8), Sound.orb('leap', pan, vol); break;
-      case 'shade': case 'cut': {
-        const u = units[e.id], c = e.k === 'cut' ? TEAM_HOT[u.p] : u.k === 4 ? TEAM_HOT[u.p] : orbCol('shade', 0.3);
+      case 'shade': case 'cut': case 'flash': {
+        const u = units[e.id], c = e.k === 'flash' ? SOUL : e.k === 'cut' ? TEAM_HOT[u.p] : u.k === 4 ? TEAM_HOT[u.p] : orbCol('shade', 0.3);
         echo(u, TEAM_COL[u.p], 0.4, e.x0, e.z0);
         (u.x = x), (u.z = z), (u.jump = 1);
         if (!near(x, z, 1.2)) break;
         if (e.k === 'cut') {
           begin(u, 'abc'[Math.floor(rand(3))], 0.07), slit([e.x0, e.z0], [x, z], 0.9, c, 0.4, 0.26);
-          put({ m: 0, t: FXT.SLASH, x, y: rand(0.6, 1.2), z, rot: rand(TAU), c, s0: 1.9, s1: 2.2, life: 0.24, a: 1, in: 0, out: 0.45, q2: 1.2, q3: rand() < 0.5 ? 1 : -1 });
+          put({ m: 0, t: u.p === me ? FXT.SLASH : FXT.SLASH_FOE, x, y: rand(0.6, 1.2), z, rot: rand(TAU), c, s0: 1.9, s1: 2.2, life: 0.24, a: 1, in: 0, out: 0.45, q2: 1.2, q3: rand() < 0.5 ? 1 : -1 });
           Sound.slash(1, 1, pan, vol, true);
           break;
         }
         for (const [a, b] of [[e.x0, e.z0], [x, z]]) smoke(a, 0.5, b, c.map((v) => v * 0.3), 9, 0.4, 0.9, 0.7, 0.85), put({ m: 0, t: FXT.SWIRL, x: a, y: 0.08, z: b, c, s0: 0.4, s1: 1.6, life: 0.6, a: 1 });
-        beam(FXT.LASER, [e.x0, 0.9, e.z0], [x, 0.9, z], c, 0.3, 0.4, 0.9), Sound.orb('shade', pan, vol);
+        beam(FXT.LASER, [e.x0, 0.9, e.z0], [x, 0.9, z], c, 0.3, 0.4, 0.9);
+        if (e.k === 'flash') ring(x, z, c, 0.3, 2, 0.4, 0.8), sparks(x, 0.9, z, c, 14, 5), Sound.flash(pan, vol); else Sound.orb('shade', pan, vol);
         break;
       }
       case 'push':
@@ -351,6 +359,10 @@ const View = (() => {
       case 'ping': if (seen) sparks(x, 0.9, z, orbCol('bounce', 0.7), 7, 6, 0.05, 0.3), glow(x, 0.9, z, orbCol('bounce'), 0.9, 0.2), Sound.orb('bounce', pan, vol * 0.6); break;
 
       // -- 영혼과 대륙 --
+      case 'heal':
+        if (near(x, z, 1.2)) ring(x, z, HEAL, 0.5, 5, 0.6, 0.55, 0.08), Sound.heal(pan, vol);
+        for (const [i, n] of e.ids) { const q = units[i]; if (q && !q.gone) pillar(q.x, q.z, HEAL, 0.6, 2.4, 0.8, 0.7, { follow: i }), motes(q.x, q.z, HEAL, 12), n > 0 && say(q.x, 2.6, q.z, `+${n}`, '#9dffb8', i === e.id ? 24 : 18, 1.1); }
+        break;
       case 'rally': {
         ring(x, z, SOUL, 0.5, 3.4, 0.6, 0.55, 0.07), later(0.16, () => ring(x, z, SOUL, 0.5, 6, 0.7, 0.35, 0.05));
         pillar(x, z, SOUL, 0.8, 4, 0.9, 0.6, { follow: e.id }), flat(FXT.RUNE, x, z, SOUL, 0.6, 2.6, 1.4, 0.8, { ease: 1, spin: 1.6, follow: e.id }), motes(x, z, SOUL, 18), say(x, 3, z, '집합', '#ffe08a', 34, 1.5);
@@ -420,7 +432,7 @@ const View = (() => {
         for (let i = 0; i < 9; i++) { const a = (i * TAU) / 9; spike(x + Math.sin(a) * 4.2, z + Math.cos(a) * 3.8, [0.5, 0.14, 1], rand(0.8, 1.4), 2.6, a, i * 0.03); }
         break;
       }
-      case 'spire': if (seen) { for (let i = 0; i < 6; i++) { const a = (i * TAU) / 6 + 0.3, r = i % 2 ? 0.95 : 0.4; spike(x + Math.sin(a) * r, z + Math.cos(a) * r, [0.5, 0.14, 1], rand(0.9, 1.4), 0.9, a, i * 0.015); } ring(x, z, TEAM_HOT[2], 0.3, 2, 0.45, 0.9), sparks(x, 0.4, z, TEAM_HOT[2], 14, 7), smoke(x, 0.2, z, [0.17, 0.08, 0.3], 7, 0.7, 1, 0.9, 0.8), Sound.thud(pan, vol); } break;
+      case 'spire': if (seen) { for (let i = 0; i < 6; i++) { const a = (i * TAU) / 6 + 0.3, r = i % 2 ? 0.95 : 0.4; spike(x + Math.sin(a) * r, z + Math.cos(a) * r, WARM[0], rand(0.9, 1.4), 0.9, a, i * 0.015); } ring(x, z, FOE, 0.3, 2, 0.45, 1), sparks(x, 0.4, z, FOE, 14, 7), smoke(x, 0.2, z, [0.16, 0.03, 0.05], 7, 0.7, 1, 0.9, 0.85), Sound.thud(pan, vol); } break;
       case 'bact': bact(e, seen, pan, vol); break;
       case 'bdie': {
         const b = wild.get(e.id), c = TEAM_HOT[2];
@@ -455,8 +467,100 @@ const View = (() => {
       case 'count': break; // 의식의 소리는 ritual 이 낸다
       case 'fight': Sound.fight(); break;
       case 'no': Sound.no(); break;
-      case 'over': Sound.over(e.win === me); break;
+      case 'over': if (!cine) { const t = towers[me * 4 + 3]; cine = { id: -1, x: t.x, z: t.z, p: 1 - me, win: e.win === me, t: POSE - 1 }; } break; // 시간이 다 되어 끝났으면 무너지는 장면 없이 우리 본대 앞에 선다
     }
+  }
+
+  // ------------------------------------------------ 마지막 장면
+  // 본대 타워에 금이 가며 빛이 새어 나온다 -> BOOM 에 수정이 터지고 성채가 주저앉는다 -> POSE 부터 다섯 유닛이 그 앞에 모인다.
+  // 이긴 쪽은 무기를 치켜들고 하늘에 불꽃이 터진다. 진 쪽은 무릎을 꿇은 채 재가 되어 흩어진다.
+  const BOOM = 2.7, POSE = 4.8, GILT = [1.6, 1.1, 0.4], LINE = [[0, 6.2], [-2.7, 5.2], [2.7, 5.2], [-5.1, 3.9], [5.1, 3.9]];
+  const toss = (n, x, y, z, v, up, o = {}) => { const a = o.a ?? rand(TAU); wreck.length < 130 && wreck.push({ n, x: x + Math.sin(a) * 0.5, y, z: z + Math.cos(a) * 0.5, vx: Math.sin(a) * v, vz: Math.cos(a) * v, vy: up, a: rand(TAU), b: rand(TAU), w: rand(-6, 6), u: rand(-6, 6), s: 0.6, c: [0.5, 0.4, 1], k: 4, r: Math.random(), ...o }); };
+  /** 터지는 순간 */
+  function shatter(F) {
+    const { x, z } = F, c = TEAM_HOT[F.p], dim = TEAM_COL[F.p], W = [1.9, 1.7, 1.4];
+    (flash = 1.1), (flashC = c.map((q) => q * 4 + 2.5)), (shake = 1.5), (stop = 0.24);
+    for (let i = 0; i < 7; i++) later(i * 0.09, () => ring(x, z, i % 3 === 1 ? GILT : i ? c : W, 0.8, 9 + i * 3.4, 1.1, 1.2, 0.12));
+    pillar(x, z, W, 1.5, 15, 0.7, 1.3), pillar(x, z, c, 3.4, 13, 1.9, 1.2), beam(FXT.LASER, [x, 0, z], [x, 34, z - 9], c, 2.6, 1.5, 1.2), beam(FXT.LASER, [x, 0, z], [x, 34, z - 9], W, 0.9, 1, 1.2);
+    for (let i = 0; i < 14; i++) { const a = (i * TAU) / 14 + 0.1, L = rand(7, 13); beam(FXT.LASER, [x, CORE_Y - 1, z], [x + Math.sin(a) * L, rand(0.2, 7), z + Math.cos(a) * L], i & 1 ? c : GILT, 0.42, 0.6, 1); }
+    sparks(x, CORE_Y, z, c, 90, 17, 0.16, 1.4), sparks(x, CORE_Y, z, GILT, 60, 13, 0.12, 1.5), sparks(x, 1.5, z, W, 40, 11, 0.1, 0.9), glow(x, CORE_Y, z, W, 9, 0.5, 1.2), motes(x, z, c, 60, 2.6, 7);
+    for (let i = 0; i < 40; i++) { const a = (i * TAU) / 40, s = rand(4, 9); put({ t: FXT.SMOKE, x: x + Math.sin(a) * 1.8, y: rand(0.2, 1), z: z + Math.cos(a) * 1.8, c: [0.24, 0.19, 0.33], a: 0.85, s0: rand(1, 1.7), s1: rand(2.8, 4.4), rot: rand(TAU), spin: rand(-0.5, 0.5), life: rand(1.6, 2.8), vx: Math.sin(a) * s, vz: Math.cos(a) * s, vy: rand(0.3, 1.8), dr: 2.1 }); }
+    for (let i = 0; i < 14; i++) smoke(x, rand(1, 4.5), z, [0.2, 0.15, 0.28], 1, 1.6, 2.6, 2.2, 0.8);
+    flat(FXT.SCORCH, x, z, c, 7.5, 7.5, 30, 1);
+    for (let i = 0; i < 34; i++) toss('crystal', x, CORE_Y + rand(-1, 1), z, rand(3, 12), rand(1, 10), { s: rand(0.4, 1.3), c: dim, k: 3 });
+    for (let i = 0; i < 40; i++) toss('chunk', x, rand(0.8, 4), z, rand(2, 8), rand(3, 10), { s: rand(0.4, 1.25), c: [0.45, 0.3, 1.2], k: 2 });
+    [1.28, 2.12].forEach((s, i) => toss('halo', x, CORE_Y, z, rand(3, 4), rand(6, 9), { a: Math.PI + (i ? 0.9 : -0.9), s, w: rand(2, 4), u: rand(3, 5), k: 4, c: dim })); // 고리는 유닛이 설 앞쪽을 피해 뒤로 날아간다
+    for (let i = 0; i < 16; i++) { const a = (i * TAU) / 16; spike(x + Math.sin(a) * 4.4, z + Math.cos(a) * 4.4, dim.map((q) => q * 0.7), rand(1.2, 2), 2.6, a, 0.05 + i * 0.012); }
+    Sound.towerFall(0, 1, true, F.p === me);
+  }
+  /** 한 장면. 카메라가 볼 곳을 돌려준다 */
+  function finale(v, d, dt) {
+    const F = cine, was = F.t, { x, z } = F, c = TEAM_HOT[F.p], pass = (s) => was < s && F.t >= s, t = (F.t += dt);
+    if (t < BOOM) { // 금이 가고, 새어 나온 빛이 사방으로 뻗고, 돌이 떨어진다
+      const k = t / BOOM;
+      shake = Math.max(shake, 0.2 + 0.42 * k * k);
+      for (let i = 0; i < 16; i++) {
+        const on = smooth(i * 0.055, i * 0.055 + 0.14, k); if (on <= 0) continue;
+        const a = i * 2.4 + 0.3 * Math.sin(time * 0.8 + i), e = -0.35 + ((i * 0.618) % 1) * 1.5, L = (2.2 + 8.5 * k) * on, w = (0.1 + 0.3 * k) * (0.75 + 0.25 * Math.sin(time * 27 + i * 3));
+        R.quad(2, FXT.LASER, x, CORE_Y, z, 0, w, w, i % 3 ? c : GILT, 0.95 * on, 0, 0, 0, 0, x + Math.sin(a) * Math.cos(e) * L, Math.max(0.1, CORE_Y + Math.sin(e) * L), z + Math.cos(a) * Math.cos(e) * L);
+      }
+      R.quad(1, FXT.GLOW, x, CORE_Y, z, 0, 3 + 6 * k * k, 3 + 6 * k * k, c, 0.5 + 0.7 * k), R.quad(1, FXT.STAR, x, CORE_Y, z, time * 2, 2 + 3.4 * k, 2 + 3.4 * k, GILT, 0.8 * k), R.light(x, CORE_Y, z, c, 8 + 26 * k * k, 16);
+      R.quad(0, FXT.RUNE, x, 0.06, z, 0, 4.2 + 2 * k, 4.2 + 2 * k, c, 0.4 + 0.6 * k, time * (0.6 + 5 * k));
+      for (let n = d * (30 + 110 * k); n > Math.random(); n--) { const a = rand(TAU), r = rand(5, 9), h = rand(0.3, 9), T = 0.6; put({ t: FXT.GLOW, x: x + Math.sin(a) * r, y: h, z: z + Math.cos(a) * r, c: Math.random() < 0.3 ? GILT : c, s0: 0.12, s1: 0.42, life: T, vx: (-Math.sin(a) * r) / T, vz: (-Math.cos(a) * r) / T, vy: (CORE_Y - h) / T, in: 0.3, out: 0.9 }); }
+      if (Math.random() < d * (6 + 26 * k)) toss('chunk', x, rand(2.5, 4.4), z, rand(1, 3), rand(0, 2), { s: rand(0.25, 0.7), c: [0.45, 0.3, 1.2], k: 2 }), smoke(x + rand(-1.8, 1.8), 0.3, z + rand(-1, 1.8), [0.24, 0.19, 0.33], 2, 0.6, 1.4, 1.2, 0.7);
+      for (const s of [0.35, 1, 1.55, 2, 2.35]) if (pass(s)) ring(x, z, s > 1.8 ? GILT : c, 0.6, 4 + s * 2, 0.6, 0.9, 0.1), sparks(x, CORE_Y - 1, z, c, 16, 7, 0.09, 0.7), (shake = Math.max(shake, 0.7)), Sound.thud(0, 0.7);
+    }
+    if (F.id >= 0 && pass(BOOM)) shatter(F);
+    if (pass(POSE - 0.24)) stage('veil');
+    if (pass(POSE)) { // 다섯 유닛이 모인 자리로
+      (snap = true), (shake = 0), mobs.clear(), wild.clear(), shots.clear(), (zones = []), (nums = []), (fx = fx.filter((e) => e.t === FXT.SCORCH)), (wreck = wreck.filter((p) => p.z < z + 2 || LINE.every(([a, b]) => Math.hypot(p.x - x - a, p.z - z - b) > 1.7))), Sound.over(F.win), stage('pose');
+      for (const u of units) (u.fresh = true), (u.gone = 0), (u.leap = null), (u.fade = 0), (u.mo.act = null);
+      LINE.forEach(([dx, dz], i) => { const X = x + dx, Z = z + dz, s = 0.1 + i * 0.09; later(s, () => (F.win ? (pillar(X, Z, i ? COOL[1] : GILT, 0.9, 5, 0.8, 0.8), ring(X, Z, i ? COOL[1] : GILT, 0.3, 2.2, 0.6, 0.8, 0.1), motes(X, Z, GILT, 16, 0.6, 3)) : smoke(X, 0.2, Z, [0.13, 0.1, 0.2], 8, 0.7, 1.2, 1.6, 0.7))); });
+    }
+    if (t >= POSE) F.win ? cheer(F, t - POSE, d, pass) : mourn(F, t - POSE, d);
+    for (const p of wreck) {
+      (p.vy -= 14 * d), (p.x += p.vx * d), (p.y += p.vy * d), (p.z += p.vz * d), (p.a += p.w * d), (p.b += p.u * d);
+      const low = p.n === 'halo' ? 0.3 : 0.16 * p.s;
+      if (p.y < low && p.vy < 0) (p.y = low), (p.vy *= -0.3), (p.vx *= 0.5), (p.vz *= 0.5), (p.w *= 0.4), (p.u *= 0.4);
+      R.inst(p.n, { x: p.x, y: p.y, z: p.z, yaw: p.a, pitch: p.b, s: p.s, c: p.c, seed: p.r, kind: p.k, hot: p.k === 3 ? 0.6 : 0.4 });
+    }
+    // 카메라: 무너질 때는 올려다보고, 터지면 물러난다. 마지막에는 낮은 곳에서 유닛들을 비춘다
+    if (t < BOOM) { const k = smooth(0, BOOM, t); return { x, z: z + 0.5, d: mix(29, 25, k), p: mix(0.86, 0.6, k), y: mix(2.4, 3.9, k), k: 5 }; }
+    if (t < POSE) return { x, z: z + 1, d: 30, p: 0.64, y: 2.6, k: 5 };
+    const q = t - POSE, e = 1 - Math.exp(-q * 0.55);
+    return F.win ? { x, z: z + 3.6, d: mix(20, 15.5, e), p: mix(0.36, 0.44, e), y: 1.5, k: 5 } : { x, z: z + 3.8, d: mix(15.5, 21, e), p: mix(0.46, 0.7, e), y: 1.1, k: 5 };
+  }
+  /** 마지막에 서는 다섯: 영혼이 깃든 유닛이 가운데 앞 */
+  function lineup(v) {
+    const F = cine, q = cine.t - POSE, order = [v.me.sel, ...[0, 1, 2, 3, 4].filter((i) => i !== v.me.sel)];
+    return order.map((s, i) => {
+      const [dx, dz] = LINE[i], b = v.u[me * RULE.TEAM + s];
+      units[b.id].fade = F.win ? 0 : smooth(2.4 + i * 0.3, 4.6 + i * 0.3, q) * 0.98;
+      return { id: b.id, p: me, slot: s, lv: b.lv, o: F.win ? b.o || [] : [], alive: true, big: i ? 1.12 : 1.3, x: F.x + dx, z: F.z + dz, yaw: -dx * 0.07, hp: 1, max: 1 };
+    });
+  }
+  /** 승리: 무기를 치켜들고, 부서진 성채에서 빛이 솟고, 하늘에 불꽃이 터진다 */
+  function cheer(F, q, d, pass) {
+    const { x, z } = F, C = COOL[1];
+    for (let i = 0; i < 9; i++) { const a = (i - 4) * 0.23 + 0.05 * Math.sin(time * 0.5 + i), L = 17, on = smooth(0.1 + Math.abs(i - 4) * 0.08, 0.8 + Math.abs(i - 4) * 0.08, q); R.quad(2, FXT.LASER, x, 0.5, z - 0.6, 0, 0.55 + 0.2 * (i & 1), 0.5, i & 1 ? C : GILT, 0.34 * on, 0, 0, 0, 0, x + Math.sin(a) * L, 0.5 + Math.cos(a) * L, z - 2.5); }
+    R.quad(0, FXT.RUNE, x, 0.05, z + 4.8, 0, 6.6, 6.6, GILT, 0.42 * smooth(0, 1, q), time * 0.12), R.quad(1, FXT.GLOW, x, 2, z, 0, 9, 9, GILT, 0.32), R.light(x, 3.4, z + 8.5, [1.3, 1.05, 0.75], 9, 13), R.light(x, 3, z, GILT, 8, 12);
+    LINE.forEach((_, i) => { if (pass(POSE + 0.4 + i * 0.13)) { const o = [lastV.me.sel, ...[0, 1, 2, 3, 4].filter((k) => k !== lastV.me.sel)][i], u = units[me * RULE.TEAM + o]; begin(u, 'r', 0.45), later(0.45, () => (ring(u.x, u.z, i ? C : GILT, 0.3, 2.6, 0.5, 0.9, 0.1), sparks(u.x, 2.4, u.z, i ? C : GILT, 22, 7, 0.09, 0.9))); } });
+    for (let n = d * 26; n > Math.random(); n--) put({ t: Math.random() < 0.3 ? FXT.STAR : FXT.GLOW, x: x + rand(-9, 9), y: rand(6, 9), z: z + rand(-1, 8), c: Math.random() < 0.6 ? GILT : C, s0: rand(0.07, 0.2), life: rand(2.2, 3.4), vy: rand(-2.6, -1.2), vx: rand(-0.6, 0.6), rot: rand(TAU), spin: rand(-3, 3), a: 0.9 }); // 내려앉는 빛 조각
+    if ((F.fire = (F.fire ?? 0.5) - d) <= 0) { // 하늘의 불꽃
+      F.fire = q < 5 ? rand(0.16, 0.42) : rand(0.6, 1.3);
+      const X = x + rand(-9, 9), Y = rand(5.4, 8.8), Z = z - rand(1, 5), w = Math.random(), k = w < 0.45 ? GILT : w < 0.8 ? C : [1.1, 0.5, 1.7], n = 26;
+      beam(FXT.LASER, [X, 0.4, Z], [X, Y, Z], k, 0.12, 0.3, 0.7), glow(X, Y, Z, k, 4, 0.4, 0.9), Sound.burst(clamp((X - x) / 10, -0.8, 0.8), q < 5 ? 0.6 : 0.22);
+      for (let i = 0; i < n; i++) { const a = (i * TAU) / n, s = rand(3.6, 5.4), e = rand(-0.4, 1); put({ m: 2, t: FXT.SPARK, x: X, y: Y, z: Z, c: k, s0: rand(0.07, 0.13), life: rand(0.9, 1.5), vx: Math.sin(a) * s, vz: Math.cos(a) * s * 0.5, vy: Math.cos(a) * s * 0.6 + e * 2, g: 3.2, dr: 1.3, trail: 0.09, in: 0 }); }
+    }
+  }
+  /** 패배: 무릎을 꿇은 유닛들이 재와 영혼의 빛으로 흩어진다 */
+  function mourn(F, q, d) {
+    const { x, z } = F;
+    R.light(x, 3, z + 8, [0.6, 0.55, 0.9], 5, 11), R.quad(1, FXT.GLOW, x, 1.2, z, 0, 5.5, 5.5, WARM[1], 0.22 + 0.08 * Math.sin(time * 2)), R.light(x, 1, z, WARM[1], 4, 8);
+    for (let n = d * 22; n > Math.random(); n--) put({ t: FXT.GLOW, x: x + rand(-8, 8), y: rand(0, 3), z: z + rand(-2, 7), c: [1.5, 0.4, 0.14], s0: rand(0.04, 0.11), life: rand(1.6, 3), vy: rand(0.5, 1.6), vx: rand(0.2, 1), a: 0.8 }); // 불티
+    for (let n = d * 16; n > Math.random(); n--) put({ t: FXT.SMOKE, x: x + rand(-9, 9), y: rand(4, 7), z: z + rand(-1, 8), c: [0.2, 0.18, 0.24], s0: rand(0.07, 0.17), life: rand(2.4, 4), vy: rand(-1.8, -0.8), vx: rand(0.1, 0.8), a: 0.9, rot: rand(TAU), spin: rand(-2, 2) }); // 내리는 재
+    if (Math.random() < d * 5) smoke(x + rand(-1.6, 1.6), 0.6, z + rand(-1, 1), [0.12, 0.09, 0.17], 1, 0.9, 1.6, 2.6, 0.55);
+    LINE.forEach(([dx, dz], i) => { const k = (q - 2.4 - i * 0.3) / 2.2; if (k > 0 && k < 1) for (let n = d * 46; n > Math.random(); n--) put({ t: FXT.GLOW, x: x + dx + rand(-0.4, 0.4), y: rand(0.1, 1.7), z: z + dz + rand(-0.3, 0.3), c: i ? [0.4, 0.55, 1.4] : [1.4, 1.05, 0.5], s0: rand(0.06, 0.17), s1: 0.02, life: rand(1.2, 2.4), vy: rand(0.8, 2.2), vx: rand(0, 0.9) }); });
   }
 
   // ------------------------------------------------ 한 장면
@@ -484,36 +588,39 @@ const View = (() => {
     if (W) (tx = W.x), (tz = W.z);
     if (kind !== gazed) (gazed = kind), Math.hypot(tx - cam.x, tz - cam.z) > 9 && (cam.x = tx, cam.z = tz);
     (tx = clamp(tx, 6 - ARENA.hw, ARENA.hw - 6)), (tz = clamp(tz, 4 - ARENA.hd, ARENA.hd - 4) + 0.3);
-    if (cine) (cine.t += dt), (tx = cine.x), (tz = cine.z + 0.2), (td = 17), (kc = 5);
+    // 집에 있는 동안에는 북쪽의 상점까지 한눈에 들어오게 조금 물러난다
+    const home = fight && v.me.shop && !W && !soul && s.z > -8 ? 1 : 0;
+    (hearth = snap ? home : damp(hearth, home, 2.4, dt)), (tz -= 3 * hearth), (td *= 1 + 0.14 * hearth);
+    const shot = cine && finale(v, d, dt), posed = shot && cine.t >= POSE;
+    if (shot) (tx = shot.x), (tz = shot.z), (td = shot.d), (kc = shot.k);
     const asp = innerWidth / innerHeight;
     if (asp < 1.6) td *= Math.min(1.7, 1.6 / asp);
     if (snap) (cam.x = tx), (cam.z = tz), (cam.dist = td);
     (cam.x = damp(cam.x, tx, kc, dt)), (cam.z = damp(cam.z, tz, kc, dt)), (cam.dist = damp(cam.dist, td, 2.6, dt));
     const sh = shake * shake * 0.6, pose = ritual(v, d, dt, { x: tx, z: tz, d: td, p: 0.98 });
     if (pose) (cam.x = pose.x), (cam.z = pose.z), (cam.dist = pose.d);
-    R.cam.pitch = pose ? pose.p : 0.98;
+    R.cam.pitch = pose ? pose.p : shot ? (tilt[0] = snap ? shot.p : damp(tilt[0], shot.p, 4, dt)) : (tilt[0] = 0.98);
+    R.cam.lift = shot ? (tilt[1] = snap ? shot.y : damp(tilt[1], shot.y, 4, dt)) : (tilt[1] = lift0);
     R.look(cam.x, cam.z, cam.dist, sh * Math.sin(time * 71), sh * Math.cos(time * 57));
 
     nightK = damp(nightK, v.fx[0] > 0 && fight ? 1 : 0, 3.2, dt);
     // 암전: 내 유닛(옮겨 가는 동안에는 영혼)과 서 있는 타워의 빛만 남는다
     spots = nightK < 0.01 ? [] : [...(W ? v.u.filter((q) => q.p === me && q.alive && (L.i === undefined || q.slot === L.i)).map((q) => units[q.id]) : [soul || s]).map((q) => [q.x, q.z, RULE.SEEN_DARK + 0.5]), ...towers.filter((t) => !t.dead && near(t.x, t.z, 1.7)).map((t) => [t.x, t.z, RULE.TOWER_R + 0.6])].slice(0, 9);
-    for (const q of v.u) figure(v, q, d, dt, sel, mine);
-    crowd(v, d, dt);
-    rift(v, d);
-    pack(v, d, dt);
+    for (const q of posed ? lineup(v) : v.u) figure(v, q, d, dt, sel, mine);
+    posed || (crowd(v, d, dt), rift(v, d), pack(v, d, dt));
     trails(d);
     fallen(d);
-    missiles(v, d);
+    cine || missiles(v, d);
     forts(v, d, mine);
     crossings(v, d);
     altar(v, d, dt);
     scenery(v, d);
-    guide(v, more, mine);
+    cine || guide(v, more, mine);
     effects(d);
     snap = false;
 
-    const shown = v.ph === 'over' || v.ph === 'end', fk = fate.slot >= 0 ? FATE_ART[FATES[fate.slot].id].tint : [0.45, 0.35, 0.9];
-    gray = damp(gray, shown ? 0.16 : 0, 2, dt);
+    const lost = cine && !cine.win, fk = fate.slot >= 0 ? FATE_ART[FATES[fate.slot].id].tint : [0.45, 0.35, 0.9];
+    gray = damp(gray, lost ? (posed ? 0.78 : cine.t > BOOM ? 0.35 : 0) : 0, 2, dt);
     altarK = damp(altarK, fate.t < fate.T || rite?.hot ? 1 : 0.12 + 0.6 * fate.hot, 4, dt);
     const F = [mix(0.55, 0.3, nightK), mix(0.2, 0.1, nightK), mix(1.35, 0.8, nightK)];
     shine = snap || rite ? 1 : damp(shine, 0, 2.5, dt);
@@ -675,7 +782,7 @@ const View = (() => {
     u.lift = damp(u.lift, q.air ? 0.6 : 0, 6, d);
     const Y = (u.y = u.lift + (q.hop !== undefined ? Math.sin(clamp(q.hop) * Math.PI) * 2.1 : 0) + (u.leap ? Math.sin(Math.min(1, u.leap.t / u.leap.T) ** 0.8 * Math.PI) * u.leap.h : 0)), X = u.x, Z = u.z, homeV = v.ph === 'home';
     const shot = u.k === 3 && u.toss < 0.95;
-    Motion.step(m, { dt: d, time, yaw: u.yaw, x: X, y: Y, z: Z, vx: u.vx, vz: u.vz, s: S, still: q.fz, show: homeV || v.ph === 'prep' ? 1 : 0, kneel: q.rec ? 1 : 0, limp: q.stun && !q.fz ? 0.32 + 0.06 * Math.sin(time * 13) : 0, rec: u.rec * u.rec, ra: u.recA, bare: shot, gust: homeV ? [-3 + Math.sin(time * 0.7) * 1.4, 1.2, 0] : undefined });
+    Motion.step(m, { dt: d, time, yaw: u.yaw, x: X, y: Y, z: Z, vx: u.vx, vz: u.vz, s: S, still: q.fz, show: homeV || v.ph === 'prep' || (cine?.win && cine.t >= POSE) ? 1 : 0, kneel: q.rec || (cine && !cine.win && cine.t >= POSE) ? 1 : 0, limp: q.stun && !q.fz ? 0.32 + 0.06 * Math.sin(time * 13) : 0, rec: u.rec * u.rec, ra: u.recA, bare: shot, gust: homeV || cine?.t >= POSE ? [-3 + Math.sin(time * 0.7) * 1.4, 1.2, 0] : undefined });
     R.hero(u.k, { x: X, y: Y, z: Z, s: S, c, seed: u.seed + (q.p !== me && !homeV ? 8 : 0), flash: u.flash, real: u.real, hot: q.emp || u.fade ? 1 : m.act ? 0.45 : 0, ghost, dz: u.fade || 0 }, m.out);
     if (u.fade > 0.55) return;
     const sk = ghost ? 0.4 : 1, r0 = u.real, sc = [mix(mix(0.42, c[0], 0.2), 0.66, r0), mix(mix(0.34, c[1], 0.16), 0.5, r0), mix(mix(0.68, c[2], 0.2), 0.42, r0)];
@@ -784,11 +891,13 @@ const View = (() => {
   }
 
   // ------------------------------------------------ 공허의 균열과 몬스터
-  /** 조짐의 별, 돌문, 소용돌이 */
+  /** 조짐의 별, 그리고 몬스터가 걸어 나오는 동안에만 열리는 돌문과 소용돌이 */
+  const GATE_OPEN = 0.9, GATE_CLOSE = 1.7; // 몬스터가 나오기 몇 초 전에 열리고, 나온 지 몇 초 뒤에 닫히는지
   function rift(v, d) {
     const G = gate, C = TEAM_HOT[2], [st, x, z, left] = v.rf || [0, 0, 0, 0];
     if (st) (G.x = x), (G.z = z);
-    G.k = snap ? +(st === 2) : clamp(G.k + (st === 2 ? d / 0.8 : -d / 1.1)), (G.mark = snap ? (st ? 1 : 0) : damp(G.mark, st === 1 ? 1 : st ? 0.6 : 0, 4, d));
+    const wide = (st === 1 && left < GATE_OPEN) || (st === 2 && RIFT.STAY - left < GATE_CLOSE);
+    G.k = snap ? 0 : clamp(G.k + (wide ? d / 0.8 : -d / 0.8)), (G.mark = snap ? +(st === 1) : damp(G.mark, st === 1 || wide ? 1 : 0, 4, d));
     if ((G.k <= 0 && G.mark < 0.01) || !near(G.x, G.z, 1.35)) return;
     const q = st === 1 ? clamp(1 - left / RIFT.WARN) : 1, b = 0.85 + 0.15 * Math.sin(time * (2 + 9 * q * (st === 1)));
     R.quad(0, FXT.OMEN, G.x, 0.05, G.z, 0, 5.2, 5.2, C, G.mark * b, q);
@@ -842,7 +951,7 @@ const View = (() => {
   }
   /** 몬스터의 몸짓과 그 순간의 효과. t 초 뒤에 맞는다 */
   function bact(e, seen, pan, vol) {
-    const b = wild.get(e.id), c = TEAM_HOT[2], dark = [0.17, 0.08, 0.3];
+    const b = wild.get(e.id), c = FOE, dark = [0.16, 0.03, 0.05];
     if (!b) return;
     Beasts.begin(b.mo, e.a, e.t);
     if (!seen) return;
@@ -853,27 +962,27 @@ const View = (() => {
       switch (e.a) {
         case 'slam': {
           const [x, z] = on(2);
-          ring(x, z, [1.5, 1.2, 1.7], 0.3, 3.7, 0.4, 0.8, 0.1), ring(x, z, c, 0.4, 4.2, 0.6, 1.1, 0.18), flat(FXT.SCORCH, x, z, c, 3.5, 3.5, 3, 1), smoke(x, 0.2, z, dark, 16, 2.4, 1.7, 1.1, 0.8), sparks(x, 0.3, z, c, 26, 9, 0.09, 0.7), (shake = Math.max(shake, 0.55 * vol));
-          for (let i = 0; i < 10; i++) { const a = (i * TAU) / 10 + 0.2; spike(x + Math.sin(a) * 2.9, z + Math.cos(a) * 2.9, [0.5, 0.14, 1], rand(0.8, 1.3), 1.2, a, i * 0.01); }
+          ring(x, z, [1.9, 1.2, 0.9], 0.3, 3.7, 0.4, 0.8, 0.1), ring(x, z, c, 0.4, 4.2, 0.6, 1.1, 0.18), flat(FXT.SCORCH, x, z, c, 3.5, 3.5, 3, 1), smoke(x, 0.2, z, dark, 16, 2.4, 1.7, 1.1, 0.8), sparks(x, 0.3, z, c, 26, 9, 0.09, 0.7), (shake = Math.max(shake, 0.55 * vol));
+          for (let i = 0; i < 10; i++) { const a = (i * TAU) / 10 + 0.2; spike(x + Math.sin(a) * 2.9, z + Math.cos(a) * 2.9, WARM[0], rand(0.8, 1.3), 1.2, a, i * 0.01); }
           break;
         }
-        case 'swipe': put({ m: 0, t: FXT.SLASH, x: b.x, y: 1.2, z: b.z, rot: e.yaw, c, s0: 4.3, s1: 4.6, life: 0.3, a: 1, in: 0, out: 0.45, q2: 1.1, q3: 1 }), smoke(...on(2.5).flatMap((q, i) => (i ? [0.1, q] : [q])), dark, 7, 0.9, 1.1, 0.6, 0.6); break;
+        case 'swipe': put({ m: 0, t: FXT.SLASH_FOE, x: b.x, y: 1.2, z: b.z, rot: e.yaw, c, s0: 4.3, s1: 4.6, life: 0.3, a: 1, in: 0, out: 0.45, q2: 1.1, q3: 1 }), smoke(...on(2.5).flatMap((q, i) => (i ? [0.1, q] : [q])), dark, 7, 0.9, 1.1, 0.6, 0.6); break;
         case 'gust':
           for (let i = 0; i < 3; i++) later(i * 0.07, () => ring(b.x, b.z, c, 0.8, 5.1, 0.5, 0.8, 0.1));
           put({ m: 0, t: FXT.SWIRL, x: b.x, y: 0.09, z: b.z, c, s0: 1, s1: 5.1, life: 0.6, a: 0.8, in: 0.05, ease: 1 });
-          for (let i = 0; i < 18; i++) { const a = (i * TAU) / 18; put({ t: FXT.SMOKE, x: b.x + Math.sin(a), y: 0.3, z: b.z + Math.cos(a), c: [0.3, 0.16, 0.5], a: 0.6, s0: 0.5, s1: 1.5, life: 0.7, vx: Math.sin(a) * 7, vz: Math.cos(a) * 7, dr: 2.5, rot: rand(TAU) }); }
+          for (let i = 0; i < 18; i++) { const a = (i * TAU) / 18; put({ t: FXT.SMOKE, x: b.x + Math.sin(a), y: 0.3, z: b.z + Math.cos(a), c: [0.4, 0.05, 0.07], a: 0.7, s0: 0.5, s1: 1.5, life: 0.7, vx: Math.sin(a) * 7, vz: Math.cos(a) * 7, dr: 2.5, rot: rand(TAU) }); }
           shake = Math.max(shake, 0.4 * vol);
           break;
         case 'breath':
           for (let i = 0; i < 26; i++) later(i * 0.034, alive(() => {
             const o = headOf(b, 0, -0.05, 0.45);
-            for (let j = 0; j < 3; j++) { const y = e.yaw + rand(-0.34, 0.34), w = rand(9.5, 14.5); put({ t: j ? FXT.GLOW : FXT.SMOKE, x: o[0], y: o[1], z: o[2], c: j ? c : [0.34, 0.12, 0.75], a: j ? 0.8 : 0.75, s0: 0.35, s1: j ? 1 : 1.7, life: rand(0.45, 0.62), vx: Math.sin(y) * w, vz: Math.cos(y) * w, vy: -o[1] / 0.55, in: 0.05, out: 0.55, rot: rand(TAU), spin: rand(-2, 2) }); }
+            for (let j = 0; j < 3; j++) { const y = e.yaw + rand(-0.34, 0.34), w = rand(9.5, 14.5); put({ t: j ? FXT.GLOW : FXT.SMOKE, x: o[0], y: o[1], z: o[2], c: j ? (j > 1 ? [1.9, 0.75, 0.3] : c) : [0.3, 0.03, 0.04], a: j ? 0.95 : 0.9, s0: 0.35, s1: j ? 1 : 1.7, life: rand(0.45, 0.62), vx: Math.sin(y) * w, vz: Math.cos(y) * w, vy: -o[1] / 0.55, in: 0.05, out: 0.55, rot: rand(TAU), spin: rand(-2, 2) }); }
             i % 6 || (R.light(...o, c, 7, 7), glow(...o, c, 1.8, 0.2, 0.9)), i % 4 || smoke(...on(rand(3, 8)).flatMap((q, n) => (n ? [0.15, q] : [q])), dark, 1, 0.8, 1, 0.9, 0.6);
           }));
           break;
         case 'bolt': glow(...headOf(b), c, 1.8, 0.25), sparks(...headOf(b), c, 10, 4, 0.06, 0.4); break;
         case 'call': flat(FXT.RUNE, b.x, b.z, c, 0.8, 3.4, 1, 1, { ease: 1, spin: 2 }), ring(b.x, b.z, c, 0.4, 3.6, 0.6, 0.9), motes(b.x, b.z, c, 16, 1); break;
-        case 'bite': put({ m: 0, t: FXT.SLASH, x: b.x, y: 0.7, z: b.z, rot: e.yaw, c, s0: 3, s1: 3.2, life: 0.2, a: 0.9, in: 0, out: 0.45, q2: 0.8, q3: e.n % 2 ? 1 : -1 }); break;
+        case 'bite': put({ m: 0, t: FXT.SLASH_FOE, x: b.x, y: 0.7, z: b.z, rot: e.yaw, c, s0: 3, s1: 3.2, life: 0.2, a: 0.9, in: 0, out: 0.45, q2: 0.8, q3: e.n % 2 ? 1 : -1 }); break;
         case 'leap': smoke(b.x, 0.2, b.z, dark, 7, 0.5, 0.9, 0.7, 0.7), later(0.33, alive(() => (ring(b.x, b.z, c, 0.3, 3, 0.4, 1), smoke(b.x, 0.1, b.z, dark, 11, 1.1, 1.4, 0.8, 0.7), (shake = Math.max(shake, 0.25 * vol)), Sound.thud(pan, vol)))); break;
       }
     }));
@@ -884,37 +993,41 @@ const View = (() => {
     for (const [id, kind, p, x, z, yaw] of v.s) {
       let s = shots.get(id);
       if (!s) shots.set(id, (s = { x, z, t: 0, seed: (id * 0.618) % 1 }));
-      const ox = s.x, oz = s.z, c = TEAM_HOT[p];
+      const ox = s.x, oz = s.z, foe = p !== me, c = TEAM_HOT[foe ? 1 - me : p], dim = foe ? 1 : 0.72;
       (s.no = tickNo), (s.t += d), (s.x = x), (s.z = z);
       if (!near(x, z, 1.1)) continue;
-      const tail = (y, w, a, k = 1) => R.quad(2, FXT.SPARK, x - Math.sin(yaw) * k, y, z - Math.cos(yaw) * k, 0, w, w, c, a, 0, 0, 0, 0, x, y, z);
+      /** 상대의 탄: 어두운 테두리, 새빨간 몸, 하얗게 타는 심. 길이 k, 반폭 w */
+      const dart = (y, w, k) => foe && R.quad(2, FXT.DART, x - Math.sin(yaw) * k, y, z - Math.cos(yaw) * k, 0, w, w, FOE, 1, 0, 0, 0, 0, x + Math.sin(yaw) * w * 1.25, y, z + Math.cos(yaw) * w * 1.25);
+      const tail = (y, w, a, k = 1) => foe || R.quad(2, FXT.SPARK, x - Math.sin(yaw) * k, y, z - Math.cos(yaw) * k, 0, w, w, c, a, 0, 0, 0, 0, x, y, z);
       if (kind === 'orb') {
         const y = 0.95 + 0.06 * Math.sin(s.t * 20);
-        R.quad(1, FXT.GLOW, x, y, z, 0, 1.15, 1.15, c, 1), R.quad(1, FXT.DOT, x, y, z, 0, 0.42, 0.42, c, 1.1), R.quad(1, FXT.STAR, x, y, z, s.t * 9, 0.5, 0.5, c, 0.7);
-        tail(y, 0.3, 0.9, 1.3), R.light(x, y, z, c, 3, 3.6);
+        dart(y, 0.36, 1.25), R.quad(1, FXT.GLOW, x, y, z, 0, 1.15, 1.15, c, foe ? 0.5 : 0.8), foe || (R.quad(1, FXT.DOT, x, y, z, 0, 0.42, 0.42, c, 0.9), R.quad(1, FXT.STAR, x, y, z, s.t * 9, 0.5, 0.5, c, 0.6));
+        tail(y, 0.3, 0.75, 1.3), R.light(x, y, z, c, 3 * dim, 3.6);
         if (d > 0) put({ t: FXT.GLOW, x: mix(ox, x, rand()), y, z: mix(oz, z, rand()), c, s0: 0.5, s1: 0.1, life: 0.3, a: 0.7, in: 0 });
       } else if (kind === 'star' || kind === 'mini') {
         const b = kind === 'mini';
-        R.inst('shuriken', { x, y: 0.92, z, yaw: s.t * 30, roll: 0.12, s: b ? 0.6 : 0.85, c: b ? orbCol('bounce') : TEAM_COL[p], seed: s.seed, kind: 4, hot: 1 });
-        tail(0.92, b ? 0.09 : 0.13, 1, 1.1), R.quad(1, FXT.GLOW, x, 0.92, z, 0, 0.6, 0.6, b ? orbCol('bounce') : c, 0.5);
+        dart(0.72, b ? 0.24 : 0.32, b ? 0.8 : 1.15);
+        R.inst('shuriken', { x, y: 0.92, z, yaw: s.t * 30, roll: 0.12, s: b ? 0.6 : 0.85, c: b && !foe ? orbCol('bounce') : TEAM_COL[foe ? 1 - me : p], seed: s.seed, kind: 4, hot: 1 });
+        tail(0.92, b ? 0.09 : 0.13, 0.85, 1.1), foe || R.quad(1, FXT.GLOW, x, 0.92, z, 0, 0.6, 0.6, b ? orbCol('bounce') : c, 0.45);
       } else if (kind === 'wave') {
-        R.quad(0, FXT.SLASH, x - Math.sin(yaw) * 0.6, 0.85, z - Math.cos(yaw) * 0.6, yaw, 1.15, 1.15, c, 1.1, 0.5, s.seed, 0.95, 1), R.quad(0, FXT.SLASH, x - Math.sin(yaw) * 0.6, 0.86, z - Math.cos(yaw) * 0.6, yaw, 1.15, 1.15, c, 1.1, 0.5, s.seed, 0.95, -1);
+        for (const i of [1, -1]) R.quad(0, foe ? FXT.SLASH_FOE : FXT.SLASH, x - Math.sin(yaw) * 0.6, 0.855 + i * 0.005, z - Math.cos(yaw) * 0.6, yaw, 1.15, 1.15, foe ? FOE : c, foe ? 1 : 0.95, 0.5, s.seed, 0.95, i);
         R.light(x, 0.9, z, c, 1.6, 2.6);
       } else if (kind === 'disc' || kind === 'meteor') { // 꿰뚫는 큰 표창, 유성 표창
         const big = kind === 'meteor', y = big ? 1.1 : 0.85, w = big ? 2.5 : 1.7;
-        R.inst('shuriken', { x, y, z, yaw: s.t * (big ? 22 : 26), roll: 0.1, s: w, c: TEAM_COL[p], seed: s.seed, kind: 4, hot: 1 });
+        dart(y - 0.25, w * 0.36, big ? 3.4 : 1.9);
+        R.inst('shuriken', { x, y, z, yaw: s.t * (big ? 22 : 26), roll: 0.1, s: w, c: TEAM_COL[foe ? 1 - me : p], seed: s.seed, kind: 4, hot: 1 });
         R.quad(1, FXT.GLOW, x, y, z, 0, w * 1.2, w * 1.2, c, big ? 0.9 : 0.6), R.quad(0, FXT.SWIRL, x, 0.1, z, 0, w * 0.75, w * 0.75, c, 0.7, s.t * 4), R.light(x, y, z, c, big ? 6 : 3, big ? 6 : 4);
         tail(y, big ? 0.6 : 0.3, 1, big ? 4.2 : 2);
         if (d > 0) for (let i = 0; i < (big ? 3 : 1); i++) put({ t: big && i ? FXT.STAR : FXT.GLOW, x: mix(ox, x, rand()) + rand(-0.4, 0.4), y: y + rand(-0.2, 0.2), z: mix(oz, z, rand()) + rand(-0.4, 0.4), c, s0: big ? 0.5 : 0.4, s1: 0.06, life: big ? 0.7 : 0.35, a: 0.9, in: 0, rot: rand(TAU) });
-      } else if (kind === 'void') { // 주술사의 탄: 어두운 알맹이를 보랏빛 불이 감싼다
-        R.quad(1, FXT.GLOW, x, 0.95, z, 0, 1.25, 1.25, c, 0.9), R.quad(1, FXT.PORTAL, x, 0.95, z, 0, 0.42, 0.42, c, 1, 1), tail(0.95, 0.26, 0.9, 1.3), R.light(x, 0.95, z, c, 3, 4);
-        if (d > 0) put({ t: FXT.SMOKE, x: mix(ox, x, rand()), y: 0.95, z: mix(oz, z, rand()), c: [0.4, 0.16, 0.8], s0: 0.32, s1: 0.6, life: 0.45, a: 0.7, in: 0 });
+      } else if (kind === 'void') { // 주술사의 탄: 큰 붉은 불덩이와 검은 연기
+        dart(0.95, 0.46, 1.5), R.quad(1, FXT.GLOW, x, 0.95, z, 0, 1.5, 1.5, c, 0.6), R.light(x, 0.95, z, c, 3, 4);
+        if (d > 0) put({ t: FXT.SMOKE, x: mix(ox, x, rand()), y: 0.85, z: mix(oz, z, rand()), c: [0.2, 0.03, 0.04], s0: 0.32, s1: 0.6, life: 0.45, a: 0.7, in: 0 });
       } else if (kind === 'fire') {
-        R.quad(1, FXT.GLOW, x, 0.8, z, 0, 0.62, 0.62, c, 0.9), R.quad(1, FXT.DOT, x, 0.8, z, 0, 0.2, 0.2, c, 1), tail(0.8, 0.12, 0.8, 0.7);
+        dart(0.8, 0.2, 0.6), foe || (R.quad(1, FXT.GLOW, x, 0.8, z, 0, 0.62, 0.62, c, 0.7), R.quad(1, FXT.DOT, x, 0.8, z, 0, 0.2, 0.2, c, 0.8)), tail(0.8, 0.12, 0.65, 0.7);
       } else { // 타워의 빛덩이: 꼭대기에서 내려온다
         s.y0 ??= towers.some((t) => t.core && Math.hypot(t.x - x, t.z - z) < 4) ? CORE_Y : 3.4;
         const y = mix(s.y0, 1, clamp(s.t / 0.32));
-        R.quad(1, FXT.GLOW, x, y, z, 0, 1.7, 1.7, c, 1.2), R.quad(1, FXT.DOT, x, y, z, 0, 0.5, 0.5, c, 1.3), R.light(x, y, z, c, 5, 5);
+        dart(y, 0.5, 1.7), R.quad(1, FXT.GLOW, x, y, z, 0, 1.7, 1.7, c, foe ? 0.6 : 0.9), foe || R.quad(1, FXT.DOT, x, y, z, 0, 0.5, 0.5, c, 1), R.light(x, y, z, c, 5 * dim, 5);
         if (d > 0) for (let i = 0; i < 2; i++) put({ t: FXT.GLOW, x: mix(ox, x, rand()), y: y + rand(-0.1, 0.1), z: mix(oz, z, rand()), c, s0: 0.75, s1: 0.1, life: 0.35, a: 0.8, in: 0 });
       }
     }
@@ -930,6 +1043,12 @@ const View = (() => {
       if (hp <= 0) {
         t.dead = true;
         if (!on) return;
+        if (cine?.id === i && cine.t < BOOM + 1.7) {
+          const q = cine.t, k = clamp(q / BOOM), e = q > BOOM ? (q - BOOM) / 1.7 : 0, j = e ? 0 : 0.03 + 0.09 * k * k, f = Math.sin(time * 88), y = -5.2 * e * e;
+          R.inst('core', { x: t.x + f * j, y, z: t.z + Math.cos(time * 73) * j, s: 1, yaw: t.p ? Math.PI : 0, c, seed: 0.2 + i * 0.11, kind: 4, flash: e ? 0 : k * k * (0.5 + 0.5 * Math.sin(time * (14 + 26 * k))) * 0.9, hot: 1, roll: 0.35 * e * e + 0.02 * k * f, pitch: -0.22 * e * e, dz: smooth(0.45, 1, e) });
+          if (!e) for (const [s, w, a, o] of [[1.28, 0.5, 0.42, 0], [2.12, -0.32, -0.3, 2]]) R.inst('halo', { x: t.x, y: CORE_Y + 0.3 * k * Math.sin(time * 9 + o), z: t.z, s: s * (1 + 0.25 * k * k), yaw: time * w * 3, pitch: (a + 1.1 * k) * Math.cos(time * (0.4 + 5 * k) + o), roll: (a + 1.1 * k) * Math.sin(time * (0.4 + 5 * k) + o), c, seed: 0.4, kind: 4, hot: 1, flash: k * 0.5 });
+          if (!e) return;
+        }
         R.inst('ruin', { x: t.x, z: t.z, s: t.core ? 1.9 : 1, yaw: t.lane, c, seed: 0.3, kind: 4 });
         if (Math.random() < d * 5) smoke(t.x, 0.6, t.z, [0.16, 0.12, 0.24], 1, 0.7, 1.1, 1.8, 0.5);
         if (Math.random() < d * 4) put({ t: FXT.GLOW, x: t.x + rand(-0.9, 0.9), y: 0.4, z: t.z + rand(-0.9, 0.9), c: h, s0: 0.08, life: 1.4, vy: 0.8 });
@@ -957,7 +1076,7 @@ const View = (() => {
       const u = mine >= 0 ? units[mine] : null, m = u && !u.gone ? Math.hypot(u.x - t.x, u.z - t.z) : 99, aimed = to === mine && mine >= 0;
       range[i] = damp(range[i], t.p !== me && open && (reachK > 0.5 || m < RULE.TOWER_R + 3.4) ? 1 : 0, 9, d);
       if (range[i] > 0.02) {
-        const hot = m < RULE.TOWER_R + 0.3, C = aimed ? [1.5, 0.16, 0.08] : hot ? [1.2, 0.5, 0.16] : [0.9, 0.34, 0.36];
+        const hot = m < RULE.TOWER_R + 0.3, C = aimed ? [1.5, 0.16, 0.08] : hot ? [1.35, 0.3, 0.1] : [1.1, 0.14, 0.14];
         R.quad(0, FXT.RANGE, t.x, 0.05, t.z, 0, RULE.TOWER_R, RULE.TOWER_R, C, range[i]);
       }
       if (aimed) R.quad(0, FXT.MARK, u.x, 0.08, u.z, time * 1.6, 1.25, 1.25, [1.8, 0.2, 0.08], 1.1), R.quad(1, FXT.EYE, u.x, 2.75, u.z, 0, 0.34, 0.34, [1.8, 0.3, 0.1], 0.9 + 0.3 * Math.sin(time * 12));
@@ -1150,11 +1269,12 @@ const View = (() => {
   RITE.COUNTDOWN = RULE.COUNT - 3;
 
   // ------------------------------------------------ 배경
+  const AMBER = [1.5, 0.72, 0.2], ORB_TINT = [[1.2, 0.7, 0.3], [0.4, 0.7, 1.5], [0.9, 0.4, 1.4], [0.4, 1.2, 0.8], [1.3, 0.5, 0.7]], idols = [];
   /** 기둥, 석상, 화로, 수정, 차원문, 달풀 */
   function scenery(v, d) {
     const violet = [mix(0.55, 0.3, nightK), mix(0.2, 0.1, nightK), 1.4], dim = 1 - 0.45 * nightK;
     for (const [i, f] of FLAMES.entries()) {
-      const s = f.s, k = 0.9 + 0.12 * Math.sin(time * 11 + i * 4) + 0.08 * Math.sin(time * 17 + i), c = f.p < 0 ? violet : f.p ? [1.5, 0.35, 0.16] : [0.25, 0.5, 1.6];
+      const s = f.s, k = 0.9 + 0.12 * Math.sin(time * 11 + i * 4) + 0.08 * Math.sin(time * 17 + i), c = f.p < 0 ? violet : f.p !== me ? [1.5, 0.35, 0.16] : [0.25, 0.5, 1.6];
       R.light(f.x * 0.97, f.y + 0.8, f.z * 0.97, c, f.k * k * dim, f.r);
       if (!near(f.x, f.z, 1.2)) continue;
       R.quad(1, FXT.FLAME, f.x, f.y + s * 0.75, f.z, 0, s * 0.6, s, c, 1, 0, i * 0.37);
@@ -1172,7 +1292,24 @@ const View = (() => {
       }
     }
     for (const p of [0, 1]) if (near((p ? 1 : -1) * SPRING_X, 0, 1.6)) { const x = (p ? 1 : -1) * (SPRING_X + HALL_R - 0.25), b = 0.85 + 0.15 * Math.sin(time * 1.6 + p); R.quad(1, FXT.GLOW, x, 2.05, 0, 0, 2.4, 2.4, TEAM_HOT[p], 0.5 * b), R.light(x * 0.985, 2.2, 0, TEAM_HOT[p], 3.4 * b, 7.5); } // 집의 생명 수정
-    for (const [i, l] of LAMPS.entries()) if (near(l[0], l[2])) R.quad(1, FXT.GLOW, l[0], l[1], l[2], 0, 0.8 * l[3], 0.8 * l[3], violet, (0.34 + 0.08 * Math.sin(time * 2 + i)) * l[3] ** 0.5 * dim);
+    for (const [i, l] of LAMPS.entries()) if (near(l[0], l[2])) R.quad(1, FXT.GLOW, l[0], l[1], l[2], 0, 0.8 * l[3], 0.8 * l[3], l[4] ? AMBER : violet, (0.34 + 0.08 * Math.sin(time * 2 + i)) * l[3] ** 0.5 * dim);
+    // 구슬 상점: 진열대의 구슬 스무 가지, 저마다 조금씩 떠서 돈다. 주인은 SHADOWS 의 말이다
+    for (const [i, [x, y, z, r, n]] of SHOP.orbs.entries()) if (near(x, z, 1.7)) R.quad(1, FXT.ORB, x, y + (r < 0.5 ? 0.035 * Math.sin(time * 1.5 + i * 1.3) : 0), z, 0, r, r, ORB_TINT[n % 5], 0.88, 0, n, 0.05);
+    for (const [x, y, z, p] of SHOP.keeper) if (near(x, z, 1.7)) {
+      const s = Math.sin(time * 0.9 + p);
+      R.inst('piece', { x, y: y + 0.02 + 0.015 * s, z, s: 1.05, yaw: (p ? 1 : -1) * 0.35 + 0.18 * s, c: [0.62, 0.3, 1.5], seed: 0.3, kind: 0 }), R.quad(0, FXT.BLOB, x, y + 0.03, z, 0, 0.8, 0.8, [0, 0, 0], 0.7);
+      R.light(x, 2.6, z + 1.2, AMBER, 5, 8.5);
+    }
+    // 본대: 영웅의 석상
+    for (const h of HEROES_AT) if (near(h.x, h.z, 2.1)) {
+      const o = (idols[h.k] ??= (() => { const m = Motion.make(h.k); for (let n = 0; n < 40; n++) Motion.step(m, { dt: 1 / 60, time: n / 60, yaw: 0, x: 0, y: 0, z: 0, vx: 0, vz: 0, s: 1.7, show: 1 }); return m; })());
+      R.hero(h.k, { x: h.x, y: h.y, z: h.z, s: 1.7, c: TEAM_COL[h.p], seed: 0.2 + h.k * 0.13, hot: -1 }, o.out);
+    }
+    // 대륙 사이를 떠도는 등불
+    for (const [i, [x, y, z, s]] of FLOATS.entries()) if (near(x, z, 1.25)) {
+      const X = x + 0.7 * Math.sin(time * 0.11 + i * 2), Y = y + 0.4 * Math.sin(time * 0.4 + i * 1.7), Z = z + 0.5 * Math.cos(time * 0.13 + i);
+      R.inst('lamp', { x: X, y: Y, z: Z, s, yaw: time * 0.2 + i, roll: 0.08 * Math.sin(time * 0.7 + i), kind: 5, seed: 0.5 }), R.quad(1, FXT.GLOW, X, Y, Z, 0, 1.1 * s, 1.1 * s, AMBER, 0.3 * dim);
+    }
     // 달풀: 내 유닛이 들어가면 옆으로 눕고 비쳐 보인다
     const own = v.u.filter((q) => q.p === me && q.alive && !q.hid).map((q) => units[q.id]);
     for (const r of REEDS) {
@@ -1186,7 +1323,12 @@ const View = (() => {
     for (const o of OBSTACLES) {
       if (o.kind === 'altar' || !near(o.x, o.z, 1.2)) continue;
       if (o.kind === 'crystal') R.inst('crystal', { x: o.x, z: o.z, s: 1.75, yaw: o.x, c: [0.4, 0.2, 1], seed: 0.4 + Math.abs(o.x) * 0.02, kind: 3 }), R.quad(1, FXT.GLOW, o.x, 1.1, o.z, 0, 1.5, 1.5, [0.45, 0.25, 1.2], 0.35);
-      else R.inst('column', { x: o.x, z: o.z, s: 1, c: [0.5, 0.35, 1], seed: 0.2 + Math.abs(o.x) * 0.05, kind: 2 }), R.quad(1, FXT.GLOW, o.x, 2.0, o.z, 0, 1.1, 1.1, [0.5, 0.3, 1.3], (0.8 + 0.2 * Math.sin(time * 2 + o.x)) * 0.55);
+      else if (o.kind === 'orrery') { // 큰 구슬과 그 둘레를 도는 금고리
+        const p = o.x < 0 ? 0 : 1, y = ORB_Y;
+        R.inst('orrery', { x: o.x, z: o.z, s: 1, c: TEAM_COL[p], seed: 0.4, kind: 2 });
+        for (const [s, w, a] of [[0.7, 0.6, 0.5], [0.86, -0.4, -0.7]]) R.inst('halo', { x: o.x, y, z: o.z, s, yaw: time * w, pitch: a, roll: a * 0.6, c: TEAM_COL[p], seed: 0.4, kind: 4 });
+        R.quad(1, FXT.GLOW, o.x, y, o.z, 0, 1.5, 1.5, TEAM_COL[p], 0.4 + 0.08 * Math.sin(time * 1.4 + o.z));
+      } else R.inst('column', { x: o.x, z: o.z, s: 1, c: [0.5, 0.35, 1], seed: 0.2 + Math.abs(o.x) * 0.05, kind: 2 }), R.quad(1, FXT.GLOW, o.x, 2.0, o.z, 0, 1.1, 1.1, [0.5, 0.3, 1.3], (0.8 + 0.2 * Math.sin(time * 2 + o.x)) * 0.55);
       R.quad(0, FXT.BLOB, o.x, 0.02, o.z, 0, o.r * 1.9, o.r * 1.9, [0, 0, 0], 0.75);
     }
     if (Math.random() < d * 14) put({ t: FXT.GLOW, x: cam.x + rand(-14, 14), y: rand(-2, 2), z: cam.z + rand(-9, 9), c: [0.5, 0.35, 1.2], s0: rand(0.03, 0.07), life: rand(2.5, 5), vy: rand(0.1, 0.35), vx: rand(-0.2, 0.2), a: 0.9, in: 0.3 });
@@ -1245,7 +1387,7 @@ const View = (() => {
     if (over.width !== Math.round(w * r) || over.height !== Math.round(h * r)) Object.assign(over, { width: Math.round(w * r), height: Math.round(h * r) });
     g.setTransform(r, 0, 0, r, 0, 0);
     g.clearRect(0, 0, w, h);
-    if (more.bare) return;
+    if (more.bare || cine) return;
     const z = clamp(h / 900, 0.72, 1.35), text = (t, x, y, size, color, weight = 700, align = 'center') => {
       g.font = `${weight} ${Math.round(size * z)}px Cinzel, 'Nanum Myeongjo', serif`;
       (g.textAlign = align), (g.textBaseline = 'middle'), (g.lineJoin = 'round');
@@ -1268,7 +1410,24 @@ const View = (() => {
       if (lag > k + sh) (g.fillStyle = 'rgba(255,243,206,.92)'), g.fillRect(x - W / 2 + W * (k + sh), y - H * 0.36, W * (lag - k - sh), H * 0.72);
     };
     const mark = (i, x, y, s, a = 1, k = 1) => { if (!studs.naturalWidth || k <= 0) return; (g.globalAlpha = a), g.drawImage(studs, (i % 3) * 144, Math.floor(i / 3) * 96, 144 * k, 96, x - 18 * s, y - 11.6 * s, 36 * s * k, 24 * s), (g.globalAlpha = 1); };
-    const TC = [2, 3, 4], GOLD = 1, prep = v.ph === 'prep', live = v.ph === 'fight' || v.ph === 'count';
+    /** 탄창: 체력바와 같은 너비의 바를 탄 수만큼 칸으로 나눈다. 다 찬 칸은 밝은 주황, 차오르는 칸은 왼쪽부터 어둡게. x 는 가운데, y 는 위쪽 끝 */
+    const rack = (id, x, y, W, H, am, dry) => {
+      const n = RULE.AMMO, line = Math.max(1, Math.round(1.2 * z)), gap = Math.max(1, Math.round(1.2 * z)), w = Math.round((W - gap * (n - 1)) / n), all = w * n + gap * (n - 1), L = Math.round(x - all / 2), T = Math.round(y), h = Math.round(H), pad = gap + line;
+      if (clip.id !== id) (clip.id = id), (clip.am = am), clip.pop.fill(0);
+      for (let i = Math.floor(clip.am); i < Math.floor(am); i++) clip.pop[i] = 1;
+      clip.am = am;
+      const plate = (e, c) => { const a = L - e, b = L + all + e, t = T - e, u = T + h + e, m = (t + u) / 2, k = e * 0.9; g.beginPath(), g.moveTo(a, t), g.lineTo(b, t), g.lineTo(b + k, m), g.lineTo(b, u), g.lineTo(a, u), g.lineTo(a - k, m), g.closePath(), (g.fillStyle = c), g.fill(); };
+      plate(pad + line, 'rgba(8,4,18,.9)'), plate(pad, dry ? '#ff5a4a' : '#c79a4e'), plate(pad - line, '#150b22');
+      const full = g.createLinearGradient(0, T, 0, T + h);
+      full.addColorStop(0, '#ffd08a'), full.addColorStop(0.3, '#ff9d2f'), full.addColorStop(1, '#e06a10');
+      for (let i = 0; i < n; i++) {
+        const X = L + i * (w + gap), f = clamp(am - i), p = (clip.pop[i] = Math.max(0, (clip.pop[i] || 0) - dt * 4));
+        (g.fillStyle = dry ? '#5a1c22' : '#35244a'), g.fillRect(X, T, w, h);
+        if (f > 0) (g.fillStyle = f >= 1 ? full : '#a35f2a'), g.fillRect(X, T, f >= 1 ? w : Math.max(1, Math.round(w * f)), h);
+        if (p > 0) (g.fillStyle = `rgba(255,250,232,${(p * 0.9).toFixed(2)})`), g.fillRect(X, T, w, h);
+      }
+    };
+    const TC = me ? [3, 2, 4] : [2, 3, 4], GOLD = 1, prep = v.ph === 'prep', live = v.ph === 'fight' || v.ph === 'count';
     const mine = v.me.fly <= 0 ? me * RULE.TEAM + v.me.sel : -1;
     // 타워
     if (live) for (const t of towers) {
@@ -1298,28 +1457,26 @@ const View = (() => {
       if (!q.alive || q.hid) continue;
       const u = units[q.id], own = q.p === me, k = sizeOf(u) / K0;
       if (!near(u.x, u.z, 1.1) || !lit(u.x, u.z)) continue;
-      const p = R.screen(u.x, (u.y || 0) + 2.25 * k + 0.2, u.z), x = p.x, y = p.y, on = q.id === mine;
+      const p = R.screen(u.x, (u.y || 0) + 2.25 * k + 0.2, u.z), x = p.x, on = q.id === mine;
       if (v.ph === 'home') {
         const p = R.screen(u.x, 0, u.z), on = q.slot === v.me.sel;
         (g.globalAlpha = clamp(1 - more.dive * 3)), text(KINDS[q.slot].name, p.x, p.y + 30 * z, on ? 21 : 18, on ? '#ffe08a' : '#d6cbf0', 700), (g.globalAlpha = 1);
         continue;
       }
-      if (prep) { if (own) text(KINDS[q.slot].name, x, y, q.slot === v.me.sel ? 19 : 15, q.slot === v.me.sel ? '#ffe08a' : '#cfc4e6'); continue; }
-      const W = (on ? 88 : 74) * z, H = (on ? 9.5 : 7.5) * z, full = Math.max(q.max, q.hp + (q.sh || 0));
+      if (prep) { if (own) text(KINDS[q.slot].name, x, p.y, q.slot === v.me.sel ? 19 : 15, q.slot === v.me.sel ? '#ffe08a' : '#cfc4e6'); continue; }
+      // 머리 꼭대기에서 조금 띄우고, 그 위로 탄창, 체력, 이름의 차례로 쌓는다
+      const W = (on ? 66 : 54) * z, H = (on ? 6.5 : 5.5) * z, full = Math.max(q.max, q.hp + (q.sh || 0)), y = R.screen(u.x, (u.y || 0) + 2 * k, u.z).y - (on ? 23 : 13) * z;
       bar(x, y, W, H, q.hp / full, Math.max(u.hpLag, q.hp) / full, on ? GOLD : TC[q.p], (q.sh || 0) / full);
-      if (on) { // 탄창: 체력 아래 금 받침에 박힌 보석 세 알. 차오르는 탄은 흐리게, 빈 채로 누르면 받침이 붉게
-        const n = RULE.AMMO, s = 0.86 * z, dry = more.fire && q.am < 1;
-        for (let i = 0; i < n; i++) { const f = clamp(q.am - i), X = x + (i - (n - 1) / 2) * 30 * z, Y = y + H / 2 + 11 * z; mark(dry ? 5 : 3, X, Y, s); if (f > 0) mark(4, X, Y, s, f >= 1 ? 1 : 0.6, f >= 1 ? 1 : 0.08 + 0.84 * f); }
-      }
-      g.fillStyle = 'rgba(20,8,34,.5)'; // 1000마다 새긴 눈금
-      for (let n = 1000; n < full; n += 1000) g.fillRect(x - W / 2 + (W * n) / full - 0.5, y - H * 0.4, 1, H * 0.8);
-      const B = (on ? 1.06 : 0.92) * z, bx = x - W / 2 - 9 * z;
-      mark(on ? 1 : own ? 0 : 2, bx, y, B), text(String(q.lv), bx, y + 0.5 * z, 12, '#fff3d2');
-      if (v.bn) v.bn[q.p].reduce((n, t, i) => { if (t <= 0) return n; const cx = x + W / 2 + (17 + n * 11) * z, s = 5 * z; g.beginPath(), g.moveTo(cx, y - s), g.lineTo(cx + s, y), g.lineTo(cx, y + s), g.lineTo(cx - s, y), g.closePath(), (g.fillStyle = BOON_HEX[i]), g.fill(), (g.strokeStyle = 'rgba(8,4,18,.9)'), (g.lineWidth = 1.5), g.stroke(); return n + 1; }, 0);
-      if (q.stun) text(q.fz ? '빙결' : '기절', x, y - 17 * z, 13, '#ffe08a');
-      else if (q.root) text('속박', x, y - 17 * z, 13, '#c3b0ff');
-      else if (q.sil > 0) text('봉인', x, y - 17 * z, 13, '#d9a8ff');
-      else if (on || (own && gazed)) text(KINDS[q.slot].name, x, y - 18 * z, 14, on ? '#ffe9b8' : '#cfdcff');
+      if (on) rack(q.id, x, y + H / 2 + 5 * z, W, 3.6 * z, q.am, more.fire && q.am < 1); // 빈 채로 누르면 테두리가 붉게
+      g.fillStyle = 'rgba(20,8,34,.5)'; // 2000마다 새긴 눈금
+      for (let n = 2000; n < full; n += 2000) g.fillRect(x - W / 2 + (W * n) / full - 0.5, y - H * 0.4, 1, H * 0.8);
+      const B = (on ? 0.8 : 0.7) * z, bx = x - W / 2 - 7 * z;
+      mark(on ? 1 : own ? 0 : 2, bx, y, B), text(String(q.lv), bx, y + 0.5 * z, 11, '#fff3d2');
+      if (v.bn) v.bn[q.p].reduce((n, t, i) => { if (t <= 0) return n; const cx = x + W / 2 + (13 + n * 9) * z, s = 4 * z; g.beginPath(), g.moveTo(cx, y - s), g.lineTo(cx + s, y), g.lineTo(cx, y + s), g.lineTo(cx - s, y), g.closePath(), (g.fillStyle = BOON_HEX[i]), g.fill(), (g.strokeStyle = 'rgba(8,4,18,.9)'), (g.lineWidth = 1.5), g.stroke(); return n + 1; }, 0);
+      if (q.stun) text(q.fz ? '빙결' : '기절', x, y - 13 * z, 12, '#ffe08a');
+      else if (q.root) text('속박', x, y - 13 * z, 12, '#c3b0ff');
+      else if (q.sil > 0) text('봉인', x, y - 13 * z, 12, '#d9a8ff');
+      else if (on || (own && gazed)) text(KINDS[q.slot].name, x, y - 13 * z, 12, on ? '#ffe9b8' : '#cfdcff');
     }
     // 모래시계의 남은 시간
     if (v.ph === 'fight' && near(0, 0) && lit(0, 0) && v.fate.spin <= 0) {
@@ -1332,7 +1489,7 @@ const View = (() => {
       if (!lit(n.x, n.z)) continue;
       const t = n.age / n.life, p = R.screen(n.x, n.y + n.up * (1 - (1 - t) ** 2), n.z), s = t < 0.12 ? 0.6 + (t / 0.12) * 0.7 : 1.3 - Math.min(0.3, (t - 0.12) * 1.6);
       g.globalAlpha = 1 - smooth(0.65, 1, t);
-      text(n.text, p.x, p.y, n.size * s, n.color, 900);
+      text(n.text, p.x + n.side * (30 + n.size * 0.6 + 8 * t) * z, p.y, n.size * s, n.color, 900);
       g.globalAlpha = 1;
     }
   }
@@ -1362,7 +1519,7 @@ const View = (() => {
   }
 
   return {
-    init(canvas) { (over = canvas), (g = over.getContext('2d')); },
+    init(canvas, onStage = () => {}) { (over = canvas), (g = over.getContext('2d')), (stage = onStage), (lift0 = R.cam.lift || 0); },
     reset, hear, frame, home, moveTo, pickAt, way, say, inView, dark: () => nightK, units: () => units, towers: () => towers, cam: () => cam, mobs: () => mobs, wild: () => wild, fate: () => fate,
   };
 })();

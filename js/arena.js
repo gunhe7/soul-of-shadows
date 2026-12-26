@@ -58,7 +58,7 @@ const column = (b, x, z, y0, y1, r, broken = false) => {
 function buildArena() {
   const b = new Builder(), M = MAT;
   meshSeed = 90217;
-  LAMPS.length = 0;
+  (LAMPS.length = SHOP.orbs.length = SHOP.keeper.length = HEROES_AT.length = 0), (DECOR = planDecor());
   const post = (x, z, big) => {
     const h = big ? 0.92 : 0.5, r = big ? 0.3 : 0.19;
     b.lathe([[r * 1.35, -0.4], [r * 1.35, 0.1], [r * 1.2, 0.17], [r * 0.9, 0.22]], [M.MARBLE, M.GOLD, M.STONE], 8, 1, [x, 0.12, z]);
@@ -71,8 +71,8 @@ function buildArena() {
 
   // ------------------------------------------------ 대륙: 광장의 턱과 난간, 땅목 어귀의 기둥, 둘레의 땅
   ISLES.forEach((S, si) => {
-    const at = [S.x, 0, S.z], R = S.r, half = Math.asin((BRIDGE_W + 0.16) / R);
-    const twin = S.kind === 'home' || S.kind === 'spring', gaps = [...GATES.filter((q) => q.i === si).map((q) => ({ a: Math.atan2(q.dx, q.dz), h: half })), ...(twin ? [{ a: ((S.kind === 'home') === (S.p === 1) ? 1 : -1) * (Math.PI / 2), h: MOUTH[S.kind] }] : [])].sort((x, y) => x.a - y.a); // h = 트인 곳의 반각. 본진과 집은 맞붙은 쪽이 트여 있다
+    const at = [S.x, 0, S.z], R = S.r;
+    const gaps = gapsOf(S, si);
     b.lathe([[R + 0.4, -0.6], [R + 0.4, -0.05], [R + 0.34, -0.01], [R - 0.12, -0.012]], [M.MARBLE, M.GOLD, M.MARBLE], Math.round(56 + R * 6), 1, at);
     gaps.forEach(({ a, h }, i) => {
       const e = gaps[(i + 1) % gaps.length], a0 = a + h, a1 = e.a - e.h + (i + 1 < gaps.length ? 0 : TAU), L = (a1 - a0) * R;
@@ -164,6 +164,8 @@ function buildArena() {
     b.lathe([[0.46, 1.95], [0, 2.0]], M.COAL, 14, 1, [s * 4.9, 0, -16.5 + O]);
   }
 
+  decorate(b);
+
   // ------------------------------------------------ 구름 위를 떠도는 조각섬
   for (const [x, y, z, r, k] of [[-33.5, -5, -10.8, 1.9, 1], [33.5, -5.5, -10.4, 1.8, 0], [-33, -6, 10, 1.7, 0], [33, -5, 10.8, 1.9, 1], [-14.6, -6.5, 9.6, 1.4, 0], [14.6, -7, -9.8, 1.4, 0], [-14.4, -7.5, -9.6, 1.3, 1], [14.6, -6.5, 9.8, 1.4, 1], [-12.4, -6, 29.4, 2.4, 1], [12.8, -7, 29.8, 2.1, 0], [-34.4, -5.5, 24.6, 2.5, 0], [35, -6, 24, 2.6, 1], [-35.4, -4.5, -24.4, 2.7, 1], [35.2, -6, -25, 2.3, 0], [-24, -6, -30.4, 2.2, 0], [24, -5, -31, 2.3, 1], [-54.6, -6, 11, 2.5, 1], [54.8, -5, -11, 2.5, 1], [-54.4, -5, -12, 1.9, 0], [54.4, -6, 12, 1.9, 0], [0, -7.5, 35.4, 2.3, 0], [-24.5, -6, 31, 2.0, 1], [24.5, -5.5, 31.4, 2.1, 0]].map(([x, y, z, r, k]) => [x * 1.43, y, z * 1.43, r * 1.15, k]).filter(([x, , z, r]) => ISLES.every((s, i) => Math.hypot(x - s.x, z - s.z) > coast(i, Math.atan2(x - s.x, z - s.z)) + r + 0.3) && BRIDGES.every((b) => { const t = clamp((x - b.x0) * b.dx + (z - b.z0) * b.dz, 0, b.len); return Math.hypot(x - b.x0 - b.dx * t, z - b.z0 - b.dz * t) > BRIDGE_W + 1.1 + r; }))) islet(b, x, y, z, r, k);
   return b;
@@ -201,14 +203,16 @@ function land(b, S, si, gaps) {
   // 들에 놓인 것: 수정, 바위, 달빛 나무
   for (let i = 0; i < N; i++) {
     const a = ((i + mrnd(0.1, 0.9)) * TAU) / N, w = coast(si, a) - R, g = away(a);
-    if (w < 1.3 || g < 0.09 || (S.kind === 'spring' && w > 2.9)) continue; // 반달 단이 놓인 자리는 비운다
+    if (w < 1.3 || g < 0.09 || (S.kind === 'spring' && (w > 2.9 || Math.abs(Math.cos(a)) > 0.4)) || (S.kind === 'home' && Math.cos(a) < -0.72)) continue; // 반달 단과 상점, 회랑이 놓인 자리는 비운다
     if (w > 3 && Math.cos(a) < -0.25 && mrnd() < 0.5) { // 뒤쪽 가장자리의 산
       const c = [S.x + Math.sin(a) * (R + w * 0.68), -0.3, S.z + Math.cos(a) * (R + w * 0.68)], H = mrnd(1.1, 2.5);
+      if (!decorFree(c[0], c[2], 1)) continue;
       for (let j = 0; j < 4; j++) { const e = j ? mrnd(0.35, 0.7) : 1; crystal(b, V.add(c, j ? [mrnd(-0.9, 0.9), 0, mrnd(-0.5, 0.8)] : [0, 0, 0]), [mrnd(-0.25, 0.25), 1, mrnd(-0.25, 0.25)], H * e, H * e * 0.34, M.ROCK, 7, i + j); }
       crystal(b, V.add(c, [mrnd(-0.7, 0.7), 0, 0.8]), [mrnd(-0.4, 0.4), 1, 0.3], mrnd(0.6, 1.1), 0.13, M.CRYSTAL, 5, i);
       continue;
     }
     const r = R + mix(0.75, w - 0.35, mrnd()), p = [S.x + Math.sin(a) * r, -0.16, S.z + Math.cos(a) * r], what = mrnd(), front = Math.cos(a) > 0.2;
+    if (!decorFree(p[0], p[2], 0.3)) continue;
     if (what < 0.16 && w > 1.9 && r > R + 1.1) tree(b, p, mrnd(0.8, 1.15) * (front ? 0.78 : 1.15));
     else if (what < 0.42) for (let j = 0; j < 3; j++) crystal(b, V.add(p, [mrnd(-0.25, 0.25), 0, mrnd(-0.25, 0.25)]), [mrnd(-0.5, 0.5), 1, mrnd(-0.5, 0.5)], mrnd(0.3, 0.85) * (front ? 0.8 : 1.2), mrnd(0.07, 0.13), M.CRYSTAL, 5, i + j);
     else if (what < 0.72) { const s = mrnd(0.16, 0.42); crystal(b, V.add(p, [0, -s * 0.4, 0]), [mrnd(-0.6, 0.6), 1, mrnd(-0.6, 0.6)], s * 1.5, s, M.ROCK, 6, i); }

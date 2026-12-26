@@ -3,7 +3,7 @@
 //
 // 흐름: 0 잠잠하다 -> 1 조짐(별 모양 금과 가는 빛줄기) -> 2 문이 열리고 몬스터가 나온다 -> 쓰러뜨리거나, 아무도 싸우지 않으면 닫힌다
 'use strict';
-const RIFT = { FIRST: 150, EVERY: 140, WARN: 12, STAY: 80, LEASH: 9, GROW: 0.085, FURY: 0.05, BOON: 90, XP: [120, 13], GOLD: [420, 16], HIT: 5 }; // HIT: 아래에 적힌 피해에 곱하는 값
+const RIFT = { FIRST: 150, EVERY: 140, WARN: 12, STAY: 80, LEASH: 9, GROW: 0.085, FURY: 0.05, BOON: 90, XP: [120, 13], GOLD: [420, 16], HIT: 11 }; // HIT: 아래에 적힌 피해에 곱하는 값
 /** 편 전체가 얻는 강화. k 는 세기 */
 const BOONS = [
   { id: 'def', name: '방어 강화', k: 0.2, text: '받는 피해가 20% 줄어듭니다' },

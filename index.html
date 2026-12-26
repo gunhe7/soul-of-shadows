@@ -10,9 +10,10 @@
 <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/icon-32.png?v=865a54f7db">
 <link rel="icon" type="image/png" sizes="64x64" href="assets/icons/icon-64.png?v=d1948c0683">
 <link rel="apple-touch-icon" href="assets/icons/apple-touch-180.png?v=bbd18503e0">
-<link rel="stylesheet" href="css/style.css?v=5a131fa3c5">
+<link rel="stylesheet" href="css/style.css?v=a15563e4b2">
 <link rel="stylesheet" href="css/guide.css?v=9f85b903ce">
-<link rel="stylesheet" href="css/social.css?v=3c3ce0592e">
+<link rel="stylesheet" href="css/social.css?v=ae87c46670">
+<link rel="stylesheet" href="css/rank.css?v=0aa6d03192">
 </head>
 <body data-screen="home">
 
@@ -42,6 +43,7 @@
       </section>
       <section class="lb-view lb-pick hidden" data-view="play"><h2 class="section-title ft">모드 선택</h2><div class="lb-cards" id="modes"></div></section>
       <section class="lb-view lb-pick hidden" data-view="level"><h2 class="section-title ft">난이도 선택</h2><div class="lb-cards" id="levels"></div></section>
+      <section class="lb-view lb-ranked hidden" data-view="rank"></section>
     </div>
     <aside class="lb-side fp">
       <div class="lb-me">
@@ -51,7 +53,7 @@
           <button class="lb-code" data-fr="copy" title="내 고유 코드 복사" hidden><b id="lbTag"></b><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 8.500h10.500V20H9z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M15 8.500V4H4.500v11.500H9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         </span>
       </div>
-      <div class="lb-rank" id="myrec"></div>
+      <button class="lb-rank" id="myrec" data-do="rank" title="경쟁전 화면"></button>
       <div class="sd-tabs" id="sdtabs" role="tablist"><button class="sd-tab" role="tab" data-fr="tab-friends">친구</button><button class="sd-tab" role="tab" data-fr="tab-log">최근 전적</button></div>
       <h3 class="lb-h" id="logh">최근 전적</h3>
       <ul class="lb-friends" id="lbFriends"></ul>
@@ -97,21 +99,24 @@
   <footer><button class="btn stone small" id="prepmore">구슬 도감</button><button class="btn gold" id="prepgo">준비 완료</button><span id="prepfoe"></span></footer>
 </section>
 
-<section id="banner" hidden><h1></h1><p></p><div class="stat"></div><div class="acts"></div></section>
+<div id="veil" aria-hidden="true"></div>
+  <section id="banner" hidden><i class="rays" aria-hidden="true"></i><h1></h1><p></p><div class="fate"><div class="stat"></div></div><div class="acts"></div></section>
 <div id="count" hidden></div>
 
 <div id="cutin" class="cutin" hidden></div>
 <div id="modal" hidden><div class="box"><header><h2></h2><button class="btn x">닫기</button></header><div class="body"></div></div></div>
+<section id="versus" hidden></section>
+<div id="pill" role="status" hidden><i class="mp-ring"></i><b></b><span></span><time aria-hidden="true"></time><button class="mp-btn" data-seek="again" hidden>다시 찾기</button><button class="mp-btn" data-seek="stop">취소</button></div>
 <div id="summons" aria-live="assertive"></div>
 <p id="say" role="status"></p>
 <div id="fade"></div>
 <div id="load"></div>
 
 <script src="js/util.js?v=018fef9d05"></script>
-<script src="js/map.js?v=068f0e289f"></script>
-<script src="js/mesh.js?v=273075e592"></script>
-<script src="js/arena.js?v=34dc341a84"></script>
-<script src="js/shaders.js?v=4c08ad5fcc"></script>
+<script src="js/map.js?v=d6fc448989"></script>
+<script src="js/mesh.js?v=7cc221f686"></script>
+<script src="js/arena.js?v=e5a9e90150"></script><script src="js/decor.js?v=e97fea9e17"></script>
+<script src="js/shaders.js?v=91c7d842a5"></script>
 <script src="js/heroglsl.js?v=c72d2042ba"></script>
 <script src="js/heroes.js?v=13cf5356ea"></script>
 <script src="js/motion.js?v=3aa6bec2fe"></script>
@@ -119,33 +124,36 @@
 <script src="js/beastmotion.js?v=c155bd3c4f"></script>
 <script src="js/orbart.js?v=59afcedb20"></script>
 <script src="js/orbtex.js?v=4638114a78"></script>
-<script src="js/skills.js?v=26f68a1d52"></script>
-<script src="js/sim.js?v=7a233da072"></script>
-<script src="js/rift.js?v=68cd9a2d96"></script>
+<script src="js/skills.js?v=dc90b6d1c9"></script>
+<script src="js/sim.js?v=570cebddb5"></script>
+<script src="js/rift.js?v=18bbaee3af"></script>
 <script src="js/fate.js?v=598ee6a078"></script>
 <script src="js/fatetex.js?v=977ff9222c"></script>
 <script src="js/engrave.js?v=3563ba850b"></script>
 <script src="js/wheelglsl.js?v=801569eadc"></script>
 <script src="js/wheelart.js?v=7348af350e"></script>
-<script src="js/render.js?v=b828e8da5d"></script>
+<script src="js/render.js?v=9e8f58d753"></script>
 <script src="js/synth.js?v=013b7e057b"></script>
-<script src="js/sound.js?v=50d84072be"></script>
+<script src="js/sound.js?v=73e4460d54"></script>
 <script src="js/glbridge.js?v=f747ae3db5"></script>
 <script src="js/forgewasm.js?v=5d493eb06b"></script>
 <script src="js/forge.js?v=697ab3052a"></script>
 <script src="js/deskwasm.js?v=935661f986"></script>
 <script src="js/desk3d.js?v=d6886dde41"></script>
-<script src="js/ai.js?v=9ff75513b8"></script>
-<script src="js/view.js?v=23e02f1d35"></script>
+<script src="js/ai.js?v=69a49bf9dc"></script>
+<script src="js/view.js?v=fc15a9826a"></script>
 <script src="js/peerjs.min.js?v=7604d8c31b"></script>
-<script src="js/net.js?v=eaa5427710"></script>
-<script src="js/hud.js?v=7aa12ec774"></script>
+<script src="js/net.js?v=a9eb1cd2c6"></script>
+<script src="js/hud.js?v=022173cc5c"></script>
 <script src="js/app.js?v=40f7df47ba"></script>
-<script src="js/cloud.js?v=2c2caabaed"></script>
-<script src="js/friends.js?v=e95500d90d"></script>
-<script src="js/social.js?v=282c7a06e3"></script>
-<script src="js/guide.js?v=1c5d424ba2"></script>
+<script src="js/cloud.js?v=0c5cda42c9"></script>
+<script src="js/rank.js?v=0d60fe7d5c"></script>
+<script src="js/ladder.js?v=d2f8be35f9"></script>
+<script src="js/friends.js?v=3a04237751"></script>
+<script src="js/social.js?v=a220aec572"></script>
+<script src="js/ranked.js?v=c028dc58ca"></script>
+<script src="js/guide.js?v=7a302a0a52"></script>
 <script src="js/cards.js?v=bc64aec4da"></script>
-<script src="js/main.js?v=c441df994c"></script>
+<script src="js/main.js?v=0cacc76d12"></script>
 </body>
 </html>

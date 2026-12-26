@@ -121,6 +121,8 @@ const Sound = (() => {
     charge: (t, pan, v) => at(v, (c) => (riser(c, { dur: t, vol: 0.16 * v, from: 180, to: 3200 }), breath(c, 147, { to: 440, dur: t, vol: 0.08 * v, pan })), 'charge', 0.05),
     daze: (pan, v) => at(v, (c) => (knock(c, 'bolt', { vol: 0.3 * v, rate: 1.2, dur: 0.4, pan }), clink(c, { base: 1500, vol: 0.09 * v, dur: 0.5 }), clink(c, { base: 1900, vol: 0.06 * v, dur: 0.5, at: 0.09 })), 'daze', 0.08),
     level: () => play((c) => (choir(c, [N.D4, N.A4, N.D5], { dur: 1.1, vol: 0.13, attack: 0.04 }), [0, 1, 2, 3].forEach((i) => tone(c, { freq: 587 * [1, 1.25, 1.5, 2][i], dur: 0.35, type: 'triangle', vol: 0.09, at: i * 0.07, rev: 0.8 }))), 'level', 0.3),
+    flash: (pan, v) => at(v, (c) => (breath(c, 392, { to: 1175, dur: 0.22, vol: 0.2 * v, pan }), riser(c, { dur: 0.16, vol: 0.12 * v, from: 700, to: 6200 }), boom(c, { vol: 0.32 * v, dur: 0.35, at: 0.12, low: 60 }), dust(c, { dur: 0.4, vol: 0.12 * v, at: 0.13 })), 'flash', 0.08),
+    heal: (pan, v) => at(v, (c) => (breath(c, 294, { to: 440, dur: 1, vol: 0.12 * v, pan }), choir(c, [N.D4, N.Fs4, N.A4], { dur: 1.3, vol: 0.13 * v, attack: 0.08, vowel: 'ah' }), dust(c, { dur: 0.7, vol: 0.06 * v })), 'heal', 0.2),
     rally: () => play((c) => (boom(c, { vol: 0.5, dur: 0.9, rev: 0.6 }), [0, 0.24].forEach((t, i) => tone(c, { freq: [220, 330][i], to: [224, 336][i], dur: 0.9 - i * 0.1, vol: 0.2, type: 'sawtooth', cut: 1500, attack: 0.05, at: t })), choir(c, [N.D4, N.A4, N.D5], { dur: 1.5, vol: 0.14, attack: 0.08 }))),
     learn: () => play((c) => (knock(c, 'bolt', { vol: 0.3, dur: 0.4 }), tone(c, { freq: 587, to: 880, dur: 0.25, type: 'triangle', vol: 0.12, at: 0.04, rev: 0.6 })), 'learn', 0.05),
     recall: (pan, v) => at(v, (c) => (breath(c, 147, { to: 294, dur: 2.2, vol: 0.09 * v, pan }), choir(c, [N.D3, N.A3, N.D4], { dur: 2.4, vol: 0.06 * v, attack: 0.5 })), 'recall', 0.4),
@@ -147,6 +149,10 @@ const Sound = (() => {
     // -- 타워 --
     tower: (pan, v) => at(v, (c) => (tone(c, { freq: 660, to: 130, dur: 0.3, type: 'sawtooth', vol: 0.07 * v, pan, rev: 0.3 }), noise(c, { dur: 0.22, vol: 0.2 * v, freq: 2600, to: 500, pan, rev: 0.2 })), 'tower', 0.08),
     aimed: () => play((c) => (tone(c, { freq: 880, dur: 0.09, type: 'square', vol: 0.07 }), tone(c, { freq: 880, dur: 0.09, type: 'square', vol: 0.07, at: 0.14 })), 'aimed', 0.6),
+    /** 본대 타워에 금이 간다: 깊은 울림, 갈라지는 돌, 차오르는 바람 */
+    coreCrack: () => play((c) => { boom(c, { vol: 0.9, low: 26, dur: 1.4, rev: 0.7 }), riser(c, { dur: 2.7, vol: 0.3, from: 70, to: 5200 }), noise(c, { dur: 2.7, vol: 0.26, type: 'lowpass', freq: 90, to: 420, attack: 1.4, rev: 0.5 }), choir(c, [N.D3, N.A3, N.D4], { dur: 2.7, vol: 0.13, vowel: 'oo', attack: 1.6 }); for (let i = 0; i < 9; i++) knock(c, i % 3 ? 'stone' : 'glass', { at: 0.05 + 2.55 * (1 - (1 - i / 9) ** 1.6), vol: 0.3 + i * 0.05, rate: 0.5 + (i % 4) * 0.1, pan: (i % 2) - 0.5 }); }),
+    /** 하늘에서 터지는 불꽃 */
+    burst: (pan, v) => at(v, (c) => (boom(c, { vol: 0.42 * v, low: 60, dur: 0.5, rev: 0.7 }), noise(c, { dur: 0.7, vol: 0.13 * v, freq: 3600, to: 900, attack: 0.01, pan, rev: 0.7 })), 'burst', 0.12),
     towerFall: (pan, v, core, own) => play((c) => (boom(c, { vol: v, low: 28, dur: 1.6, rev: 0.7 }), dust(c, { dur: 2.4, vol: 0.45 * v, pan }), [0, 1, 2, 3, 4].forEach((i) => knock(c, 'stone', { at: 0.08 + i * 0.13, vol: 0.7 * v, rate: 0.6 + i * 0.08, pan })), brass(c, own ? [N.D3, N.F3, N.Bb3] : [N.D3, N.A3, N.D4, N.Fs4], { dur: core ? 1.6 : 1, vol: 0.13, at: 0.15 }))),
     // -- 영혼과 다리와 공용 원판 --
     /** 뽑혀 나오는 숨, 날아가는 바람, 깃드는 순간의 울림 */

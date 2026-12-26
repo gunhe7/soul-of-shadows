@@ -11,6 +11,11 @@ const Social = (() => {
     add: ic(`<circle cx="9.500" cy="8.500" r="3.500" ${L}/><path d="M3.500 19.500c0-3.300 2.500-5.500 6-5.500 1.600 0 3 .4 4 1.200M17.500 13.500v7M14 17h7" ${L}/>`),
     copy: ic(`<path d="M9 8.500h10.500V20H9z" ${L}/><path d="M15 8.500V4H4.500v11.500H9" ${L}/>`),
     check: ic('<path d="M5 12.500l4.700 4.700L19 7.500" fill="none" stroke="currentColor" stroke-width="3.400" stroke-linecap="round" stroke-linejoin="round"/>'),
+    ranked: ic(`<path d="M4 8l4 3 4-6 4 6 4-3-2 9H6z" ${L}/><path d="M7 20h10" ${L}/>`),
+    shield: ic(`<path d="M12 3.500l7 2.500v5.500c0 4.500-3 7.500-7 9-4-1.500-7-4.500-7-9V6z" ${L}/>`),
+    flame: ic(`<path d="M12 3c1 4 5 5.500 5 10.500a5 5 0 0 1-10 0c0-2 1-3.300 2-4.500.3 1.500 1 2 1.700 2C11.500 8.500 11 6 12 3z" ${L}/>`),
+    bars: ic(`<path d="M5 20v-5M10 20v-8M15 20V8.500M20 20V4" ${L}/>`),
+    exit: ic(`<path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9" ${L}/>`),
     close: ic('<path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round"/>'),
   };
   const DOING = { home: '접속 중', queue: '매칭 중', practice: '연습 중', match: '대전 중', '': '오프라인' };
@@ -18,15 +23,16 @@ const Social = (() => {
   let ctl = null, box = null, sheet = null, opened = '', drawn = '', sent = '', tab = 'friends', sending = false;
   const F = Friends, me = () => `${ctl.name()}#${Cloud.myTag()}`;
   const full = (f) => `${esc(f.name)}${f.tag ? `<i>#${f.tag}</i>` : ''}`;
+  const rank = (f) => Rank.rankOf(f.points), emblem = (f) => Ranked.emblem(rank(f));
   const face = (f, row = 0) => `<i class="face${f.k < 0 ? ' unk' : ''}" style="--k:${Math.max(0, f.k)};--row:${row}"></i>`;
 
   // ------------------------------------------------ 오른쪽 칸의 목록
   function row(f) {
     const open = opened === f.uid, go = f.state && f.state !== 'match';
     return `<li class="fr ${f.state || 'off'}${open ? ' open' : ''}">
-      <button class="fr-row" data-fr="open" data-uid="${f.uid}" aria-expanded="${open}"><span class="fr-em">${face(f)}<i class="dot"></i></span><span class="fr-who"><b>${esc(f.name)}</b><small>${DOING[f.state]}</small></span></button>
+      <button class="fr-row" data-fr="open" data-uid="${f.uid}" aria-expanded="${open}"><span class="fr-em">${emblem(f)}<i class="dot"></i></span><span class="fr-who"><b>${esc(f.name)}</b><small>${DOING[f.state]}</small></span></button>
       ${go && !open ? `<button class="fr-ic go" data-fr="invite" data-uid="${f.uid}" title="대전 신청" aria-label="대전 신청">${ICON.match}</button>` : ''}
-      ${open ? `<div class="fr-more"><p>${f.k < 0 ? '' : KINDS[f.k].name}${f.tag ? `<i>#${f.tag}</i>` : ''}</p><span>${go ? `<button class="fr-btn hot" data-fr="invite" data-uid="${f.uid}">대전 신청</button>` : ''}<button class="fr-btn" data-fr="cut" data-uid="${f.uid}">친구 끊기</button></span></div>` : ''}
+      ${open ? `<div class="fr-more"><p>${rank(f).label}${f.tag ? `<i>#${f.tag}</i>` : ''}</p><span>${go ? `<button class="fr-btn hot" data-fr="invite" data-uid="${f.uid}">대전 신청</button>` : ''}<button class="fr-btn" data-fr="cut" data-uid="${f.uid}">친구 끊기</button></span></div>` : ''}
     </li>`;
   }
   const askRow = (f) => `<li class="fr ask"><span class="fr-row"><span class="fr-em">${face(f)}</span><span class="fr-who"><b>${full(f)}</b><small>친구가 되고 싶어 합니다</small></span></span>
@@ -84,7 +90,7 @@ const Social = (() => {
   const timers = new Map();
   function invited(f) {
     uninvited(f.uid);
-    const n = el('div', 'sm', `<span class="sm-face">${face(f, 1)}</span><div class="sm-text"><b>${esc(f.name)}</b><small>대전을 신청했습니다</small></div>
+    const n = el('div', 'sm', `<span class="sm-face">${face(f, 1)}</span><div class="sm-text"><b>${esc(f.name)}</b><small>대전을 신청했습니다</small></div>${emblem(f)}
       <span class="sm-btns"><button class="btn violet small" data-fr="yes" data-uid="${f.uid}">수락</button><button class="btn stone small" data-fr="no" data-uid="${f.uid}">거절</button></span><span class="sm-bar"><i style="animation-duration:${INVITE_MS}ms"></i></span>`);
     (n.dataset.uid = f.uid), n.setAttribute('role', 'alertdialog'), $('#summons').append(n);
     timers.set(f.uid, setTimeout(() => uninvited(f.uid), INVITE_MS));

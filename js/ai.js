@@ -267,12 +267,20 @@ const Brain = {
   spells(S, p) {
     const s = S.side[p], u = S.unit(p, s.sel), w = u.want;
     if (s.fly > 0 || !u.alive || !w || S.rng() > 0.05 * S.skill[p]) return;
-    const hp = u.hp / u.max;
+    const hp = u.hp / u.max, ready = (id) => s.spell[SPELL[id]] <= 0, use = (id, at = {}) => S.act(p, { t: 'spell', i: SPELL[id], x: at.x, z: at.z });
+    const near = S.units.filter((q) => q.p !== p && q.alive && S.sees(p, q) && dist(q, u) < 9).sort((a, b) => dist(a, u) - dist(b, u)), e = near[0];
+    // 회복: 싸우다 많이 다쳤을 때. 점멸: 달아나는데 상대가 바짝 붙었거나, 곧 쓰러질 상대가 조금 멀 때
+    if (ready('heal') && e && hp < 0.42) return use('heal');
+    if (ready('flash') && e && S.rng() < 0.35) {
+      const d = dist(e, u), far = S.range(u);
+      if (w.flee && hp < 0.35 && d < 4.5) return use('flash', { x: w.gx, z: w.gz });
+      if (!w.flee && hp > 0.5 && near.length < 3 && e.hp < S.power(u) * 1.6 && d > far + 1 && d < far + 4.4 && !S.peril(u, e.x, e.z)) return use('flash', e);
+    }
     // 집합: 싸움이 붙었거나, 본진 타워를 칠 수 있거나, 내 본진이 위태로울 때
-    if (s.spell[0] > 0 || hp < 0.55 || w.flee) return;
+    if (!ready('rally') || hp < 0.55 || w.flee) return;
     const pals = S.units.filter((q) => q.p === p && q.alive && q !== u), far = pals.filter((q) => dist(q, u) > 9).length, foes = S.units.filter((q) => q.p !== p && q.alive && S.sees(p, q) && dist(q, u) < 11).length;
     const core = S.towers[(1 - p) * 4 + 3], own = S.towers[p * 4 + 3];
-    if (pals.length >= 3 && far >= 2 && (foes >= 2 || (S.open(core) && dist(core, u) < 16) || (s.guard === own.id && dist(own, u) < 18))) S.act(p, { t: 'spell', i: 0 });
+    if (pals.length >= 3 && far >= 2 && (foes >= 2 || (S.open(core) && dist(core, u) < 16) || (s.guard === own.id && dist(own, u) < 18))) use('rally');
   },
 
   /** 길의 앞자리: 가장 앞선 아군 미니언의 뒤(back)만큼. 미니언이 없으면 내 타워 곁 */

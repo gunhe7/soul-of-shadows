@@ -41,6 +41,8 @@ function coast(i, a) {
   const s = ISLES[i], X = Math.sin(a), Z = Math.cos(a);
   let r = s.r + 3.9 + 1.9 * Math.sin(a * 2 + i * 1.7) + 1.2 * Math.sin(a * 3 + i * 2.9) + 0.6 * Math.sin(a * 5 + i * 4.1) + 0.36 * Math.sin(a * 11 + i * 2.3) + 0.2 * Math.sin(a * 23 + i);
   if (s.kind === 'spring') r = Math.max(r, s.r + 3.5 * smooth(0.1, 0.75, s.p ? X : -X) + 0.3 * Math.sin(a * 9));
+  if (s.kind === 'spring') r = Math.max(r, s.r + 5.6 * smooth(0.35, 0.8, -Z), s.r + 3.7 * smooth(0.3, 0.8, Z)); // 상점과 앞뜰이 놓인다
+  if (s.kind === 'home') r = Math.max(r, s.r + 5.6 * smooth(0.2, 0.55, -Z), s.r + 3.4 * smooth(0.3, 0.7, Z)); // 영웅의 회랑과 낮은 뜰
   if (i === 4) r = Math.max(r, s.r + 1 + 3 * smooth(0.6, 0.95, -Z));
   ISLES.forEach((o, j) => {
     if (j === i) return;
@@ -62,7 +64,7 @@ const TOWERS = [...[0, 1].flatMap((p) => [
 const OBSTACLES = mirror4([
   { x: 0, z: 0, r: HOLE_R - 0.04, kind: 'altar' },
   { x: -7.4, z: -12.4, r: 0.72, kind: 'column' }, { x: -9.7, z: 0, r: 0.72, kind: 'column' },
-  { x: -63.2, z: -11.6, r: 0.72, kind: 'column' },
+  { x: -63.2, z: -11.6, r: 0.72, kind: 'column' }, { x: -69.6, z: -8, r: 0.9, kind: 'orrery' },
   { x: -26.8, z: -5.6, r: 0.62, kind: 'crystal' },
   { x: -29.4, z: -32.6, r: 0.62, kind: 'crystal' },
 ]);

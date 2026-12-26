@@ -10,13 +10,13 @@
 'use strict';
 const RULE = {
   TEAM: 5, BAG: 6, SLOTS: 3, LEVEL: 3, MAX: 18, R: 0.38,
-  PREP: 45, COUNT: 9.8, OVER: 5.5,
+  PREP: 45, COUNT: 9.8, OVER: 6.4, FINALE: 10.4,
   SWAP: 120, LOST: 3, FLY: 0.7, LAND: [75, 100], LAND_WARN: 5,
   GOLD: 300, DRAW: 300, DRAW_UP: 45, SELL: 90, KILL: 95, STREAK: 35, TOWER_GOLD: 560, INCOME: 1.5, INCOME_AT: 30,
   WAVE_FIRST: 12, WAVE_EVERY: 36, MINIONS: 120,
-  REGEN_WAIT: 4, REGEN: 0.05, HOME: 0.2, HOME_R: 6.5, BURN: 0.22, RECALL: 7,
-  DOWN: 8, DOWN_LV: 1.5, DOWN_LATE: 1.2, XP: 110, XP_LV: 72, XP_R: 15, XP_HELP: 0.3, XP_NEAR: 0.03, ARC: 0.85, CLEAVE: 0.4, AMMO: 3,
-  TOWER_R: 8, TOWER_EVERY: 1, TOWER_DMG: 360, TOWER_GROW: 24, TOWER_HP: 36000, TWIN_HP: 20000, CORE_HP: 44000, BARE: 0.35, WARD: 18000, NIP: 0.3,
+  REGEN_WAIT: 5, REGEN: 0.03, HOME: 0.2, HOME_R: 6.5, BURN: 0.22, RECALL: 7,
+  DOWN: 8, DOWN_LV: 1.5, DOWN_LATE: 1.2, XP: 110, XP_LV: 72, XP_R: 15, XP_HELP: 0.3, XP_NEAR: 0.03, ARC: 0.85, CLEAVE: 0.4, AMMO: 5,
+  TOWER_R: 8, TOWER_EVERY: 1, TOWER_DMG: 840, TOWER_GROW: 55, TOWER_HP: 36000, TWIN_HP: 20000, CORE_HP: 44000, BARE: 0.35, WARD: 18000, NIP: 0.65,
   SEEN: 2.6, SEEN_DARK: 5.2, SIGHT: [18.5, 13.4, 10], AIR: 3, EARLY: 300, FIRM: 0.35, LATE: 720, WANE: 0.7, TIME: 2100,
   FATE_EVERY: 120, FATE_SPIN: 3.4, FATE_SHOW: 1.8,
 };
@@ -37,11 +37,11 @@ const FATES = [
 
 /** 다섯 유닛. load 는 탄 한 발이 다시 차는 시간, gap 은 잇달아 쏠 때의 사이, hit 은 휘두르기 시작해 맞기까지, haste 는 레벨마다 빨라지는 정도. range 가 있으면 멀리서 던진다 */
 const KINDS = [
-  { id: 'guard', name: '세라포트', tag: '경계를 지키는 수호의 벽', role: '수호', hp: 5200, speed: 2.75, dmg: 620, load: 1.5, gap: 0.5, hit: 0.2, haste: 0.012, reach: 1.65, acts: 'ab', stance: 0.55, size: 1.14, lane: 0, text: '가장 튼튼합니다. 방패로 앞을 막고 적을 기절시킵니다' },
-  { id: 'blade', name: '블레이드러너', tag: '순간을 베어내는 쌍검의 춤', role: '검사', hp: 3800, speed: 3.0, dmg: 720, load: 1.2, gap: 0.36, hit: 0.14, haste: 0.024, reach: 1.6, acts: 'abc', stance: 0.3, size: 1.03, lane: 0, text: '두 자루의 칼로 빠르게 파고들어 여럿을 벱니다' },
-  { id: 'mage', name: '아카르칸', tag: '원소를 다루는 비전의 지배자', role: '마법', hp: 2800, speed: 2.75, dmg: 700, load: 1.6, gap: 0.52, hit: 0.16, haste: 0.012, range: 6.6, shot: 'orb', fly: 10.5, wide: 0.42, acts: 'ab', stance: -0.45, size: 1.04, lane: 1, text: '먼 곳에서 룬과 별빛으로 적을 묶고 태웁니다' },
-  { id: 'star', name: '스타스톰', tag: '별을 꿰뚫는 투척의 달인', role: '사수', hp: 2800, speed: 2.8, dmg: 650, load: 1.3, gap: 0.4, hit: 0.12, haste: 0.028, range: 7.2, shot: 'star', fly: 13.5, wide: 0.34, acts: 'ab', stance: -0.3, size: 1, lane: 2, text: '표창으로 멀리서 끊임없이 공격합니다. 타워를 가장 빨리 부숩니다' },
-  { id: 'rogue', name: '섀도우스트라이커', tag: '그림자 속에서 끝을 내는 암살자', role: '암살', hp: 3300, speed: 3.15, dmg: 790, load: 1.2, gap: 0.36, hit: 0.12, haste: 0.022, reach: 1.5, back: 1.3, acts: 'abc', stance: 0.1, size: 1, lane: 2, text: '모습을 감추고 다가가 약해진 적을 끝냅니다. 등 뒤를 치면 더 아픕니다' },
+  { id: 'guard', name: '세라포트', tag: '경계를 지키는 수호의 벽', role: '수호', hp: 13000, speed: 2.75, dmg: 620, load: 1.5, gap: 0.5, hit: 0.2, haste: 0.012, reach: 1.65, acts: 'ab', stance: 0.55, size: 1.14, lane: 0, text: '가장 튼튼합니다. 방패로 앞을 막고 적을 기절시킵니다' },
+  { id: 'blade', name: '블레이드러너', tag: '순간을 베어내는 쌍검의 춤', role: '검사', hp: 9800, speed: 3.0, dmg: 720, load: 1.2, gap: 0.36, hit: 0.14, haste: 0.024, reach: 1.6, acts: 'abc', stance: 0.3, size: 1.03, lane: 0, text: '두 자루의 칼로 빠르게 파고들어 여럿을 벱니다' },
+  { id: 'mage', name: '아카르칸', tag: '원소를 다루는 비전의 지배자', role: '마법', hp: 7600, speed: 2.75, dmg: 700, load: 1.6, gap: 0.52, hit: 0.16, haste: 0.012, range: 6.6, shot: 'orb', fly: 10.5, wide: 0.42, acts: 'ab', stance: -0.45, size: 1.04, lane: 1, text: '먼 곳에서 룬과 별빛으로 적을 묶고 태웁니다' },
+  { id: 'star', name: '스타스톰', tag: '별을 꿰뚫는 투척의 달인', role: '사수', hp: 7600, speed: 2.8, dmg: 650, load: 1.3, gap: 0.4, hit: 0.12, haste: 0.028, range: 7.2, shot: 'star', fly: 13.5, wide: 0.34, acts: 'ab', stance: -0.3, size: 1, lane: 2, text: '표창으로 멀리서 끊임없이 공격합니다. 타워를 가장 빨리 부숩니다' },
+  { id: 'rogue', name: '섀도우스트라이커', tag: '그림자 속에서 끝을 내는 암살자', role: '암살', hp: 8600, speed: 3.15, dmg: 790, load: 1.2, gap: 0.36, hit: 0.12, haste: 0.022, reach: 1.5, back: 1.3, acts: 'abc', stance: 0.1, size: 1, lane: 2, text: '모습을 감추고 다가가 약해진 적을 끝냅니다. 등 뒤를 치면 더 아픕니다' },
 ];
 const kindOf = (id) => KINDS.findIndex((K) => K.id === id);
 
@@ -50,7 +50,7 @@ const pct = (v) => `${Math.round(v * 100)}%`;
 /** 구슬 20종. tier 등급, stance 는 이 구슬을 낀 AI 가 서는 자리(+ 앞라인, - 뒷라인), v 는 합성 단계(1~3)마다의 수치 */
 const ORBS = {
   chain: { name: '연쇄 번개', tier: 0, group: '공격', stance: 0, v: { k: [0.35, 0.5, 0.7] }, say: (v) => `기본 공격이 주변의 적 셋에게 튕겨 피해의 ${pct(v.k)}를 줍니다` },
-  giant: { name: '거인 학살자', tier: 1, group: '공격', stance: 0.1, v: { k: [0.07, 0.1, 0.14], t: [250, 350, 500] }, say: (v) => `때릴 때마다 대상 현재 체력의 ${pct(v.k)}만큼 더 아프고, 타워에는 ${v.t}만큼 더 아픕니다. 레벨이 오르면 커집니다` },
+  giant: { name: '거인 학살자', tier: 1, group: '공격', stance: 0.1, v: { k: [0.04, 0.055, 0.08], t: [250, 350, 500] }, say: (v) => `때릴 때마다 대상 현재 체력의 ${pct(v.k)}만큼 더 아프고, 타워에는 ${v.t}만큼 더 아픕니다. 레벨이 오르면 커집니다` },
   bounce: { name: '도탄 표창', tier: 0, group: '공격', stance: -0.2, v: { k: [0.45, 0.6, 0.75] }, say: (v) => `기본 공격이 가까운 다른 적에게 두 번까지 튕깁니다. 튕길 때마다 피해는 ${pct(v.k)}가 됩니다` },
   heat: { name: '과열 폭발', tier: 0, group: '공격', stance: 0.2, v: { d: [420, 600, 850] }, say: (v) => `같은 대상을 세 번 잇달아 때리면 불꽃이 터져 둘레에 피해 ${v.d}를 줍니다. 레벨이 오르면 더 아픕니다` },
   sniper: { name: '저격수', tier: 1, group: '공격', stance: -1, v: { k: [0.25, 0.32, 0.4] }, say: (v) => `사거리가 ${pct(v.k)} 늘고 투사체가 훨씬 빨라집니다. 공격은 조금 느려집니다. 칼을 쓰는 유닛은 검기를 날립니다` },
@@ -122,7 +122,7 @@ class Sim {
       alive: true, down: 0, vx: 0, vz: 0, mx: 0, mz: 0, stun: 0, root: 0, fz: 0, frost: 0, frostT: 0, frostNo: 0, slow: 0, slowK: 0, sil: 0, inv: 0,
       atk: 0, way: 0, face: 0, foe: -1, foeT: -99, wait: 0, ammo: RULE.AMMO, step: 0, rest: 0, cast: null, dash: null, hop: null, flurry: null, rec: 0,
       shield: 0, shT: 0, emp: 0, empT: 0, veil: 0,
-      calm: 0, loud: 0, rush: 0, crit: 0, heatId: -1, heatN: 0, pushN: 0, shadeT: 2, vorT: 2, leapT: 0, cloneT: 0, willed: false, hush: {}, trail: [], trailT: 0, bully: 0, burn: 0, air: 0, titan: 0, hid: false, lastBy: -1, lastT: -99,
+      calm: 0, loud: 0, rush: 0, haste: 0, crit: 0, heatId: -1, heatN: 0, pushN: 0, shadeT: 2, vorT: 2, leapT: 0, cloneT: 0, willed: false, hush: {}, trail: [], trailT: 0, bully: 0, burn: 0, air: 0, titan: 0, hid: false, lastBy: -1, lastT: -99,
       think: this.rng() * 0.3, want: null, flee: false, wob: this.rng() * 9, navT: 0, skT: 0,
     };
   }
@@ -510,7 +510,7 @@ class Sim {
       this.home(u);
       return this.emit({ k: 'rise', id: u.id, x: u.x, z: u.z, x0: x, z0: z });
     }
-    for (const k of ['inv', 'rest', 'loud', 'think', 'face', 'sil', 'rush', 'crit', 'bully', 'veil', 'wait']) if (u[k] > 0) u[k] = Math.max(0, u[k] - dt);
+    for (const k of ['inv', 'rest', 'loud', 'think', 'face', 'sil', 'rush', 'haste', 'crit', 'bully', 'veil', 'wait']) if (u[k] > 0) u[k] = Math.max(0, u[k] - dt);
     for (const k of ['shadeT', 'vorT', 'leapT', 'cloneT']) if (u[k] > 0) u[k] = Math.max(0, u[k] - dt * fast);
     if (u.empT > 0 && (u.empT -= dt) <= 0) u.emp = 0;
     if (u.titan > 0 && (u.titan -= dt) <= 0) this.shrink(u);
@@ -630,7 +630,7 @@ class Sim {
   }
   speed(u) {
     const r = u.rush > 0 && this.val(u, 'rush');
-    return KINDS[u.k].speed * (1 + this.boon(u.p, 3)) * (1 + 0.004 * (u.lv - 1)) * (1 - u.slowK) * (r ? 1 + r.s : 1) * (this.lv(u, 'ghost') ? (u.air > 0 ? 1.3 : 1.08) : 1) * (this.rushing(u) ? 1.6 : 1);
+    return KINDS[u.k].speed * (1 + this.boon(u.p, 3)) * (1 + 0.004 * (u.lv - 1)) * (1 - u.slowK) * (r ? 1 + r.s : 1) * (u.haste > 0 ? 1.25 : 1) * (this.lv(u, 'ghost') ? (u.air > 0 ? 1.3 : 1.08) : 1) * (this.rushing(u) ? 1.6 : 1);
   }
   /** 사람이 걷게 할 수 있는 빠르기. 참가자의 화면이 제 유닛을 앞질러 그리는 데 쓴다 */
   stride(u) { return !u.alive || u.cast || u.dash || u.hop || u.flurry || u.stun > 0 || u.root > 0 ? 0 : r2(this.speed(u)); }
@@ -1120,7 +1120,7 @@ class Sim {
   }
   finish(win, why) {
     if (this.phase !== 'fight') return;
-    (this.phase = 'over'), (this.clock = RULE.OVER), (this.win = win);
+    (this.phase = 'over'), (this.clock = why === 'core' ? RULE.FINALE : RULE.OVER), (this.win = win); // 본대 타워가 무너지는 장면을 다 보여 준 뒤에 결과로 넘어간다
     this.emit({ k: 'over', win, why, stat: this.side.map((s, p) => ({ kills: s.kills, last: s.last, gold: Math.round(s.earned), drawn: s.drawn, tow: this.towers.filter((t) => t.p !== p && !t.alive).length })) });
   }
 
@@ -1149,12 +1149,26 @@ class Sim {
       case 'spell': {
         if (!here || !Number.isInteger(a.i) || !SPELLS[a.i]) return;
         if (s.spell[a.i] > 0) return no('아직 쓸 수 없습니다');
-        const team = this.units.filter((q) => q.p === p && q.alive && q !== u);
-        if (!team.length) return no('부를 수 있는 아군이 없습니다');
-        s.rally = SPELLS[a.i].t;
-        for (const q of team) this.unrecall(q), (q.flee = false), (q.want = null), (q.navT = 0);
-        this.emit({ k: 'rally', id: u.id, x: u.x, z: u.z, ids: team.map((q) => q.id) }, p); // 상대에게는 알리지 않는다. 몰려오는 모습을 보고 눈치채야 한다
-        s.spell[a.i] = SPELLS[a.i].cd;
+        const S = SPELLS[a.i], team = this.units.filter((q) => q.p === p && q.alive && q !== u);
+        if (S.id === 'flash') { // 묶여 있어도 빠져나갈 수 있다. 기절하면 쓰지 못한다
+          if (!at || u.stun > 0 || u.hop || u.flurry) return;
+          const dx = at.x - u.x, dz = at.z - u.z, k = Math.min(1, S.range / (Math.hypot(dx, dz) || 1));
+          this.unrecall(u), (u.dash = null), (u.root = 0), this.blink(u, u.x + dx * k, u.z + dz * k, 'flash');
+        } else if (S.id === 'heal') {
+          const ids = [];
+          for (const q of [u, ...team]) {
+            if (q !== u && dist(q, u) > S.r) continue;
+            const was = q.hp;
+            (q.hp = Math.min(q.max, q.hp + q.max * (q === u ? S.own : S.ally))), (q.haste = 1.5), ids.push([q.id, Math.round(q.hp - was)]);
+          }
+          this.emit({ k: 'heal', id: u.id, x: u.x, z: u.z, ids }, p), this.emit({ k: 'heal', id: u.id, x: u.x, z: u.z, ids: [[u.id, 0]] }, 1 - p);
+        } else {
+          if (!team.length) return no('부를 수 있는 아군이 없습니다');
+          s.rally = S.t;
+          for (const q of team) this.unrecall(q), (q.flee = false), (q.want = null), (q.navT = 0);
+          this.emit({ k: 'rally', id: u.id, x: u.x, z: u.z, ids: team.map((q) => q.id) }, p); // 상대에게는 알리지 않는다. 몰려오는 모습을 보고 눈치채야 한다
+        }
+        s.spell[a.i] = S.cd;
         return;
       }
       case 'soul': { // 고른 유닛으로 영혼을 옮긴다
@@ -1364,5 +1378,5 @@ class Sim {
   }
 }
 /** 눈으로 봐야 아는 일들 */
-const NEARBY = new Set(['slash', 'cast', 'fire', 'hit', 'zone', 'boom', 'cover', 'daze', 'root', 'again', 'level', 'recall', 'unrecall', 'back', 'rise', 'ward', 'crack', 'pull', 'thud', 'hop', 'shade', 'cut', 'push', 'zap', 'heat', 'freeze', 'hush', 'will', 'clone', 'rush', 'fade', 'mdie', 'chip', 'puff', 'ping', 'armed', 'bact', 'cone', 'spire', 'spawn']);
+const NEARBY = new Set(['slash', 'cast', 'fire', 'hit', 'zone', 'boom', 'cover', 'daze', 'root', 'again', 'level', 'recall', 'unrecall', 'back', 'rise', 'ward', 'crack', 'pull', 'thud', 'hop', 'shade', 'cut', 'flash', 'heal', 'push', 'zap', 'heat', 'freeze', 'hush', 'will', 'clone', 'rush', 'fade', 'mdie', 'chip', 'puff', 'ping', 'armed', 'bact', 'cone', 'spire', 'spawn']);
 const r2 = (v) => Math.round(v * 100) / 100;

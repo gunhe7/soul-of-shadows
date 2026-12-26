@@ -3,7 +3,7 @@
 
 const R = (() => {
   const ROWS = 56, IF = 20, MAXI = 420, MAXQ = 5600, TILE = 1.2;
-  const MESHES = { piece: buildPiece, minion: buildMinion, sword: buildSword, dagger: () => buildSword(0.55, 0.07), lance: buildLance, shuriken: buildShuriken, staff: buildStaff, shield: buildShield, crystal: buildBarrier, column: buildColumn, reed: buildReed, tower: buildTower, core: buildCore, halo: buildHalo, ruin: buildRuin, ...NECKS, chunk: buildChunk, frame: buildGlassFrame, sand: buildSand, glass: buildGlass, rib: buildRib, collar: buildCollar, env: buildArena };
+  const MESHES = { piece: buildPiece, minion: buildMinion, sword: buildSword, dagger: () => buildSword(0.55, 0.07), lance: buildLance, shuriken: buildShuriken, staff: buildStaff, shield: buildShield, crystal: buildBarrier, column: buildColumn, reed: buildReed, tower: buildTower, core: buildCore, halo: buildHalo, ruin: buildRuin, ...NECKS, chunk: buildChunk, frame: buildGlassFrame, sand: buildSand, glass: buildGlass, rib: buildRib, collar: buildCollar, lamp: buildLamp, orrery: buildOrrery, env: buildArena };
   let gl, cv, prog = {}, mesh = {}, heroes = [], boneTex, boneBuf = new Float32Array(BONE.N * 12 * ROWS), boneK = 0, fxVao, fxBuf, floor, lid, back, empty, T = {}, F = {}, W = 0, H = 0, float = false;
   const quads = new Float32Array(MAXQ * IF), flat = [], bill = [];
   const cam = { eye: [0, 14, 12], at: [0, 0, 0], VP: null, right: [1, 0, 0], up: [0, 1, 0], fwd: [0, 0, -1], fov: 0.52, dist: 25, pitch: 0.98 };
@@ -34,8 +34,31 @@ const R = (() => {
       }
     }
   }
+  /** 넓은 땅은 네모 칸으로 나누어, 화면에 드는 칸만 그린다 */
+  function tiles(d, size = 13) {
+    const cells = new Map(), n = d.i.length, at = (k, o) => d.v[d.i[k] * 11 + o];
+    for (let k = 0; k < n; k += 3) {
+      const key = Math.floor((at(k, 0) + at(k + 1, 0) + at(k + 2, 0)) / 3 / size) * 1000 + Math.floor((at(k, 2) + at(k + 1, 2) + at(k + 2, 2)) / 3 / size);
+      let c = cells.get(key);
+      if (!c) cells.set(key, (c = { list: [], lo: [1e9, 1e9, 1e9], hi: [-1e9, -1e9, -1e9] }));
+      c.list.push(d.i[k], d.i[k + 1], d.i[k + 2]);
+      for (let q = 0; q < 3; q++) for (let o = 0; o < 3; o++) { const x = at(k + q, o); if (x < c.lo[o]) c.lo[o] = x; if (x > c.hi[o]) c.hi[o] = x; }
+    }
+    let off = 0;
+    return [...cells.entries()].sort((a, b) => a[0] - b[0]).map(([, c]) => { d.i.set(c.list, off); const o = { off, n: c.list.length, lo: c.lo, hi: c.hi }; off += o.n; return o; });
+  }
+  /** 칸이 VP 가 보는 곳에 드는지. flip 이면 바닥에 비친 모습 */
+  function seen(VP, c, flip) {
+    let out = 63;
+    for (let i = 0; i < 8 && out; i++) {
+      const x = i & 1 ? c.hi[0] : c.lo[0], y = (i & 2 ? c.hi[1] : c.lo[1]) * (flip ? -1 : 1), z = i & 4 ? c.hi[2] : c.lo[2];
+      const X = VP[0] * x + VP[4] * y + VP[8] * z + VP[12], Y = VP[1] * x + VP[5] * y + VP[9] * z + VP[13], Z = VP[2] * x + VP[6] * y + VP[10] * z + VP[14], w = VP[3] * x + VP[7] * y + VP[11] * z + VP[15];
+      out &= (X < -w ? 1 : 0) | (X > w ? 2 : 0) | (Y < -w ? 4 : 0) | (Y > w ? 8 : 0) | (Z < -w ? 16 : 0) | (Z > w ? 32 : 0);
+    }
+    return !out;
+  }
   function upload(name, b) {
-    const d = b.data(), vao = gl.createVertexArray(), vb = gl.createBuffer(), ib = gl.createBuffer(), inst = gl.createBuffer();
+    const d = b.data(), parts = name === 'env' ? tiles(d) : null, vao = gl.createVertexArray(), vb = gl.createBuffer(), ib = gl.createBuffer(), inst = gl.createBuffer();
     gl.bindVertexArray(vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, vb);
     gl.bufferData(gl.ARRAY_BUFFER, d.v, gl.STATIC_DRAW);
@@ -49,7 +72,7 @@ const R = (() => {
       gl.vertexAttribPointer(4 + k, 4, gl.FLOAT, false, IF * 4, k * 16);
       gl.vertexAttribDivisor(4 + k, 1);
     }
-    mesh[name] = { vao, inst, n: d.i.length, data: new Float32Array(MAXI * IF), k: 0 };
+    mesh[name] = { vao, inst, parts, n: d.i.length, data: new Float32Array(MAXI * IF), k: 0 };
   }
   /** 구워 둔 유닛의 모양을 풀어 올린다 */
   async function hatch(id) {
@@ -291,11 +314,21 @@ const R = (() => {
   }
 
   // ------------------------------------------------ 한 장
-  function drawMeshes(list) {
+  function drawMeshes(list, VP, flip = false) {
     for (const k of list) {
       const m = mesh[k];
       if (!m.k) continue;
       gl.bindVertexArray(m.vao);
+      if (m.parts && VP) { // 이어진 칸은 한 번에
+        for (let i = 0; i < m.parts.length; ) {
+          if (!seen(VP, m.parts[i], flip)) { i++; continue; }
+          const off = m.parts[i].off;
+          let n = 0;
+          while (i < m.parts.length && seen(VP, m.parts[i], flip)) n += m.parts[i++].n;
+          gl.drawElementsInstanced(gl.TRIANGLES, n, gl.UNSIGNED_INT, off * 4, m.k);
+        }
+        continue;
+      }
       gl.drawElementsInstanced(gl.TRIANGLES, m.n, gl.UNSIGNED_INT, 0, m.k);
     }
   }
@@ -304,7 +337,7 @@ const R = (() => {
     gl.uniform3fv(u.uEye, cam.eye);
     gl.uniform3fv(u.uKeyDir, KEY);
     gl.uniformMatrix4fv(u.uLightVP, false, LVP);
-    gl.uniform1f(u.uTime, time), gl.uniform1f(u.uNight, night), gl.uniform1f(u.uGlow, glow);
+    gl.uniform1f(u.uTime, time), gl.uniform1f(u.uNight, night), gl.uniform1f(u.uGlow, glow), gl.uniform1f(u.uSide, state.side ?? 1);
     gl.uniform1f(u.uShadowPx, 1 / 2048);
     bind(3, T.shadow);
     gl.uniform1i(u.uShadow, 3);
@@ -359,7 +392,7 @@ const R = (() => {
     gl.uniformMatrix4fv(prog.depth.u.uVP, false, LVP);
     gl.uniform1f(prog.depth.u.uTime, time);
     gl.uniform1f(prog.depth.u.uMirror, 0);
-    drawMeshes(all);
+    drawMeshes(all, LVP);
     drawHeroes(prog.heroD, LVP, 0);
     gl.disable(gl.POLYGON_OFFSET_FILL);
     // 바닥에 비친 모습
@@ -373,7 +406,7 @@ const R = (() => {
     common(pc, time, LVP);
     gl.uniformMatrix4fv(pc.u.uVP, false, cam.VP);
     gl.uniform1f(pc.u.uMirror, 1);
-    drawMeshes(all);
+    drawMeshes(all, cam.VP, true);
     if (boneK) gl.useProgram(prog.hero), common(prog.hero, time, LVP), drawHeroes(prog.hero, cam.VP, 1);
     bind(2, T.refl);
     gl.generateMipmap(gl.TEXTURE_2D);
@@ -401,7 +434,7 @@ const R = (() => {
     gl.bindVertexArray(floor.vao);
     gl.drawArrays(gl.TRIANGLES, 0, floor.n);
     gl.useProgram(pc);
-    drawMeshes(['env']);
+    drawMeshes(['env'], cam.VP);
     const bk = prog.back;
     gl.useProgram(bk);
     gl.uniformMatrix4fv(bk.u.uVP, false, cam.VP);

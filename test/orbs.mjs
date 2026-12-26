@@ -30,7 +30,7 @@ S0: {
   { const q = stage(4); q.give(q.a, 'shade'); q.a.shadeT = 0; q.e.x = 1.6; q.e.z = 3; q.e.hp = 900; const g = q.S.units[5]; (g.x = -1), (g.z = 3); q.a.go = q.e; q.run(0.2); const s = q.saw('shade')[0], h = q.saw('hit').find((e) => e.crit); ok('그림자 밟기: 가장 약한 적의 등 뒤에서 치명타', s && s.x > 1.6 && h && h.id === q.e.id, h && h.d); }
   { const q = stage(); q.give(q.a, 'rush'); const m = q.foe(-2.6, 0.6); m.hp = 5; q.e.x = 9; const v = q.S.speed(q.a); q.a.go = m; q.run(0.2); q.a.go = null; q.run(0.1); ok('처치 가속: 이동과 공격이 빨라진다', q.S.speed(q.a) > v * 1.2 && q.S.pace(q.a) > 1.25); q.run(3.1); ok('처치 가속: 3초 뒤 끝난다', q.S.pace(q.a) === 1); }
   { const q = stage(); q.give(q.a, 'ghost'); q.a.walk = [1, 0]; q.run(0.9); ok('유령 질주: 뚫고 지나가며 느리게 한다', q.a.x > q.e.x - 0.2 && q.e.slowK > 0.2, q.e.slowK); }
-  { const q = stage(); q.give(q.a, 'leap'); q.a.hp = HP / 2; q.e.go = q.a; q.run(0.2); q.e.go = null; q.run(0.8); ok('이탈 도약: 아군 타워 쪽으로 크게 물러난다', q.a.alive && q.a.x < -11 && q.saw('hop').length === 1, q.a.x.toFixed(1)); }
+  { const q = stage(); q.give(q.a, 'leap'); q.a.hp = HP * 0.37; q.e.go = q.a; q.run(0.2); q.e.go = null; q.run(0.8); ok('이탈 도약: 아군 타워 쪽으로 크게 물러난다', q.a.alive && q.a.x < -11 && q.saw('hop').length === 1, q.a.x.toFixed(1)); }
   { const q = stage(), v = V('thorn'); q.give(q.a, 'thorn'); q.e.go = q.a; q.run(0.3); ok('철갑 가시: 덜 다치고 되돌려 준다', near(q.a.max - q.a.hp, HIT * (1 - v.k)) && near(q.e.max - q.e.hp, HIT * v.r), `${(q.a.max - q.a.hp).toFixed(0)} / ${(q.e.max - q.e.hp).toFixed(0)}`); }
   { const q = stage(); q.give(q.a, 'drain'); q.a.hp = 1000; q.a.go = q.e; q.run(0.3); ok('흡혈 낫: 준 피해만큼 되찾는다', near(q.a.hp - 1000, HIT * V('drain').k), (q.a.hp - 1000).toFixed(0)); }
   { const q = stage(); q.give(q.a, 'ward'); q.run(4.5); const none = q.a.shield; q.run(1); ok('수호 방벽: 5초 쉬면 20% 보호막', none === 0 && near(q.a.shield, HP * 0.2), q.a.shield); }
@@ -47,10 +47,15 @@ S0: {
 // ------------------------------------------------ 공격: 겨눈 쪽으로만 나가고, 탄창이 있다
 {
   const q = stage(3); q.a.x = -10; q.e.x = -5; q.S.attack(q.a, Math.PI / 2); q.run(0.8); const hit = q.e.hp < q.e.max; q.e.hp = q.e.max; q.S.attack(q.a, 0); q.run(0.8); ok('겨눈 쪽으로만 나간다: 맞히면 다치고 빗나가면 멀쩡하다', hit && q.e.hp === q.e.max);
-  const w = stage(1), n = [0, 1, 2, 3].map(() => { const r = w.S.attack(w.a, 0); w.run(KINDS[1].gap + 0.02); return r; }); ok('탄창: 세 번 잇달아 때리면 네 번째는 기다린다', n.join() === 'true,true,true,false', n.join()); w.run(KINDS[1].load * 3); ok('탄창: 다시 찬다', w.a.ammo === RULE.AMMO); ok('허공에도 때릴 수 있다', w.saw('slash').length === 3);
+  const w = stage(1), n = Array.from({ length: RULE.AMMO + 1 }, () => { const r = w.S.attack(w.a, 0); w.run(KINDS[1].gap + 0.02), (w.a.ammo = Math.floor(w.a.ammo)); return r; }); ok('탄창: 다섯 번 잇달아 때리면 여섯 번째는 기다린다', RULE.AMMO === 5 && n.join() === 'true,true,true,true,true,false', n.join()); w.run(KINDS[1].load * RULE.AMMO); ok('탄창: 다시 찬다', w.a.ammo === RULE.AMMO); ok('허공에도 때릴 수 있다', w.saw('slash').length === RULE.AMMO);
 }
 {
   const q = stage(1); q.S.side[0].sel = 1; q.S.bot[0] = false; const n = () => q.saw('slash').length, a0 = q.a.ammo; q.act({ t: 'aim', a: Math.PI / 2 }); q.run(1.1); ok('클릭 한 번에 탄 하나만 쓴다', n() === 1, `${n()}번`); for (let i = 0; i < 2; i++) q.act({ t: 'aim', a: 0 }), q.run(0.2); q.run(0.6); ok('잇달아 누르면 누른 만큼만 나간다', n() === 3, `${n()}번`); const full = q.a.ammo; q.run(KINDS[1].load * 3 + 0.5); ok('손을 떼면 다시 차고 저절로 쏘지 않는다', full < a0 && q.a.ammo === RULE.AMMO && n() === 3);
+}
+// ------------------------------------------------ 회복과 점멸
+{
+  const q = stage(1), s = q.S.side[0]; s.sel = 1; q.S.bot[0] = false; q.a.x = -5; q.a.z = 14; q.a.hp = q.a.max * 0.4; q.act({ t: 'spell', i: SPELL.heal }); ok('회복: 체력의 25%를 바로 되찾는다', Math.abs(q.a.hp / q.a.max - 0.65) < 0.02, (q.a.hp / q.a.max).toFixed(2)); const hp = q.a.hp; q.act({ t: 'spell', i: SPELL.heal }); ok('회복: 재사용을 기다려야 한다', q.a.hp === hp && s.spell[SPELL.heal] > 120);
+  const x = q.a.x; q.act({ t: 'spell', i: SPELL.flash, x: x + 20, z: 14 }); ok('점멸: 겨눈 쪽으로 정해진 거리만 옮겨 간다', q.a.x - x > 3 && q.a.x - x < 5, (q.a.x - x).toFixed(1));
 }
 // ------------------------------------------------ 엄폐물
 {
@@ -111,7 +116,7 @@ S0: {
   q.act({ t: 'soul', i: 2 }); ok('고른 유닛으로 옮겨 간다', s.sel === 2 && near(s.soulT, RULE.SWAP, 0.1)); q.run(1); ok('한 번 옮기면 오래 기다려야 한다', !!q.act({ t: 'soul', i: 3 }) && s.sel === 2); q.run(RULE.SWAP); ok(`${RULE.SWAP}초 뒤 다시 옮긴다`, !q.act({ t: 'soul', i: 3 }) && s.sel === 3); q.run(1);
   const left = s.soulT; S.hurt(S.units[3], 1e6, null, 'tower'); q.act({ t: 'soul', i: 1 }); ok('깃든 유닛이 쓰러지면 기다리지 않고 고른다', s.sel === 1 && near(s.soulT, left, 0.1)); q.run(1); q.act({ t: 'soul', i: 3 }); ok('쓰러진 유닛으로는 옮기지 못한다', s.sel === 1);
   S.units.slice(0, 5).forEach((u, i) => ((u.x = -20 - i * 6), (u.z = 0))); S.hurt(S.units[1], 1e6, null, 'tower'); q.run(RULE.LOST - 0.5); const wait = s.sel; q.run(1); ok(`${RULE.LOST}초 안에 고르지 않으면 가장 가까운 유닛으로 간다`, wait === 1 && (s.sel === 0 || s.sel === 2), s.sel);
-  q.run(1); ok('집합: 살아 있는 아군이 모두 부름을 받는다', !q.act({ t: 'spell', i: 0 }) && s.rally > 0 && q.saw('rally')[0].ids.length === S.units.filter((u) => u.p === 0 && u.alive).length - 1); ok('집합: 상대에게는 알리지 않는다', q.saw('rally')[0].only === 0); ok('집합: 재사용 대기 시간이 길다', !!q.act({ t: 'spell', i: 0 }) && s.spell[0] > 350, s.spell[0].toFixed(0));
+  q.run(1); ok('집합: 살아 있는 아군이 모두 부름을 받는다', !q.act({ t: 'spell', i: SPELL.rally }) && s.rally > 0 && q.saw('rally')[0].ids.length === S.units.filter((u) => u.p === 0 && u.alive).length - 1); ok('집합: 상대에게는 알리지 않는다', q.saw('rally')[0].only === 0); ok('집합: 재사용 대기 시간이 길다', !!q.act({ t: 'spell', i: SPELL.rally }) && s.spell[SPELL.rally] > 350, s.spell[SPELL.rally].toFixed(0));
 }
 // ------------------------------------------------ 타워
 {
@@ -134,7 +139,7 @@ S0: {
 {
   const set = (v) => SPANS.map(() => v), cross = (t) => { const q = stage(); q.S.g.set(set(0)); if (t) q.give(q.a, t); Object.assign(q.a, { x: -23.5, z: 0 }); q.a.walk = [1, 0]; q.run(3.2); return q; };
   ok('갈라진 틈은 건널 수 없다', cross().a.x < -21, cross().a.x.toFixed(1)); const g = cross('ghost'); ok('유령 질주는 틈을 건넌다', g.a.x > -17.4 && g.a.alive, g.a.x.toFixed(1));
-  { const q = stage(); q.S.g.set(set(0)); q.give(q.a, 'leap'); q.a.hp = HP / 2; q.a.x = -16.4; q.a.z = 0; q.e.x = -14.8; q.e.z = 0; q.e.go = q.a; q.run(0.2); q.e.go = null; q.run(0.8); ok('이탈 도약은 틈을 건넌다', q.a.alive && q.a.x < -22, q.a.x.toFixed(1)); }
+  { const q = stage(); q.S.g.set(set(0)); q.give(q.a, 'leap'); q.a.hp = HP * 0.37; q.a.x = -16.4; q.a.z = 0; q.e.x = -14.8; q.e.z = 0; q.e.go = q.a; q.run(0.2); q.e.go = null; q.run(0.8); ok('이탈 도약은 틈을 건넌다', q.a.alive && q.a.x < -22, q.a.x.toFixed(1)); }
   { const q = stage(4); q.S.g.set(set(0)); q.give(q.a, 'shade'); q.a.shadeT = 0; q.a.x = -22.6; q.a.z = 0; q.e.x = -16.6; q.e.z = 0; q.a.go = q.e; q.run(0.2); ok('그림자 밟기는 틈을 건넌다', q.a.x > -17.5, q.a.x.toFixed(1)); }
   { const q = stage(), S = q.S; q.a.x = -20; q.a.z = 0; S.g.set(set(1)); S.landAt = S.age + 5; S.nextOpen = null; q.run(0.05); const n = S.nextOpen; ok('움직이기 5초 전에 땅이 떨린다', n && q.saw('tremble').length === 1); n[6] = 0; S.g.set(S.g.open, S.g.open.map((v, i) => (v && n[i] ? 1 : 0))); q.run(5); ok('갈라지는 땅 위에 있으면 떨어진다', !q.a.alive && q.saw('shift').length === 1 && q.saw('die')[0].fall === 1); const gap = S.landAt - S.age; ok('대륙은 75~100초마다 움직인다', gap > 74 && gap <= 100, gap.toFixed(0)); }
   let o = new Ground().open, cut = 0; for (let i = 0; i < 400; i++) { const n = nextSpans(o, rng), G = new Ground(n); if (ISLES.some((s) => !G.linked({ x: s.x - s.r * 0.6, z: s.z }, { x: -60, z: 1 }))) cut++; o = n; } ok('대륙이 움직여도 모든 섬이 이어진다', !cut, '400번');

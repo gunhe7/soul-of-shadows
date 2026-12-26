@@ -17,8 +17,8 @@ for (let g = 0; g < games; g++) {
       const ev = sim.drain();
       for (const e of ev[0]) {
         if (e.k === 'hit') { const u = sim.units[e.by]; if (u) add(dmg, KINDS[u.k].name, e.d); add(by, e.kind, e.d); }
-        if (e.k === 'hit' && e.id < 10 && e.by >= 0) { const q = duel[e.id]; if (!q || sim.age - q.at > 4) duel[e.id] = { t0: sim.age, at: sim.age, n: 1, by: new Set([e.by]) }; else (q.at = sim.age), q.n++, q.by.add(e.by); }
-        if (e.k === 'die' && duel[e.id]) { const q = duel[e.id]; if (e.by >= 0) ttk.push([sim.age - q.t0, q.by.size]), blows.push(q.n); delete duel[e.id]; }
+        if (e.k === 'hit' && e.id < 10 && e.by >= 0) { const q = duel[e.id]; if (!q || sim.age - q.at > 4) duel[e.id] = { t0: sim.age, at: sim.age, n: 1, by: new Set([e.by]), hp: (sim.units[e.id].hp + e.d) / sim.units[e.id].max }; else (q.at = sim.age), q.n++, q.by.add(e.by); }
+        if (e.k === 'die' && duel[e.id]) { const q = duel[e.id]; if (e.by >= 0) ttk.push([sim.age - q.t0, q.by.size, q.hp, q.n]), blows.push(q.n); delete duel[e.id]; }
         if (e.k === 'cast') add(casts, KINDS[e.id % 5].name + ' ' + e.s.toUpperCase());
         if (e.k === 'back') backs++;
         if (e.k === 'slash' && e.far) shots++;
@@ -90,7 +90,7 @@ console.log(`장착: ${Object.entries(use).sort((a, b) => b[1] - a[1]).map(([k, 
 console.log(`이긴 쪽 장착 - 진 쪽 장착: ${Object.entries(gains).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${ORBS[k].name} ${v}`).join(', ')}`);
 console.log(`다리 바뀜 ${(shifts / games).toFixed(1)}번, 떨어진 유닛 ${(drops / games).toFixed(1)} 미니언 ${(mdrops / games).toFixed(1)}, 본진과 끊긴 시간 ${((cut[1] / (cut[0] + cut[1])) * 100).toFixed(0)}%, 원판 ${JSON.stringify(fates)}`);
 console.log(`레벨 ${Object.entries(lvAt).map(([k, a]) => `${k}분 ${avg(a).toFixed(1)}`).join(', ')}, 가장 많이 챙긴 유닛 ${avg(soulLv).toFixed(1)} 가장 적게 챙긴 유닛 ${avg(restLv).toFixed(1)}, 집합 ${(calls / n).toFixed(1)}번(8초 뒤 곁에 있는 유닛 ${((100 * came) / (could || 1)).toFixed(0)}%), 귀환 ${(backs / games).toFixed(0)}번, 첫 타워를 부순 쪽이 이김 ${turnout.length}판 중 ${turnout.filter((p, i) => p !== winners[i]).length}`);
-{ const mid = (a) => a.sort((x, y) => x - y)[Math.floor(a.length / 2)] ?? 0, solo = ttk.filter((q) => q[1] === 1).map((q) => q[0]), many = ttk.filter((q) => q[1] > 1).map((q) => q[0]); console.log(`교전: 첫 대에서 쓰러질 때까지 가운데값 혼자 ${mid(solo).toFixed(1)}초(${solo.length}번), 여럿이 ${mid(many).toFixed(1)}초(${many.length}번), 맞은 횟수 ${mid(blows)}`); }
+{ const mid = (a) => a.sort((x, y) => x - y)[Math.floor(a.length / 2)] ?? 0, solo = ttk.filter((q) => q[1] === 1).map((q) => q[0]), many = ttk.filter((q) => q[1] > 1).map((q) => q[0]); console.log(`교전: 첫 대에서 쓰러질 때까지 가운데값 혼자 ${mid(solo).toFixed(1)}초(${solo.length}번), 여럿이 ${mid(many).toFixed(1)}초(${many.length}번), 맞은 횟수 ${mid(blows)}`); const full = ttk.filter((q) => q[2] > 0.85); console.log(`교전: 성한 몸으로 시작하면 혼자 ${mid(full.filter((q) => q[1] === 1).map((q) => q[0])).toFixed(1)}초(${full.filter((q) => q[1] === 1).length}번), 여럿이 ${mid(full.filter((q) => q[1] > 1).map((q) => q[0])).toFixed(1)}초(${full.filter((q) => q[1] > 1).length}번), 맞은 횟수 ${mid(full.map((q) => q[3]))}`); }
 console.log(`균열 ${JSON.stringify(rifts)}, 균열을 더 많이 차지한 쪽이 이김 ${boonWin[0]} 짐 ${boonWin[1]}`);
 console.log(`스킬: ${Object.entries(casts).map(([k, v]) => `${k} ${(v / games).toFixed(0)}`).sort().join(', ')}`);
 console.log(`거절 ${JSON.stringify(no)}, 미니언 가장 많을 때 ${most}, 화면 자료 ${(bytes / views / 1024).toFixed(1)}KB, 1초 계산에 ${((cost / games) * 1000).toFixed(1)}ms`);

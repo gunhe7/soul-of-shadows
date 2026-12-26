@@ -14,7 +14,7 @@ const setHtml = (n, t) => n._h !== t && ((n._h = t), (n.innerHTML = t));
 const setCls = (n, t) => n._c !== t && (n.className = n._c = t);
 const setVar = (n, k, v) => { const c = (n._v ||= {}); if (c[k] !== v) (c[k] = v), n.style.setProperty(k, v); };
 /** 3D 로 구운 그림 묶음(assets/ui/icons.webp)에서 i 번째 그림 */
-const ICON = { rally: 10, recall: 11, coin: 12, soul: 13, wheel: 14, rift: 15, boon: 16 }, ICON_COLS = 5, ICON_ROWS = 4; // boon 부터 네 칸이 균열의 강화
+const ICON = { rally: 10, recall: 11, coin: 12, soul: 13, wheel: 14, rift: 15, boon: 16, flash: 20, heal: 21 }, ICON_COLS = 5; // boon 부터 네 칸이 균열의 강화
 const iconAt = (i) => `--ic:${i % ICON_COLS};--ir:${Math.floor(i / ICON_COLS)}`;
 const skillIcon = (k, s) => k * 2 + s;
 
@@ -59,11 +59,11 @@ const HUD = (() => {
     // 조작판. 자리는 tools/ui/parts.js 의 그림과 짝을 이룬다
     C.innerHTML = `<i class="bust" id="c-bust" style="${at(17, 15, 62, 62)}"></i>
 <b id="c-dead" style="${at(17, 15, 62, 62)}"></b>
-<div class="gauge hp" id="c-hp" style="${at(104, 68, 214, 11)}"><i></i><u></u></div><div class="gauge xp" id="c-xp" style="${at(104, 82, 214, 2.5)}"><i></i></div>
+<div class="gauge hp" id="c-hp" style="${at(104, 68, 298, 11)}"><i></i><u></u></div><div class="gauge xp" id="c-xp" style="${at(104, 82, 298, 2.5)}"><i></i></div>
 <i class="art" id="c-art"></i>
-<b id="c-hpt" style="${at(104, 68, 214, 11)}"></b><b id="c-lv" style="${at(66, 62, 24, 24)}"></b>
+<b id="c-hpt" style="${at(104, 68, 298, 11)}"></b><b id="c-lv" style="${at(66, 62, 24, 24)}"></b>
 <div id="c-orbs"></div>
-<button id="c-shop" style="${at(338, 52, 118, 31)}"><i class="icon" style="${iconAt(ICON.coin)}"></i><b></b><span>상점</span><kbd>P</kbd></button>`;
+<button id="c-shop" style="${at(422, 52, 118, 31)}"><i class="icon" style="${iconAt(ICON.coin)}"></i><b></b><span>상점</span><kbd>P</kbd></button>`;
     skills = SKILL_KEYS.map((k, s) => {
       const b = el('button', 'skill', `<i class="icon"></i><i class="sweep"></i><b class="cd"></b><kbd>${k.toUpperCase()}</kbd><span class="pips"></span>`);
       b.style.cssText = s ? at(162, 10, 52, 52) : at(104, 12, 48, 48);
@@ -73,16 +73,16 @@ const HUD = (() => {
     });
     spells = SPELLS.map((S, i) => {
       const b = el('button', 'skill small', `<i class="icon" style="${iconAt(ICON[S.id])}"></i><i class="sweep"></i><b class="cd"></b><kbd>${S.key}</kbd>`);
-      b.style.cssText = at(224, 12, 48, 48);
+      b.style.cssText = at(224 + i * 47, 15, 42, 42);
       b.onclick = () => App.spell(i), hover(b, () => `<h4>${S.name}<kbd>${S.key}</kbd></h4><small>영혼의 주문 · 재사용 ${S.cd >= 180 ? `${S.cd / 60}분` : `${S.cd}초`}</small><p>${S.text}</p>`);
       C.append(b);
       return b;
     });
     const rec = el('button', 'skill round', `<i class="icon" style="${iconAt(ICON.recall)}"></i><i class="sweep"></i><kbd>B</kbd>`);
-    (rec.id = 'c-recall'), (rec.style.cssText = at(282, 18, 36, 36)), (rec.onclick = () => send({ t: 'recall' }));
+    (rec.id = 'c-recall'), (rec.style.cssText = at(367, 18, 36, 36)), (rec.onclick = () => send({ t: 'recall' }));
     hover(rec, () => `<h4>귀환<kbd>B</kbd></h4><small>${RULE.RECALL}초</small><p>움직이지 않고 기다리면 집으로 돌아갑니다. 맞거나 움직이면 끊깁니다.</p>`);
     C.append(rec);
-    $('#c-orbs').append(...[0, 1, 2].map((i) => { const n = el('span'); n.style.cssText = at(340 + i * 42, 12, 32, 32); return n; }));
+    $('#c-orbs').append(...[0, 1, 2].map((i) => { const n = el('span'); n.style.cssText = at(424 + i * 42, 12, 32, 32); return n; }));
     $('#c-shop').onclick = () => shop();
     for (const q of ['#b0', '#b1']) $(q).append(...BOONS.map((B, i) => { const n = el('span', 'boon', `<i class="icon ${B.id}" style="${iconAt(ICON.boon + i)}"></i><b></b>`); hover(n, () => `<h4>${B.name}</h4><p>${B.text}</p>`); return n; }));
     // 점수판의 타워 여섯: 본진, 쌍둥이, 길의 타워 차례. 오른쪽은 거울처럼 놓인다
@@ -217,9 +217,8 @@ const HUD = (() => {
 
   function start(p, names, sender) {
     (me = p), (send = sender);
-    document.body.classList.toggle('p2', p === 1);
     ($('#n0').textContent = names[p]), ($('#n1').textContent = names[1 - p]);
-    $('#allies').classList.toggle('red', p === 1), $('#foes').classList.toggle('red', p === 0), $('#c-bust').classList.toggle('red', p === 1), $('#fit').classList.toggle('red', p === 1);
+    $('#foes').classList.add('red'), (base = null); // 내 편은 언제나 파랑, 상대는 언제나 빨강
     allies.forEach((b, k) => setVar($('.bust', b), '--k', k)), foes.forEach((b, k) => setVar($('.bust', b), '--k', k));
     [...$('#fit').children].forEach((b, k) => setVar($('.bust', b), '--k', k));
     $('#hud').hidden = false;
@@ -247,7 +246,7 @@ const HUD = (() => {
         q.beginPath();
         for (let j = 0; j < 72; j++) { const a = (j * TAU) / 72, d = coast(n, a); q.lineTo(X(s.x + Math.sin(a) * d), Y(s.z + Math.cos(a) * d)); }
         q.closePath(), (q.fillStyle = '#26364f'), q.fill(), (q.strokeStyle = '#0a0618'), (q.lineWidth = 1.6 * r), q.stroke();
-        disc(q, s.x, s.z, s.r * k), (q.fillStyle = s.kind === 'spring' ? (s.p ? '#9a2c44' : '#2f45b8') : s.kind === 'home' ? (s.p ? '#60182a' : '#1a2468') : '#33205c'), q.fill(), (q.strokeStyle = '#c99a4a'), (q.lineWidth = 1.1 * r), q.stroke();
+        disc(q, s.x, s.z, s.r * k), (q.fillStyle = s.kind === 'spring' ? (s.p !== me ? '#9a2c44' : '#2f45b8') : s.kind === 'home' ? (s.p !== me ? '#60182a' : '#1a2468') : '#33205c'), q.fill(), (q.strokeStyle = '#c99a4a'), (q.lineWidth = 1.1 * r), q.stroke();
       });
       for (const b of BUSHES) disc(q, b.x, b.z, b.r * k), (q.fillStyle = 'rgba(66,70,210,.6)'), q.fill();
       q.fillStyle = '#a793cf'; // 엄폐물
@@ -278,7 +277,7 @@ const HUD = (() => {
       for (let i = 0; i < 16; i++) { const a = (i * TAU) / 16, d = i % 2 ? R1 * 0.36 : i % 4 ? R1 * 0.68 : R1 * 1.15; g.lineTo(x + Math.sin(a) * d, y - Math.cos(a) * d); }
       g.closePath(), (g.fillStyle = rs === 1 ? '#e6bcff' : '#c07bff'), g.fill(), (g.strokeStyle = '#1a0730'), (g.lineWidth = r), g.stroke();
     }
-    const col = ['#7ea6ff', '#ff6a56'];
+    const col = me ? ['#ff6a56', '#7ea6ff'] : ['#7ea6ff', '#ff6a56'], deep = me ? ['#e01022', '#1246ff'] : ['#1246ff', '#e01022']; // 유닛은 미니언과 헷갈리지 않게 더 진한 색
     const all = v.ph !== 'fight';
     for (let i = 0; i < (v.mm || []).length; i += 3) {
       const [x, z, f] = v.mm.slice(i, i + 3), R0 = (f & 2 ? 2.5 : f & 4 ? 2.1 : 1.5) * r;
@@ -294,9 +293,10 @@ const HUD = (() => {
     const cam = View.cam(), hw = cam.dist * 0.46;
     (g.strokeStyle = 'rgba(255,243,210,.6)'), (g.lineWidth = r), g.strokeRect(X(cam.x - hw), Y(cam.z - hw * 0.62), hw * 2 * k, hw * 1.2 * k);
     for (const q of v.u) {
-      if (!q.alive || q.hid || (!all && !View.inView(q.x, q.z))) continue;
-      const sel = q.p === me && v.me.sel === q.slot, R0 = (sel ? 5 : 3.8) * r;
-      disc(g, q.x, q.z, R0), (g.fillStyle = sel ? '#ffd76a' : col[q.p]), g.fill(), (g.strokeStyle = 'rgba(8,4,18,.9)'), (g.lineWidth = r), g.stroke();
+      if (!q.alive || q.hid || (q.p !== me && !all && !View.inView(q.x, q.z))) continue; // 아군은 화면 밖에 있어도 보인다
+      const sel = q.p === me && v.me.sel === q.slot, R0 = (sel ? 5 : 4.6) * r;
+      disc(g, q.x, q.z, R0 + 1.1 * r), (g.fillStyle = 'rgba(6,3,16,.95)'), g.fill();
+      disc(g, q.x, q.z, R0), (g.fillStyle = sel ? '#ffd76a' : deep[q.p]), g.fill(), (g.strokeStyle = sel ? 'rgba(8,4,18,.9)' : '#ffffff'), (g.lineWidth = (sel ? 1 : 1.3) * r), g.stroke();
       if (sel) disc(g, q.x, q.z, R0 + 2.2 * r), (g.strokeStyle = '#ffe9b8'), (g.lineWidth = 1.5 * r), g.stroke();
     }
   }
@@ -340,7 +340,7 @@ const HUD = (() => {
     if (on && V) drawBoard(V);
   }
   function drawBoard(v) {
-    const side = (p) => `<table class="${p ? 'red' : 'blue'}"><thead><tr><th colspan="2">${esc(v.names[p])}</th><th>레벨</th><th>처치 / 죽음 / 도움</th><th>막타</th><th>구슬</th></tr></thead><tbody>${v.u.slice(p * RULE.TEAM, p * RULE.TEAM + RULE.TEAM).map((q) => `<tr class="${q.alive ? '' : 'dead'}${p === me && v.me.sel === q.slot ? ' sel' : ''}"><td><i class="bust${p ? ' red' : ''}" style="--k:${q.slot}"></i></td><td>${KINDS[q.slot].name}${q.alive ? '' : `<small>${Math.ceil(q.down)}초</small>`}</td><td>${q.lv}</td><td>${q.kda.join(' / ')}</td><td>${q.cs}</td><td class="orbs">${q.o.map((o) => orbHtml(...o)).join('')}</td></tr>`).join('')}</tbody></table>`;
+    const side = (p) => `<table class="${p !== me ? 'red' : 'blue'}"><thead><tr><th colspan="2">${esc(v.names[p])}</th><th>레벨</th><th>처치 / 죽음 / 도움</th><th>막타</th><th>구슬</th></tr></thead><tbody>${v.u.slice(p * RULE.TEAM, p * RULE.TEAM + RULE.TEAM).map((q) => `<tr class="${q.alive ? '' : 'dead'}${p === me && v.me.sel === q.slot ? ' sel' : ''}"><td><i class="bust${p !== me ? ' red' : ''}" style="--k:${q.slot}"></i></td><td>${KINDS[q.slot].name}${q.alive ? '' : `<small>${Math.ceil(q.down)}초</small>`}</td><td>${q.lv}</td><td>${q.kda.join(' / ')}</td><td>${q.cs}</td><td class="orbs">${q.o.map((o) => orbHtml(...o)).join('')}</td></tr>`).join('')}</tbody></table>`;
     setHtml($('#board .body'), side(me) + side(1 - me));
   }
 
@@ -374,7 +374,7 @@ const HUD = (() => {
     for (const n of [0, 1]) forts[n].forEach((f, j) => {
       const p = n ? 1 - me : me, i = FORTS[p][j], t = TOWERS[i], [hp, max] = v.b[i];
       if (hp < f.hp) f.t = 1.2; // 맞고 있는 타워는 깜박인다
-      (f.hp = hp), (f.t = Math.max(0, f.t - dt)), setCls(f.b, `fort${p ? ' red' : ''}${t.core ? ' core' : t.twin ? ' twin' : ''}${hp <= 0 ? ' x' : f.t > 0 ? ' hit' : ''}`), setVar(f.b, '--h', `${Math.ceil((hp / max) * 50) * 2}%`);
+      (f.hp = hp), (f.t = Math.max(0, f.t - dt)), setCls(f.b, `fort${n ? ' red' : ''}${t.core ? ' core' : t.twin ? ' twin' : ''}${hp <= 0 ? ' x' : f.t > 0 ? ' hit' : ''}`), setVar(f.b, '--h', `${Math.ceil((hp / max) * 50) * 2}%`);
     });
     setText($('#k0'), String(v.kills[me])), setText($('#k1'), String(v.kills[1 - me]));
     // 시계
@@ -431,7 +431,7 @@ const HUD = (() => {
   }
 
   // ------------------------------------------------ 소식
-  const who = (id) => `<b class="${Math.floor(id / RULE.TEAM) ? 'r' : 'b'}">${KINDS[id % RULE.TEAM].name}</b>`;
+  const who = (id) => `<b class="${Math.floor(id / RULE.TEAM) !== me ? 'r' : 'b'}">${KINDS[id % RULE.TEAM].name}</b>`;
   function line(html) {
     const n = el('li', '', html);
     $('#feed').prepend(n), feed.unshift({ n, t: 7 });
@@ -441,7 +441,7 @@ const HUD = (() => {
     if (e.k === 'die') line(e.fall ? `${who(e.id)} 갈라진 틈으로 추락` : e.void ? `<b>균열의 몬스터</b> <i>⚔</i> ${who(e.id)}` : e.by >= 0 ? `${who(e.by)} <i>⚔</i> ${who(e.id)}` : `${who(e.id)} 쓰러짐`);
     else if (e.k === 'fall') {
       const own = e.p === me;
-      line(`<b class="${e.p ? 'r' : 'b'}">${e.core ? '본진' : e.twin ? '쌍둥이' : LANE_NAMES[e.lane]} 타워</b> 무너짐`);
+      line(`<b class="${e.p !== me ? 'r' : 'b'}">${e.core ? '본진' : e.twin ? '쌍둥이' : LANE_NAMES[e.lane]} 타워</b> 무너짐`);
       if (!e.core) {
         const rest = TOWERS.filter((t, i) => t.p === e.p && !t.core && !!t.twin === !!e.twin && i !== e.id - 10 && V?.b[i][0] > 0).length, whose = own ? '우리' : '상대의';
         news(own ? '타워를 잃었습니다' : '타워를 부쉈습니다', e.twin ? (rest ? `${whose} 쌍둥이 타워가 하나 남았습니다` : `${whose} 본진 타워가 열렸습니다`) : rest === 2 ? `${whose} 쌍둥이 타워가 열렸습니다` : `${whose} 바깥 타워가 ${rest ? '하나 남았습니다' : '모두 무너졌습니다'}`, own ? '#ff8a72' : '#ffe2a0');
@@ -486,20 +486,25 @@ const HUD = (() => {
     $('#hint').classList.add('on');
     hintT = s;
   }
-  function banner(title, text, { lose = false, acts = [], stat = null } = {}) {
+  function banner(title, text, { lose = false, big = false, acts = [], stat = null, extra = null } = {}) {
     const b = $('#banner');
     shop(false), board(false);
-    (b.className = lose ? 'lose' : ''), (b.hidden = false);
+    (b.className = [lose ? 'lose' : 'victor', big && 'big'].filter(Boolean).join(' ')), (b.hidden = false);
     ($('h1', b).textContent = title), ($('p', b).textContent = text);
     const rows = stat && [['쓰러뜨린 유닛', 'kills'], ['부순 타워', 'tow'], ['마지막으로 때린 미니언', 'last'], ['모은 금화', 'gold'], ['뽑은 구슬', 'drawn']];
     $('.stat', b).innerHTML = rows ? rows.map(([n, k]) => `<b>${Math.round(stat[me][k])}</b><span>${n}</span><b>${Math.round(stat[1 - me][k])}</b>`).join('') : '';
+    $('.rr', b)?.remove(), extra && $('.fate', b).prepend(extra);
     $('.acts', b).replaceChildren(...acts.map(([name, f, cls]) => Object.assign(el('button', `btn ${cls || 'stone'}`, name), { onclick: f })));
   }
   return {
     build, start, fresh, draw, hear, toast, hint, news, banner, shop, board, mapSize, equip: (i) => equip(i),
     get shopping() { return !$('#shop').hidden; },
-    hideBanner: () => ($('#banner').hidden = true),
-    hide() { Cards.stop(); for (const q of ['#hud', '#banner', '#prep', '#count', '#shop', '#board', '#tip']) $(q).hidden = true; (tip = null), $('#hint').classList.remove('on'); },
+    /** 마지막 장면: 정보를 모두 걷고 위아래를 가린다 */
+    curtain: (win) => (shop(false), board(false), document.body.classList.add('fin', win ? 'won' : 'lost')),
+    veil() { const q = $('#veil'); (q.className = ''), void q.offsetWidth, (q.className = 'on'); },
+    hideBanner: () => (($('#banner').hidden = true), document.body.classList.remove('fin', 'won', 'lost'), ($('#veil').className = '')),
+    hide() {
+      document.body.classList.remove('fin', 'won', 'lost'), ($('#veil').className = ''); Cards.stop(); for (const q of ['#hud', '#banner', '#prep', '#count', '#shop', '#board', '#tip']) $(q).hidden = true; (tip = null), $('#hint').classList.remove('on'); },
   };
 })();
 
@@ -518,9 +523,8 @@ const Prep = (() => {
       (st = { sel, ready: false }), (tell = sender), tell({ sel });
       $('#prepgo').onclick = () => ((st.ready = !st.ready), Sound.click(), draw(), tell({ sel: st.sel, ready: st.ready }));
       $('#prepmore').onclick = () => (Sound.click(), Cards.codex());
-      const red = +document.body.classList.contains('p2');
       $('#roles').replaceChildren(...KINDS.map((K, i) => {
-        const b = Cards.make(`unit:${i}:${red}`);
+        const b = Cards.make(`unit:${i}:0`);
         b.append(el('kbd', '', String(i + 1)));
         b.onclick = () => ((st.sel = i), Sound.select(), draw(), tell({ sel: i }));
         return b;

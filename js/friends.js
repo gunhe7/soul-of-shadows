@@ -1,19 +1,20 @@
 // 친구: 누가 누구의 친구인지는 서버(cloud.js)에 적고, 접속 여부, 지금 하는 일, 대전 신청은 친구끼리 직접 이은 연결(PeerJS)로 주고받는다.
-// SHADOWS 원본(four-shadows/src/friends.js)을 옮겼다. 다른 점: 티어 대신 고른 유닛의 얼굴을 알린다. 접속 표시는 이 게임을 켠 친구끼리만 보인다.
+// SHADOWS 원본(four-shadows/src/friends.js)을 옮겼다. 다른 점: 이 게임의 티어와 고른 유닛을 친구가 직접 알려 온다(서버에 보이는 티어는 SHADOWS 의 것이라 쓰지 않는다). 접속 표시는 이 게임을 켠 친구끼리만 보인다.
 //   - 게임을 켜면 친구 모두에게 한 번씩 연결해 본다. 닿으면 접속 중이다. 나중에 켠 친구는 그쪽에서 나를 찾아온다.
 //   - 이어지면 서로 번호표(n)를 주고, 두 사람만 아는 값으로 계산한 답을 받아 진짜 친구인지 확인한다.
 //   - 모르는 사람의 연결은 '서버를 다시 보라'는 노크로만 여긴다 (새 요청이나 수락을 바로 알 수 있게).
 'use strict';
 const Friends = (() => {
-  const MAX = 50, CARDS = 'friends'; // { me, cards: { uid: { name, tag, k, at } } } 접속하지 않은 친구도 바로 보여 주려고 기억한다
+  const MAX = 50, CARDS = 'friends'; // { me, cards: { uid: { name, tag, k, points, at } } } 접속하지 않은 친구도 바로 보여 주려고 기억한다
   const CARD_MS = 30 * 60000, PING_MS = 5000, DEAD_MS = 17000, KNOCK_GAP = 8000, REDIAL_MS = 120000, RELOAD_MS = 10 * 60000;
   const STATES = ['home', 'queue', 'practice', 'match'];
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const idOf = (uid) => `${Net.PREFIX}u-${uid}`;
   const face = (k) => (Number.isInteger(k) && k >= 0 && k < 5 ? k : -1);
+  const score = (n) => (Number.isFinite(n) ? clamp(Math.round(n), 0, 4000) : null);
   const fail = (type, more) => Object.assign(new Error(type), { type, ...more });
 
-  let hooks = null; // { name(), unit(), state(), onChange(), onAsk(소개들), onAccepted(소개), onMessage(uid, m) }
+  let hooks = null; // { name(), unit(), points(), state(), onChange(), onAsk(소개들), onAccepted(소개), onMessage(uid, m) }
   let me = ''; // 내 계정. 비어 있으면 아직 시작하지 않은 것
   let rows = [], cards = new Map(), trouble = null, loaded = false;
   const lines = new Set(); // 살아 있는 연결 { c, uid, ok, key, nonce, heard, state, turn }
@@ -24,16 +25,16 @@ const Friends = (() => {
   const rowOf = (uid) => rows.find((r) => r.uid === uid);
   const isFriend = (uid) => !!rowOf(uid)?.ok;
   const lineOf = (uid) => [...lines].filter((l) => l.ok && l.uid === uid).at(-1);
-  const blank = { name: '불러오는 중', tag: '', k: -1 };
+  const blank = { name: '불러오는 중', tag: '', k: -1, points: null };
 
-  // ------------------------------------------------ 소개 (이름, 고유 코드, 고른 유닛)
+  // ------------------------------------------------ 소개 (이름, 고유 코드, 고른 유닛, 티어)
   function recall() {
     const kept = Store.get(CARDS, null);
-    cards = new Map(kept?.me === me ? Object.entries(kept.cards).map(([uid, c]) => [uid, { name: Cloud.cleanName(c.name) || '이름 없음', tag: Cloud.cleanTag(c.tag), k: face(c.k), at: Number(c.at) || 0 }]) : []);
+    cards = new Map(kept?.me === me ? Object.entries(kept.cards).map(([uid, c]) => [uid, { name: Cloud.cleanName(c.name) || '이름 없음', tag: Cloud.cleanTag(c.tag), k: face(c.k), points: score(c.points), at: Number(c.at) || 0 }]) : []);
   }
   function remember() {
     for (const uid of cards.keys()) if (!rowOf(uid)) cards.delete(uid);
-    Store.set(CARDS, { me, cards: Object.fromEntries([...cards].map(([uid, { name, tag, k, at }]) => [uid, { name, tag, k, at }])) });
+    Store.set(CARDS, { me, cards: Object.fromEntries([...cards].map(([uid, { name, tag, k, points, at }]) => [uid, { name, tag, k, points, at }])) });
   }
 
   // ------------------------------------------------ 서버의 목록
@@ -48,7 +49,7 @@ const Friends = (() => {
       if (who !== me) return;
       const before = rows;
       rows = [...next.values()];
-      await Promise.all(rows.filter((r) => !(cards.get(r.uid)?.at > Date.now() - CARD_MS) && !lineOf(r.uid)).map((r) => Cloud.playerCard(r.uid).then((c) => cards.set(r.uid, { ...c, k: cards.get(r.uid)?.k ?? -1, at: Date.now() }), () => {})));
+      await Promise.all(rows.filter((r) => !(cards.get(r.uid)?.at > Date.now() - CARD_MS) && !lineOf(r.uid)).map((r) => Cloud.playerCard(r.uid).then((c) => cards.set(r.uid, { ...c, k: cards.get(r.uid)?.k ?? -1, points: cards.get(r.uid)?.points ?? null, at: Date.now() }), () => {})));
       if (who !== me) return;
       trouble = null;
       remember();
@@ -123,7 +124,7 @@ const Friends = (() => {
     if (l.ok) hooks.onChange();
   }
   const tell = (l, m) => l.c.open && l.c.send(m);
-  const hello = () => ({ t: 'card', name: hooks.name(), k: hooks.unit(), tag: Cloud.myTag(), state: hooks.state() });
+  const hello = () => ({ t: 'card', name: hooks.name(), k: hooks.unit(), points: hooks.points(), tag: Cloud.myTag(), state: hooks.state() });
 
   /** 연결이 열렸다: 서로 누구인지 확인한다. expect = 내가 찾아간 사람 */
   function greet(c, expect = '') {
@@ -158,11 +159,11 @@ const Friends = (() => {
     if (m.t === 'bye') return drop(l);
     if (m.t === 'gone') return void knocked();
     if (m.t !== 'card') return hooks.onMessage(l.uid, m);
-    cards.set(l.uid, { uid: l.uid, name: Cloud.cleanName(m.name) || '이름 없음', k: face(m.k), tag: Cloud.cleanTag(m.tag), at: Date.now() });
+    cards.set(l.uid, { uid: l.uid, name: Cloud.cleanName(m.name) || '이름 없음', k: face(m.k), points: score(m.points), tag: Cloud.cleanTag(m.tag), at: Date.now() });
     l.state = STATES.includes(m.state) ? m.state : 'home';
     remember(), hooks.onChange();
   }
-  /** 이름, 유닛, 하는 일이 바뀌면 친구들에게 알린다 */
+  /** 이름, 유닛, 티어, 하는 일이 바뀌면 친구들에게 알린다 */
   let told = '', beat = Date.now(), beats = 0;
   function announce() {
     const now = JSON.stringify(hello());

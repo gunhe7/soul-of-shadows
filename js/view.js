@@ -1076,7 +1076,7 @@ const View = (() => {
       const u = mine >= 0 ? units[mine] : null, m = u && !u.gone ? Math.hypot(u.x - t.x, u.z - t.z) : 99, aimed = to === mine && mine >= 0;
       range[i] = damp(range[i], t.p !== me && open && (reachK > 0.5 || m < RULE.TOWER_R + 3.4) ? 1 : 0, 9, d);
       if (range[i] > 0.02) {
-        const hot = m < RULE.TOWER_R + 0.3, C = aimed ? [1.5, 0.16, 0.08] : hot ? [1.35, 0.3, 0.1] : [1.1, 0.14, 0.14];
+        const hot = m < RULE.TOWER_R + 0.3, C = aimed ? [1.4, 0.14, 0.07] : hot ? [0.95, 0.24, 0.08] : [0.8, 0.1, 0.1];
         R.quad(0, FXT.RANGE, t.x, 0.05, t.z, 0, RULE.TOWER_R, RULE.TOWER_R, C, range[i]);
       }
       if (aimed) R.quad(0, FXT.MARK, u.x, 0.08, u.z, time * 1.6, 1.25, 1.25, [1.8, 0.2, 0.08], 1.1), R.quad(1, FXT.EYE, u.x, 2.75, u.z, 0, 0.34, 0.34, [1.8, 0.3, 0.1], 0.9 + 0.3 * Math.sin(time * 12));
@@ -1337,13 +1337,13 @@ const View = (() => {
   // ------------------------------------------------ 겨누는 곳과 다음 유닛
   function guide(v, more, mine) {
     if (v.ph !== 'fight') return;
-    const u = mine >= 0 ? units[mine] : null, a = more.aim, q = u && v.u[mine], C = [0.45, 0.85, 1.7];
+    const u = mine >= 0 ? units[mine] : null, a = more.aim, q = u && v.u[mine], C = [0.2, 0.74, 0.8]; // 롤의 사거리 표시 같은 차분한 청록. 1 을 넘기면 빛이 번진다
     if (u && a && q.alive && !u.gone) {
       const Q = SKILLS[KINDS[u.k].id][a.k], y = Math.atan2(a.x - u.x, a.z - u.z), l = Math.hypot(a.x - u.x, a.z - u.z), R0 = (Q.range || 0) * (Q.type === 'line' ? Math.min(1, wallAt(u.x, u.z, u.x + Math.sin(y) * Q.range, u.z + Math.cos(y) * Q.range)) : 1);
-      if (Q.type === 'line' || Q.type === 'dir') R.quad(0, FXT.GROUND, u.x + Math.sin(y) * (R0 / 2 + 0.3), 0.05, u.z + Math.cos(y) * (R0 / 2 + 0.3), y, Math.max(Q.width || 0.5, 0.45), R0 / 2, C, 1);
+      if (Q.type === 'line' || Q.type === 'dir') R.quad(0, FXT.LANE, u.x + Math.sin(y) * (R0 / 2 + 0.3), 0.05, u.z + Math.cos(y) * (R0 / 2 + 0.3), y, Math.max(Q.width || 0.5, 0.45), R0 / 2, C, 1);
       else {
         R.quad(0, FXT.RANGE, u.x, 0.05, u.z, 0, R0, R0, C, 1);
-        if (Q.type === 'spot') { const k = Math.min(1, R0 / (l || 1)), r = Q.radius || 0.8; R.quad(0, FXT.RANGE, u.x + (a.x - u.x) * k, 0.06, u.z + (a.z - u.z) * k, 0, r, r, C, 1.3), R.quad(0, FXT.RANGE, u.x + (a.x - u.x) * k, 0.06, u.z + (a.z - u.z) * k, 0, r, r, C, 1, 0, 0, 3.2); }
+        if (Q.type === 'spot') { const k = Math.min(1, R0 / (l || 1)), r = Q.radius || 0.8; R.quad(0, FXT.RANGE, u.x + (a.x - u.x) * k, 0.06, u.z + (a.z - u.z) * k, 0, r, r, C, 1, 0, 0, 3.2); }
       }
     }
     // 오른쪽 단추를 누르는 동안: 내 공격이 닿는 범위, 보이는 적 타워의 사거리
@@ -1354,7 +1354,7 @@ const View = (() => {
       if (more.range) { // 공격이 나갈 쪽: 던지는 유닛은 곧은 길, 칼을 쓰는 유닛은 앞쪽
         const K2 = KINDS[u.k], y = more.way || 0;
         const l = r * Math.min(1, wallAt(u.x, u.z, u.x + Math.sin(y) * r, u.z + Math.cos(y) * r));
-        if (K2.range || r > 3.6) R.quad(0, FXT.GROUND, u.x + Math.sin(y) * (l / 2 + 0.2), 0.058, u.z + Math.cos(y) * (l / 2 + 0.2), y, Math.max(0.42, K2.wide || 0.55), l / 2, C, 0.9 * reachK);
+        if (K2.range || r > 3.6) R.quad(0, FXT.LANE, u.x + Math.sin(y) * (l / 2 + 0.2), 0.058, u.z + Math.cos(y) * (l / 2 + 0.2), y, Math.max(0.42, K2.wide || 0.55), l / 2, C, reachK);
         else R.quad(0, FXT.RANGE, u.x, 0.058, u.z, y, r, r, C, reachK, 0, 0, RULE.ARC);
       }
     }

@@ -59,9 +59,9 @@ const HUD = (() => {
     // 조작판. 자리는 tools/ui/parts.js 의 그림과 짝을 이룬다
     C.innerHTML = `<i class="bust" id="c-bust" style="${at(17, 15, 62, 62)}"></i>
 <b id="c-dead" style="${at(17, 15, 62, 62)}"></b>
-<div class="gauge hp" id="c-hp" style="${at(104, 68, 298, 11)}"><i></i><u></u></div><div class="gauge xp" id="c-xp" style="${at(104, 82, 298, 2.5)}"><i></i></div>
+<div class="gauge hp" id="c-hp" style="${at(104.5, 66.8, 297, 9.2)}"><i></i><u></u></div><div class="gauge xp" id="c-xp" style="${at(104.5, 76.9, 297, 2.4)}"><i></i></div>
 <i class="art" id="c-art"></i>
-<b id="c-hpt" style="${at(104, 68, 298, 11)}"></b><b id="c-lv" style="${at(66, 62, 24, 24)}"></b>
+<b id="c-hpt" style="${at(104.5, 66.1, 297, 9.2)}"></b><b id="c-lv" style="${at(66, 62, 24, 24)}"></b>
 <div id="c-orbs"></div>
 <button id="c-shop" style="${at(422, 52, 118, 31)}"><i class="icon" style="${iconAt(ICON.coin)}"></i><b></b><span>상점</span><kbd>P</kbd></button>`;
     skills = SKILL_KEYS.map((k, s) => {

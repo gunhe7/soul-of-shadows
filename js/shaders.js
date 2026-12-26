@@ -395,7 +395,7 @@ const FXT = {
   GLOW: 0, SPARK: 1, SMOKE: 2, ORB: 3, STAR: 4, BLOB: 5, FLAME: 6,
   CIRCLE: 10, CONE: 11, RECT: 12, RUNE: 13, SHOCK: 14, SLASH: 15, HEX: 16, SCORCH: 17, FRAME: 18, MARK: 19, LASER: 20, BOLT: 21, EYE: 22, ARC: 23, BUBBLE: 24,
   SWIRL: 25, PILLAR: 26, DOT: 27, SELECT: 28, FOG: 29, RANGE: 30, GROUND: 31, PORTAL: 32, OMEN: 33,
-  DART: 34, DANGER: 35, SLASH_FOE: 36, // 상대의 공격: 어두운 테두리와 밝은 심. 빛의 세기를 낮춰도 그대로 둔다
+  DART: 34, DANGER: 35, SLASH_FOE: 36, LANE: 37, // 상대의 공격: 어두운 테두리와 밝은 심. 빛의 세기를 낮춰도 그대로 둔다
 };
 GLSL.FX_VS = `
 layout(location=0) in vec4 a0; layout(location=1) in vec4 a1; layout(location=2) in vec4 a2; layout(location=3) in vec4 a3; layout(location=4) in vec4 a4;
@@ -423,8 +423,12 @@ void main(){
   else if(vT==5){ a=exp(-r*r*3.2)*smoothstep(1.,.7,r); }
   else if(vT==6){ vec2 q=vec2(p.x,p.y*.5+.5); float n=fbm3(vec2(p.x*2.2,p.y*1.5-uTime*2.3)+vQ.y*17.), w=(1.-q.y)*.62+.05, k=smoothstep(w,.0,abs(p.x+(n-.5)*.9*q.y))*smoothstep(1.,.35,q.y+n*.35)*smoothstep(-.02,.12,q.y); c=C*k*1.7+vec3(1.,.85,1.)*pow(k,5.)*.7; }
   else if(vT==10){ if(r>1.) discard; float w=.035/max(vS.x*.4,.4), e=ln(r-.97,w*1.6), f=smoothstep(t,t-.03,r); c=C*(e*1.6+f*(.16+.30*pow(r/max(t,.01),6.))+.05); a=.18; }
-  else if(vT==30){ // 사거리: 얇은 원 하나. vQ.z 가 있으면 앞쪽 그만큼만 옅게 깐다
-    if(r>1.) discard; float d=(1.-r)*vS.x, e=1.-smoothstep(.0,.035,abs(d-.06)-.02), h=vQ.z, f=h>0.?smoothstep(.03,-.03,(abs(atan(p.x,p.y))-h)*r)*smoothstep(.1,.5,r):0.; c=C*(e*.62*(h>0.?0.:1.)+f*.10); a=e*(h>0.?0.:.5)+f*.10; }
+  else if(vT==30||vT==37){ // 사거리와 겨누는 곳 (롤처럼): 번지지 않는 가는 선 하나, 그 안쪽으로 금세 옅어지는 색. 30 은 원(vQ.z 가 있으면 부채꼴), 37 은 끝이 화살촉인 길
+    float h=vQ.z, d, s=1.; bool on=vT==37||h>0.;
+    if(vT==37){ vec2 q=vec2(abs(p.x),p.y)*vS; float H=min(vS.x*1.15,vS.y*.4); d=min(vS.x-q.x,((vS.y-q.y)/H*vS.x-q.x)*H/length(vec2(H,vS.x))); if(d<0.) discard; s=smoothstep(.3,1.1,(p.y+1.)*vS.y); }
+    else { if(r>1.) discard; d=(1.-r)*vS.x; if(h>0.&&h<3.1){ float an=abs(atan(p.x,p.y)); if(an>h) discard; d=min(d,sin(min(h-an,1.5))*r*vS.x); s=smoothstep(.45,.9,r*vS.x); } }
+    float x=fwidth(d)+.003, m=.05, e=1.-smoothstep(.014,.014+x*1.3,abs(d-m)), k=1.-smoothstep(.02,.06+x,abs(d-m)), g=on?(.10+.20*exp(-d*3.5))*(vT==37?mix(.6,1.15,p.y*.5+.5):1.):.17*exp(-d*2.2);
+    c=mix(C*g,vec3(0.),k*.4); a=max(g,k*.4); c=mix(c,C,e); a=max(a,e*.95); c*=s; a*=s; }
   else if(vT==31){ // 공격이 나갈 쪽: 흐린 띠 하나
     vec2 q=(1.-abs(p))*vS; float f=smoothstep(0.,.07,q.x)*smoothstep(0.,.07,q.y)*smoothstep(-1.,-.6,p.y); c=C*f*.15; a=f*.13; }
   else if(vT==11){ float an=abs(atan(p.x,p.y)), h=vQ.z; if(r>1.||an>h) discard; float w=min(.05,.13/max(vS.x,.1)), e=max(ln(r-1.+w,w),ln((an-h)*r,w)); c=C*(e*1.4+step(r,t)*(.15+.3*pow(r/max(t,.01),6.))+.06); a=.15; }

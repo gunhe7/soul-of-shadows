@@ -96,7 +96,7 @@
 | `js/sim.js`, `js/rift.js`, `js/post.js`, `js/skills.js` | 규칙 전부. 화면을 모르는 순수한 계산. 수치는 `sim.js` 맨 위의 `RULE`에 모여 있습니다 |
 | `js/map.js` | 대륙, 다리, 타워, 달풀, 엄폐물의 자리와 길 찾기 |
 | `js/ai.js` | 스스로 싸우는 유닛과 컴퓨터 상대 |
-| `js/heroes.js`, `js/heroglsl.js`, `js/motion.js` | 다섯 유닛의 모양, 재질, 몸짓 (`js/beasts.js`, `js/beastmotion.js`는 몬스터) |
+| `js/heroes.js`, `js/heroglsl.js`, `js/motion.js` | 다섯 유닛의 모양, 재질, 몸짓 (`js/beasts.js`, `js/beastmotion.js`는 몬스터, `js/lods.js`는 멀리서 보일 때 쓰는 가벼운 모양) |
 | `js/arena.js`, `js/decor.js`, `js/mesh.js`, `js/shaders.js`, `js/render.js` | 맵의 모양, 재질, 빛, 그리기 |
 | `js/fate.js`, `js/wheelart.js`, `js/wheelglsl.js`, `js/fatetex.js`, `js/engrave.js` | 가운데의 원판과 거기 놓인 구슬 일곱 |
 | `js/view.js` | 카메라, 공격과 구슬의 효과, 영혼의 비행, 체력바 |
@@ -110,6 +110,12 @@
 | `js/app.js`, `sw.js`, `manifest.webmanifest` | 앱 설치와 인터넷 없이 열기 |
 | `tools/app/` | 윈도우 설치 파일을 만드는 도구. 창은 마이크로소프트의 WebView2로 띄웁니다 |
 | `tools/`의 나머지 | 유닛, 화면 부품, 상점, 구슬 그림, 효과음을 만드는 도구. 게임에는 들어가지 않습니다 |
+
+유닛이나 몬스터의 모양(`js/heroes.js`, `js/beasts.js`)을 고친 뒤에는 가벼운 모양도 다시 굽습니다.
+
+```powershell
+node tools/heroes/lod.mjs
+```
 
 상점의 3D를 고친 뒤에는 Zig로 다시 만듭니다.
 

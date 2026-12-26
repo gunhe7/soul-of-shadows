@@ -47,7 +47,8 @@ const R = (() => {
         const a = gl.getActiveUniform(p, i), key = a.name.replace('[0]', '');
         p.u[key] = gl.getUniformLocation(p, a.name);
       }
-      if (p.u.uHash) gl.useProgram(p), gl.uniform1i(p.u.uHash, 7);
+      gl.useProgram(p);
+      if (p.u.uHash) gl.uniform1i(p.u.uHash, 7);
       if (p.u.uIsle) gl.uniform4fv(p.u.uIsle, FLOOR_MAP.isle), gl.uniform2fv(p.u.uSpan, FLOOR_MAP.span), gl.uniform2fv(p.u.uGate, FLOOR_MAP.gate);
     }
   }
@@ -75,8 +76,15 @@ const R = (() => {
     }
     return !out;
   }
+  /** 다리: 펄럭이는 천(재질 0)만 뒤로 모으고, 나머지는 땅과 함께 그린다. 돌려주는 값은 천이 시작하는 번호 */
+  function solids(d) {
+    const cloth = [], rest = [];
+    for (let k = 0; k < d.i.length; k += 3) (Math.round(d.v[d.i[k] * 11 + 8]) === 0 ? cloth : rest).push(d.i[k], d.i[k + 1], d.i[k + 2]);
+    d.i.set(rest), d.i.set(cloth, rest.length);
+    return rest.length;
+  }
   function upload(name, d) {
-    const parts = name === 'env' ? tiles(d) : null, vao = gl.createVertexArray(), vb = gl.createBuffer(), ib = gl.createBuffer(), inst = gl.createBuffer();
+    const parts = name === 'env' ? tiles(d) : null, solid = name.startsWith('neck') ? solids(d) : 0, vao = gl.createVertexArray(), vb = gl.createBuffer(), ib = gl.createBuffer(), inst = gl.createBuffer();
     gl.bindVertexArray(vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, vb);
     gl.bufferData(gl.ARRAY_BUFFER, d.v, gl.STATIC_DRAW);
@@ -90,24 +98,28 @@ const R = (() => {
       gl.vertexAttribPointer(4 + k, 4, gl.FLOAT, false, IF * 4, k * 16);
       gl.vertexAttribDivisor(4 + k, 1);
     }
-    mesh[name] = { vao, inst, parts, n: d.i.length, data: new Float32Array(MAXI * IF), k: 0 };
+    mesh[name] = { vao, inst, parts, solid, n: d.i.length, data: new Float32Array(MAXI * IF), k: 0 };
   }
-  /** 구워 둔 유닛의 모양을 풀어 올린다 */
+  /** 구워 둔 유닛의 모양을 풀어 올린다. 온전한 모양 뒤에 멀리서 볼 때 쓰는 성긴 모양(lods.js)을 이어 붙인다 */
   async function hatch(id) {
-    const D = HERO_DATA[id] || BEAST_DATA[id], raw = new Response(new Blob([b64bytes(D.z)]).stream().pipeThrough(new DecompressionStream('deflate-raw'))), buf = await raw.arrayBuffer();
-    const vao = gl.createVertexArray(), vb = gl.createBuffer(), ib = gl.createBuffer(), inst = gl.createBuffer(), wide = D.n > 65535;
+    const D = HERO_DATA[id] || BEAST_DATA[id], open = (z) => new Response(new Blob([b64bytes(z)]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer(), [buf, far] = await Promise.all([open(D.z), open(LOD_DATA[id].z)]);
+    const z = new Uint8Array(far), n = z.length / 2, ids = new Uint16Array(D.t * 3 + n), parts = [[0, D.t * 3]];
+    ids.set(new Uint16Array(buf, D.n * 20));
+    for (let i = 0, v = 0, o = D.t * 3; i < n; i++) { const q = (z[i] << 8) | z[n + i]; (v = (v + ((q >> 1) ^ -(q & 1))) & 65535), (ids[o + i] = v); }
+    for (const t of LOD_DATA[id].t) parts.push([parts.at(-1)[0] + parts.at(-1)[1], t * 3]);
+    const vao = gl.createVertexArray(), vb = gl.createBuffer(), ib = gl.createBuffer(), inst = gl.createBuffer();
     gl.bindVertexArray(vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, vb);
     gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(buf, 0, D.n * 20), gl.STATIC_DRAW);
     for (const [l, n, t, norm, o] of [[0, 3, gl.SHORT, true, 0], [1, 2, gl.UNSIGNED_BYTE, false, 6], [2, 4, gl.BYTE, true, 8], [3, 2, gl.SHORT, true, 12]]) gl.enableVertexAttribArray(l), gl.vertexAttribPointer(l, n, t, norm, 20, o);
     gl.enableVertexAttribArray(9), gl.vertexAttribIPointer(9, 4, gl.UNSIGNED_BYTE, 20, 16);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
-    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint8Array(buf, D.n * 20), gl.STATIC_DRAW);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ids, gl.STATIC_DRAW);
     gl.bindBuffer(gl.ARRAY_BUFFER, inst);
     gl.bufferData(gl.ARRAY_BUFFER, 12 * 64, gl.DYNAMIC_DRAW);
     for (let k = 0; k < 4; k++) gl.enableVertexAttribArray(4 + k), gl.vertexAttribPointer(4 + k, 4, gl.FLOAT, false, 64, k * 16), gl.vertexAttribDivisor(4 + k, 1);
     gl.bindVertexArray(null);
-    return { vao, inst, n: D.t * 3, type: wide ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, size: D.size, data: new Float32Array(12 * 16), k: 0 };
+    return { vao, inst, parts, px: 0, size: D.size, data: new Float32Array(12 * 16), k: 0 };
   }
   function tex(w, h, ifmt, fmt, type, min = gl.LINEAR, wrap = gl.CLAMP_TO_EDGE, mag = gl.LINEAR) {
     const t = gl.createTexture();
@@ -135,11 +147,12 @@ const R = (() => {
     const A = tex(N, N, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR_MIPMAP_LINEAR, gl.REPEAT), tmp = tex(N, N, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.NEAREST, gl.REPEAT, gl.NEAREST), B = tex(N, N, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR_MIPMAP_LINEAR, gl.REPEAT);
     gl.disable(gl.DEPTH_TEST);
     gl.disable(gl.BLEND);
-    // 무늬 값과 구조물까지의 거리. 7번 자리와 8번 자리는 이 둘만 쓴다
+    // 무늬 값, 바닥의 칸마다 놓인 문양, 바닥돌의 얼룩. 7번과 8번과 10번 자리는 이 셋만 쓴다
     const paint = (t, p) => { const f = fbo(t); gl.viewport(0, 0, t.w, t.h), gl.useProgram(p), full(), gl.deleteFramebuffer(f); };
     T.hash = tex(HASH_N, HASH_N, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.NEAREST, gl.REPEAT, gl.NEAREST), paint(T.hash, prog.hash);
-    T.place = tex(512, 256, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE), paint(T.place, prog.place);
-    bind(7, T.hash), bind(8, T.place);
+    T.place = tex(...PLACE_N, gl.R8, gl.RED, gl.UNSIGNED_BYTE, gl.NEAREST, gl.CLAMP_TO_EDGE, gl.NEAREST), paint(T.place, prog.place);
+    T.stain = tex(512, 288, gl.R8, gl.RED, gl.UNSIGNED_BYTE), paint(T.stain, prog.stain);
+    bind(7, T.hash), bind(8, T.place), bind(10, T.stain);
     gl.viewport(0, 0, N, N);
     const f1 = fbo(A, tmp);
     gl.useProgram(prog.bake);
@@ -168,6 +181,7 @@ const R = (() => {
     gl.getExtension('OES_texture_float_linear');
     compile('hash', GLSL.FULL_VS, GLSL.HASH_FS);
     compile('place', GLSL.FULL_VS, GLSL.PLACE_FS);
+    compile('stain', GLSL.FULL_VS, GLSL.STAIN_FS);
     compile('bake', GLSL.FULL_VS, GLSL.BAKE_FS);
     compile('bake2', GLSL.FULL_VS, GLSL.BAKE2_FS);
     compile('floor', GLSL.FLOOR_VS, GLSL.FLOOR_FS);
@@ -193,6 +207,7 @@ const R = (() => {
     bake();
     for (const [k, d] of Object.entries(await made)) upload(k, d);
     heroes = await Promise.all([...HERO_IDS, ...BEAST_IDS].map(hatch));
+    T.reach = tex(REACH.w, REACH.h, gl.R16UI, gl.RED_INTEGER, gl.UNSIGNED_SHORT, gl.NEAREST, gl.CLAMP_TO_EDGE, gl.NEAREST);
     boneTex = tex(BONE.N * 3, ROWS, gl.RGBA32F, gl.RGBA, gl.FLOAT, gl.NEAREST, gl.CLAMP_TO_EDGE, gl.NEAREST);
     // 광장의 바닥 (가운데 대륙은 원판의 우물만큼 비어 있다) 과 그 아래 구름 바다
     const pos = (list) => {
@@ -330,7 +345,8 @@ const R = (() => {
     const m = heroes[k];
     if (!m || m.k >= 12 || boneK >= ROWS || !near(o.x, (o.y || 0) + 1, o.z, 2 + 1.7 * m.size * (o.s || 1))) return; // 2 = 화면 안으로 드리우는 그림자의 길이
     boneBuf.set(bones, boneK * BONE.N * 12);
-    const c = o.c || [1, 1, 1];
+    const c = o.c || [1, 1, 1], M = cam.VP;
+    m.px = Math.max(m.px, ((o.s || 1) * H) / (2 * Math.tan(cam.fov / 2) * Math.max(2, M[3] * o.x + M[7] * ((o.y || 0) + 1) + M[11] * o.z + M[15]))); // 1m 가 화면에서 몇 점인지
     m.data.set([o.x, o.y || 0, o.z, o.s || 1, c[0], c[1], c[2], o.seed || 0, o.flash || 0, o.dz || 0, o.real || 0, o.ghost || 0, boneK++, o.hot || 0, o.y || 0, o.sq || 1], m.k++ * 16);
   }
   /** 적(씨앗이 7 이상)을 앞으로 모아, 테두리는 적에게만 두른다. n = 하나의 크기 */
@@ -344,13 +360,18 @@ const R = (() => {
       if (a !== b) swapped.set(d.subarray(a, a + n)), d.copyWithin(a, b, b + n), d.set(n === IF ? swapped : swapped.subarray(0, n), b);
     }
   }
-  /** 유닛을 모두 그린다. p 는 셰이더, VP 는 보는 행렬 */
-  function drawHeroes(p, VP, mirror, part = 'k') {
+  /** 유닛을 모두 그린다. p 는 셰이더, VP 는 보는 행렬, px 는 1m 가 몇 점으로 그려지는지. 어긋남이 점의 절반보다 작은 가장 성긴 모양을 쓴다 */
+  function drawHeroes(p, VP, mirror, part = 'k', px = (m) => m.px) {
     if (!boneK) return;
     gl.useProgram(p);
     gl.uniformMatrix4fv(p.u.uVP, false, VP), gl.uniform1f(p.u.uMirror, mirror), gl.uniform1f(p.u.uFill, state.fill);
     bind(5, boneTex), gl.uniform1i(p.u.uBones, 5);
-    for (const m of heroes) if (m.k && m[part]) gl.uniform1f(p.u.uSize, m.size), gl.bindVertexArray(m.vao), gl.drawElementsInstanced(gl.TRIANGLES, m.n, m.type, 0, m[part]);
+    for (const m of heroes) {
+      if (!m.k || !m[part]) continue;
+      let l = 0;
+      while (l < LOD_STEP.length && LOD_STEP[l] * px(m) < 0.45) l++;
+      gl.uniform1f(p.u.uSize, m.size), gl.bindVertexArray(m.vao), gl.drawElementsInstanced(gl.TRIANGLES, m.parts[l][1], gl.UNSIGNED_SHORT, m.parts[l][0] * 2, m[part]);
+    }
   }
   /** 효과 한 장. mode 0 바닥, 1 화면, 2 두 점. q = [t, seed, a, b], e = 끝점 */
   function quad(mode, type, x, y, z, rot, sx, sy, c, a, q0 = 0, q1 = 0, q2 = 0, q3 = 0, ex = 0, ey = 0, ez = 0) {
@@ -391,6 +412,10 @@ const R = (() => {
       gl.drawElementsInstanced(gl.TRIANGLES, m.n, gl.UNSIGNED_INT, 0, m[part]);
     }
   }
+  /** 다리의 단단한 곳만, 또는 천만 */
+  function drawNecks(cloth) {
+    for (const k of NECKS_IN) { const m = mesh[k], n = cloth ? m.n - m.solid : m.solid; if (m.k && n) gl.bindVertexArray(m.vao), gl.drawElementsInstanced(gl.TRIANGLES, n, gl.UNSIGNED_INT, cloth ? m.solid * 4 : 0, m.k); }
+  }
   /** 땅에서 보이는 칸만. groups 는 0 바닥 위, 1 바닥 아래, 2 구멍이 뚫리는 것. 이어진 것은 한 번에 그린다 */
   function drawLand(VP, groups, flip = false) {
     const m = mesh.env;
@@ -415,12 +440,26 @@ const R = (() => {
     bind(3, T.shadow);
     gl.uniform1i(u.uShadow, 3);
     const { n, P, C } = lamp;
-    gl.uniform1i(u.uNL, n);
+    bind(9, T.reach), gl.uniform1i(u.uReach, 9);
     gl.uniform4fv(u.uLP, P);
     gl.uniform3fv(u.uLC, C);
   }
   /** 이번 장면의 빛 16개를 셰이더가 읽는 모양으로 */
   let lamp = { n: 0, P: new Float32Array(64), C: new Float32Array(48) };
+  /** 맵을 나눈 칸마다 그곳에 닿는 빛을 비트로 적는다. 칠할 때 닿지 않는 빛을 셈하지 않는다 */
+  const reach = new Uint16Array(REACH.w * REACH.h);
+  function sweep() {
+    const { w, h, x: X, z: Z } = REACH, sx = (2 * X) / w, sz = (2 * Z) / h;
+    reach.fill(0);
+    for (let i = 0; i < lamp.n; i++) {
+      const x = lamp.P[i * 4], z = lamp.P[i * 4 + 2], r = lamp.P[i * 4 + 3], a = (v, s, S, n) => clamp(Math.floor((v + S) / s), 0, n - 1);
+      for (let q = a(z - r, sz, Z, h), q1 = a(z + r, sz, Z, h); q <= q1; q++) for (let p = a(x - r, sx, X, w), p1 = a(x + r, sx, X, w); p <= p1; p++) {
+        const dx = Math.max(p ? p * sx - X - x : -1, p < w - 1 ? x - (p + 1) * sx + X : -1, 0), dz = Math.max(q ? q * sz - Z - z : -1, q < h - 1 ? z - (q + 1) * sz + Z : -1, 0);
+        if (dx * dx + dz * dz <= r * r) reach[q * w + p] |= 1 << i;
+      }
+    }
+    bind(9, T.reach), gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, h, gl.RED_INTEGER, gl.UNSIGNED_SHORT, reach);
+  }
   function gather() {
     lamp.n = Math.min(16, lights.length);
     for (let i = 0; i < lamp.n; i++) { const l = lights[i], k = l.k * mix(0.45, 1, glow); lamp.P.set([l.x, l.y, l.z, l.r], i * 4), lamp.C.set([l.c[0] * k, l.c[1] * k, l.c[2] * k], i * 3); }
@@ -430,7 +469,7 @@ const R = (() => {
 
   /** opt: { time, glow 빛의 세기(1 이 온전함), night, spots[[x, z, r]] 암전 때 빛이 남는 곳, open[12], altar, altarCol, gray, hurt, shift, tint } */
   const SMALL = ['minion', 'sword', 'dagger', 'staff'];
-  let MOVERS = null;
+  let MOVERS = null, NECKS_IN = [];
   const lap = { t: 0, cast: 0, echo: 0, VP: null }; // 그림자와 비친 모습을 마지막으로 새로 그린 때
   function frame(opt) {
     if (gl.isContextLost()) return;
@@ -441,7 +480,7 @@ const R = (() => {
     // 화면에 가깝고 센 빛 16개만
     for (const l of lights) l.w = (l.k * l.r) / (1 + Math.max(0, Math.hypot(l.x - cam.at[0], (l.z - cam.at[2]) * 1.3) - 9) * 0.5);
     lights.sort((a, b) => b.w - a.w);
-    gather();
+    gather(), sweep();
     for (const k of SMALL) foesFirst(mesh[k], IF);
     for (const m of heroes) foesFirst(m, 16);
     for (const m of Object.values(mesh)) {
@@ -453,7 +492,7 @@ const R = (() => {
       bind(5, boneTex), gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, BONE.N * 3, boneK, gl.RGBA, gl.FLOAT, boneBuf);
       for (const m of heroes) if (m.k) gl.bindBuffer(gl.ARRAY_BUFFER, m.inst), gl.bufferSubData(gl.ARRAY_BUFFER, 0, m.data.subarray(0, m.k * 16));
     }
-    const small = SMALL, movers = (MOVERS ??= Object.keys(mesh).filter((k) => !['glass', 'env', ...SMALL].includes(k))); // small 은 테두리를 두르려고 땅 다음에 그린다
+    const small = SMALL, movers = (MOVERS ??= Object.keys(mesh).filter((k) => !['glass', 'env', ...SMALL].includes(k) && !(mesh[k].solid && NECKS_IN.push(k)))); // small 은 테두리를 두르려고 땅 다음에 그린다
     // 땅의 그림자는 1초에 서른 번만 새로 그린다. 화면이 크게 움직였으면 바로
     const now = performance.now(), fresh = !still.VP || now - still.t > 32 || Math.hypot(cam.at[0] - still.x, cam.at[2] - still.z) > 0.6;
     if (fresh) {
@@ -479,13 +518,13 @@ const R = (() => {
       gl.viewport(0, 0, n, n);
       gl.enable(gl.POLYGON_OFFSET_FILL);
       gl.polygonOffset(1.6, 3);
-      if (fresh) gl.bindFramebuffer(gl.FRAMEBUFFER, F.still), gl.clear(gl.DEPTH_BUFFER_BIT), gl.uniformMatrix4fv(ld.u.uVP, false, LVP), drawLand(LVP, [0, 1]);
+      if (fresh) gl.bindFramebuffer(gl.FRAMEBUFFER, F.still), gl.clear(gl.DEPTH_BUFFER_BIT), gl.uniformMatrix4fv(ld.u.uVP, false, LVP), drawLand(LVP, [0, 1]), drawMeshes(NECKS_IN);
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, F.still), gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, F.shadow);
       gl.blitFramebuffer(0, 0, n, n, 0, 0, n, n, gl.DEPTH_BUFFER_BIT, gl.NEAREST);
       gl.bindFramebuffer(gl.FRAMEBUFFER, F.shadow);
       gl.useProgram(prog.depth), gl.uniform1f(prog.depth.u.uTime, time), gl.uniform1f(prog.depth.u.uMirror, 0), gl.uniformMatrix4fv(prog.depth.u.uVP, false, LVP);
       drawMeshes(movers), drawMeshes(small);
-      drawHeroes(prog.heroD, LVP, 0);
+      drawHeroes(prog.heroD, LVP, 0, 'k', () => n / 50);
       gl.disable(gl.POLYGON_OFFSET_FILL);
     } else if (!gfx.shadow && !bare.shadow) gl.bindFramebuffer(gl.FRAMEBUFFER, F.shadow), gl.viewport(0, 0, n, n), gl.clear(gl.DEPTH_BUFFER_BIT);
     bare.shadow = !gfx.shadow;
@@ -501,8 +540,8 @@ const R = (() => {
     common(pc, time, LVP);
     gl.uniformMatrix4fv(pc.u.uVP, false, cam.VP);
     gl.uniform1f(pc.u.uMirror, 1);
-    if (mirror) drawMeshes(movers), drawMeshes(small), drawLand(cam.VP, [0, 2], true);
-    if (boneK) gl.useProgram(prog.hero), common(prog.hero, time, LVP), mirror && drawHeroes(prog.hero, cam.VP, 1);
+    if (mirror) drawMeshes(movers), drawMeshes(NECKS_IN), drawMeshes(small), drawLand(cam.VP, [0, 2], true);
+    if (boneK) gl.useProgram(prog.hero), common(prog.hero, time, LVP), mirror && drawHeroes(prog.hero, cam.VP, 1, 'k', (m) => m.px / 2);
     bind(2, T.refl);
     if (mirror || (!gfx.refl && !bare.refl)) gl.generateMipmap(gl.TEXTURE_2D), (bare.refl = !gfx.refl);
     // 본 장면
@@ -514,19 +553,19 @@ const R = (() => {
     if (wheel) FateWheel.body(prog, cam, { ...lamp, VP: LVP, shadow: T.shadow }, bright);
     gl.useProgram(pc);
     gl.uniform1f(pc.u.uMirror, 0);
-    drawMeshes(movers);
+    drawMeshes(movers), drawNecks(true);
     // 땅의 깊이를 먼저 깔아, 가려진 바닥과 구조물은 칠하지 않는다
     gl.useProgram(ld);
     gl.uniformMatrix4fv(ld.u.uVP, false, cam.VP);
     gl.colorMask(false, false, false, false);
-    drawLand(cam.VP, [0, 1]);
+    drawNecks(false), drawLand(cam.VP, [0, 1]);
     gl.colorMask(true, true, true, true);
     const fl = prog.floor;
     gl.useProgram(fl);
     common(fl, time, LVP);
     gl.uniformMatrix4fv(fl.u.uVP, false, cam.VP);
     bind(0, T.A), bind(1, T.B), bind(2, T.refl);
-    gl.uniform1i(fl.u.uA, 0), gl.uniform1i(fl.u.uB, 1), gl.uniform1i(fl.u.uRefl, 2), gl.uniform1i(fl.u.uPlace, 8);
+    gl.uniform1i(fl.u.uA, 0), gl.uniform1i(fl.u.uB, 1), gl.uniform1i(fl.u.uRefl, 2), gl.uniform1i(fl.u.uPlace, 8), gl.uniform1i(fl.u.uStain, 10);
     gl.uniformMatrix4fv(fl.u.uReflVP, false, lap.VP);
     gl.uniform1f(fl.u.uTile, TILE);
     gl.uniform1f(fl.u.uAltar, opt.altar || 0);
@@ -536,7 +575,7 @@ const R = (() => {
     const la = prog.land;
     gl.useProgram(la), common(la, time, LVP), gl.uniformMatrix4fv(la.u.uVP, false, cam.VP);
     gl.depthFunc(gl.LEQUAL), gl.depthMask(false);
-    drawLand(cam.VP, [0, 1]);
+    drawNecks(false), drawLand(cam.VP, [0, 1]);
     gl.depthFunc(gl.LESS), gl.depthMask(true);
     gl.useProgram(pc), drawLand(cam.VP, [2]);
     const bk = prog.back;
@@ -640,7 +679,7 @@ const R = (() => {
     full();
     clock(false);
     for (const m of Object.values(mesh)) m.k = 0;
-    for (const m of heroes) m.k = 0;
+    for (const m of heroes) m.k = m.px = 0;
     boneK = 0;
     flat.n = bill.n = lights.length = 0;
   }

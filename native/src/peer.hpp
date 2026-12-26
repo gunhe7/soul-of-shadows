@@ -28,7 +28,7 @@ struct Rtc {
   virtual void close() = 0;
 };
 /** label 이 있으면 내가 거는 쪽 */
-std::shared_ptr<Rtc> rtc(const string &label);
+extern std::shared_ptr<Rtc> (*rtc)(const string &label); // 시험할 때는 다른 줄로 바꿔 끼운다
 void rtcClose(); // 게임이 끝난다
 
 struct Peer;

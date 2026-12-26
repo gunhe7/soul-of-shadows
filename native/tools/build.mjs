@@ -9,6 +9,7 @@ const HOME = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), O
 const winget = path.join(process.env.LOCALAPPDATA || '', 'Microsoft/WinGet/Packages');
 const find = () => { for (const d of fs.existsSync(winget) ? fs.readdirSync(winget).filter((q) => q.startsWith('zig.zig')) : []) for (const e of fs.readdirSync(path.join(winget, d))) { const f = path.join(winget, d, e, 'zig.exe'); if (fs.existsSync(f)) return f; } return 'zig'; };
 const ZIG = zi >= 0 ? args.splice(zi, 2)[1] : process.env.ZIG || find();
+if (args.includes('--where')) console.log(ZIG), process.exit(0); // 컴파일러의 자리만 알린다 (tools/app/build.ps1)
 const LIBS = ['opengl32', 'gdi32', 'user32', 'shell32', 'ole32', 'dwrite', 'd2d1', 'd3d11', 'dxgi', 'windowscodecs', 'winhttp', 'advapi32', 'dwmapi', 'winmm', 'uuid', 'imm32', 'comctl32', 'dbghelp', 'avrt', 'bcrypt', 'ws2_32'];
 const FLAGS = ['-target', 'x86_64-windows-gnu', '-std=c++20', '-O2', '-DNDEBUG', '-DUNICODE', '-D_UNICODE', '-Wall', '-Wno-missing-braces', '-Wno-unused-function', '-Wno-reorder-init-list', '-Wno-c++11-narrowing', '-fno-math-errno', '-ffp-contract=off'];
 const files = (d) => fs.readdirSync(path.join(HOME, d)).filter((f) => f.endsWith('.cpp')).map((f) => `${d}/${f}`);
@@ -16,6 +17,7 @@ const engine = files('src').filter((f) => f !== 'src/main.cpp');
 const RULES = ['test/rules.cpp', ...engine.filter((f) => /\/(data|sim|map|ai|rift|post|skills)\.cpp$/.test(f))];
 const TARGETS = { game: { name: 'SoulOfShadows', src: ['src/main.cpp', ...engine], more: ['-municode', '-Wl,--subsystem,windows'] }, scenes: { name: 'scenes', src: ['test/scenes.cpp', 'src/render.cpp', 'src/wheel.cpp', 'src/camera.cpp', 'src/window.cpp'] }, rules: { name: 'rules', src: RULES }, trace: { name: 'trace', src: RULES, trace: true }, view: { name: 'view', src: ['test/view.cpp', ...['data', 'map', 'camera', 'motion', 'seen', 'view', 'frame', 'finale', 'figures', 'scenery'].map((f) => `src/${f}.cpp`)] }, ui: { name: 'ui', more: ['-municode'], src: ['test/ui.cpp', ...['dom', 'css', 'flow', 'text', 'draw', 'input', 'paint', 'panel', 'camera'].map((f) => `src/${f}.cpp`)] } };
 TARGETS.sound = { name: 'sound', src: ['test/sound.cpp', 'src/sound.cpp', 'src/synth.cpp', 'src/audio.cpp', 'src/data.cpp'] }; // 소리를 웹 게임과 견주는 것
+TARGETS.care = { name: 'care', src: ['test/care.cpp', 'src/web.cpp', 'src/keys.cpp', 'src/data.cpp', ...TARGETS.ui.src.slice(1)], more: ['-municode'] }; // 새 버전 받기와 지우기
 TARGETS.play = { ...TARGETS.game, name: 'play', src: ['test/drive.cpp', 'test/blank.cpp', ...TARGETS.game.src] }; // trace 는 웹 게임의 규칙과 한 걸음씩 견주는 것
 
 const run = (a) => new Promise((ok) => { const p = spawn(ZIG, a, { cwd: HOME }); let s = ''; p.stdout.on('data', (b) => (s += b)), p.stderr.on('data', (b) => (s += b)), p.on('close', (code) => ok({ code, s })), p.on('error', (e) => ok({ code: 1, s: String(e) })); });

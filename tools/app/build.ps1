@@ -1,21 +1,16 @@
-﻿# 윈도우용 설치 파일을 만든다: dist\SoulOfShadows-Setup.exe
-# 윈도우에 들어 있는 C# 컴파일러만 쓴다. 게임 파일은 sw.js 의 목록에 있는 것만 담는다
-param([string]$Version = '1.0.0')
+﻿# 윈도우용 설치 파일을 만든다: dist\SoulOfShadows-Setup.exe 와, 켜져 있는 게임이 새 버전을 알아보는 목록 app.json
+# 게임은 C++ 로 만든 것(native)이고, 설치 창만 윈도우에 들어 있는 C# 컴파일러로 만든다. 버전은 native\src\care.cpp 의 VERSION 을 따른다
+param([switch]$Quick) # -Quick: 꾸러미(game.pak)를 다시 굽지 않는다
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
-$here = $PSScriptRoot; $root = Split-Path (Split-Path $here); $out = Join-Path $root 'dist'; $tmp = Join-Path $out 'tmp'
+$here = $PSScriptRoot; $root = Split-Path (Split-Path $here); $out = Join-Path $root 'dist'; $tmp = Join-Path $out 'tmp'; $made = Join-Path $root 'native\build'
+$utf = New-Object Text.UTF8Encoding($false)
+$version = [regex]::Match([IO.File]::ReadAllText((Join-Path $root 'native\src\care.cpp')), 'VERSION = "([\d.]+)"').Groups[1].Value
+if (!$version) { throw '버전을 읽지 못했습니다' }
 node (Join-Path $root 'tools\stamp.mjs') --check
 if ($LASTEXITCODE) { throw '먼저 node tools/stamp.mjs 를 돌리세요' }
-New-Item -ItemType Directory -Force $tmp | Out-Null
-Add-Type -AssemblyName System.Drawing, System.IO.Compression, System.IO.Compression.FileSystem
-
-# 게임 파일 묶음
-$zip = Join-Path $tmp 'game.zip'
-if (Test-Path $zip) { Remove-Item $zip }
-$files = @([regex]::Matches([IO.File]::ReadAllText((Join-Path $root 'sw.js')), "(?m)^\s*'([\w./\-]+)': '[0-9a-f]{10}',") | ForEach-Object { $_.Groups[1].Value }) + 'sw.js'
-$z = [IO.Compression.ZipFile]::Open($zip, 'Create')
-foreach ($f in $files) { [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($z, (Join-Path $root $f), $f, 'Optimal') }
-$z.Dispose()
+New-Item -ItemType Directory -Force $tmp, $made | Out-Null
+Add-Type -AssemblyName System.Drawing
 
 # 아이콘: 앱 아이콘 그림을 윈도우가 쓰는 크기마다 줄여 한 파일에 담는다
 $ico = Join-Path $tmp 'icon.ico'
@@ -34,20 +29,35 @@ foreach ($p in $pics) { $w.Write([byte]($p[0] % 256)); $w.Write([byte]($p[0] % 2
 foreach ($p in $pics) { $w.Write([byte[]]$p[1]) }
 $w.Dispose()
 
-# 파일 속성에 보이는 이름과 버전
-$info = Join-Path $tmp 'info.cs'
-$text = "using System.Reflection;`n[assembly: System.Runtime.Versioning.TargetFramework(`".NETFramework,Version=v4.6.2`")]`n[assembly: AssemblyTitle(`"Soul of Shadows`")]`n[assembly: AssemblyProduct(`"Soul of Shadows`")]`n[assembly: AssemblyCompany(`"Soul of Shadows`")]`n[assembly: AssemblyVersion(`"$Version.0`")]`n[assembly: AssemblyFileVersion(`"$Version.0`")]`n"
-[IO.File]::WriteAllText($info, $text)
+# 게임: 아이콘, 이름, 버전을 넣어 묶는다
+Copy-Item (Join-Path $here 'app.manifest') $tmp
+$nums = $version.Replace('.', ',') + ',0'
+$rc = "1 ICON `"icon.ico`"`n1 24 `"app.manifest`"`n1 VERSIONINFO`nFILEVERSION $nums`nPRODUCTVERSION $nums`nFILEOS 0x40004`nFILETYPE 1`n{`n BLOCK `"StringFileInfo`"`n {`n  BLOCK `"041204B0`"`n  {`n   VALUE `"FileDescription`", `"Soul of Shadows`"`n   VALUE `"ProductName`", `"Soul of Shadows`"`n   VALUE `"CompanyName`", `"Soul of Shadows`"`n   VALUE `"FileVersion`", `"$version`"`n   VALUE `"ProductVersion`", `"$version`"`n  }`n }`n BLOCK `"VarFileInfo`" { VALUE `"Translation`", 0x412, 0x4B0 }`n}`n"
+[IO.File]::WriteAllText((Join-Path $tmp 'app.rc'), $rc, $utf)
+$zig = node (Join-Path $root 'native\tools\build.mjs') --where
+Push-Location $tmp
+try { & $zig rc app.rc app.res; $bad = $LASTEXITCODE } finally { Pop-Location }
+if ($bad) { throw '게임의 아이콘과 버전을 만들지 못했습니다' }
+Copy-Item (Join-Path $tmp 'app.res') $made -Force
+if (!$Quick) { node (Join-Path $root 'native\tools\pack.mjs') | Select-Object -Last 1; if ($LASTEXITCODE) { throw '게임 꾸러미를 굽지 못했습니다' } }
+node (Join-Path $root 'native\tools\build.mjs') game | Select-Object -Last 1
+if ($LASTEXITCODE) { throw '게임을 컴파일하지 못했습니다' }
+$exe = Join-Path $made 'SoulOfShadows.exe'; $pak = Join-Path $made 'game.pak'; $papers = Join-Path $root 'native\licenses.txt'
 
+# 설치 창
+$info = Join-Path $tmp 'info.cs'
+$text = "using System.Reflection;`n[assembly: System.Runtime.Versioning.TargetFramework(`".NETFramework,Version=v4.6.2`")]`n[assembly: AssemblyTitle(`"Soul of Shadows`")]`n[assembly: AssemblyProduct(`"Soul of Shadows`")]`n[assembly: AssemblyCompany(`"Soul of Shadows`")]`n[assembly: AssemblyVersion(`"$version.0`")]`n[assembly: AssemblyFileVersion(`"$version.0`")]`n"
+[IO.File]::WriteAllText($info, $text)
 $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
-$lib = Join-Path $here 'lib'; $core = Join-Path $lib 'Microsoft.Web.WebView2.Core.dll'; $forms = Join-Path $lib 'Microsoft.Web.WebView2.WinForms.dll'
-$same = '/nologo', '/target:winexe', '/platform:x64', '/optimize+', '/codepage:65001', "/win32icon:$ico", "/win32manifest:$(Join-Path $here 'app.manifest')", "/resource:$ico,icon.ico", '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', '/r:Microsoft.CSharp.dll'
-$app = Join-Path $tmp 'app.exe'
-& $csc $same "/out:$app" "/r:$core" "/r:$forms" $info (Join-Path $here 'app.cs')
-if ($LASTEXITCODE) { throw '게임 창을 만들지 못했습니다' }
 $setup = Join-Path $out 'SoulOfShadows-Setup.exe'
-$parts = "/resource:$zip,game.zip", "/resource:$app,app.exe", "/resource:$core,Microsoft.Web.WebView2.Core.dll", "/resource:$forms,Microsoft.Web.WebView2.WinForms.dll", "/resource:$(Join-Path $lib 'WebView2Loader.dll'),WebView2Loader.dll", "/resource:$(Join-Path $lib 'WebView2-LICENSE.txt'),WebView2-LICENSE.txt", "/resource:$(Join-Path $here 'art\back.jpg'),back.jpg", "/resource:$(Join-Path $here 'art\logo.png'),logo.png", "/resource:$(Join-Path $here 'art\go.png'),go.png", "/resource:$(Join-Path $here 'art\go-hot.png'),go-hot.png"
-& $csc $same "/out:$setup" $parts '/r:System.IO.Compression.dll' '/r:System.IO.Compression.FileSystem.dll' $info (Join-Path $here 'setup.cs')
+$parts = @("/resource:$exe,app.exe", "/resource:$pak,game.pak", "/resource:$papers,licenses.txt", "/resource:$ico,icon.ico") + @('back.jpg', 'logo.png', 'go.png', 'go-hot.png' | ForEach-Object { "/resource:$(Join-Path $here "art\$_"),$_" })
+& $csc '/nologo' '/target:winexe' '/platform:x64' '/optimize+' '/codepage:65001' "/win32icon:$ico" "/win32manifest:$(Join-Path $here 'app.manifest')" '/r:System.Windows.Forms.dll' '/r:System.Drawing.dll' '/r:Microsoft.CSharp.dll' "/out:$setup" $parts $info (Join-Path $here 'setup.cs')
 if ($LASTEXITCODE) { throw '설치 파일을 만들지 못했습니다' }
+
+# 켜져 있는 게임이 보는 목록. 파일은 깃허브의 릴리스(v버전)에 올린다
+$from = "https://github.com/gunhe7/soul-of-shadows/releases/download/v$version"
+$hash = { param($f) (Get-FileHash $f -Algorithm SHA256).Hash.ToLower() }
+$list = "{`n  `"version`": `"$version`",`n  `"files`": [`n    { `"name`": `"Soul of Shadows.exe`", `"url`": `"$from/SoulOfShadows.exe`", `"sha256`": `"$(& $hash $exe)`" },`n    { `"name`": `"game.pak`", `"url`": `"$from/game.pak`", `"sha256`": `"$(& $hash $pak)`" }`n  ]`n}`n"
+[IO.File]::WriteAllText((Join-Path $out 'app.json'), $list, $utf)
 Remove-Item -Recurse -Force $tmp
-'{0}  {1:N1}MB  {2}' -f $setup, ((Get-Item $setup).Length / 1MB), (Get-FileHash $setup -Algorithm SHA256).Hash.ToLower()
+'{0}  {1:N1}MB  {2}' -f $setup, ((Get-Item $setup).Length / 1MB), (& $hash $setup)

@@ -8,6 +8,9 @@ struct Reply { int status = 0; string body; };
 /** 답을 받지 못하면 Fail("offline") */
 Later<Reply> fetch(string url, std::optional<string> body = {}, vector<std::pair<string, string>> headers = {}, double ms = 12000);
 
+/** 큰 파일을 곧바로 적는다. 다 받아 해시까지 맞으면 true. have 에 같은 것이 이미 있으면 받지 않는다 */
+Later<bool> save(string url, std::wstring to, string sha256, std::wstring have);
+
 struct Socket {
   std::function<void()> opened, closed; // closed 는 한 번만, 내가 닫으면 부르지 않는다
   std::function<void(const string &)> text;

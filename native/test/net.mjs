@@ -29,7 +29,7 @@ function play(name, lines, { save = null, keep = false, secs = 100 } = {}) {
   if (!keep) for (const f of fs.readdirSync(data)) fs.unlinkSync(path.join(data, f));
   if (save) fs.writeFileSync(path.join(data, 'save.json'), JSON.stringify(save));
   fs.writeFileSync(path.join(dir, 'do.txt'), ['until #home', 'until #load.gone', 'wait 0.5', ...lines].map((l) => l.replace(/^shot (\S+)$/, (_, n) => `shot ${path.join(dir, `${n}.bgra`)}`)).join('\n') + '\n');
-  const p = spawn(path.join(dir, 'play.exe'), [], { cwd: dir, env: { ...process.env, SOUL_DRIVE: path.join(dir, 'do.txt'), SOUL_DRIVE_LOG: log, SOUL_SIZE: '1280x720', SOUL_STRICT: '1', SOUL_CLOUD: cloud.cloud.hosts.db, SOUL_PEER: names.url } });
+  const p = spawn(path.join(dir, 'play.exe'), [], { cwd: dir, env: { ...process.env, SOUL_DRIVE: path.join(dir, 'do.txt'), SOUL_DRIVE_LOG: log, SOUL_SIZE: '1280x720', SOUL_STRICT: '1', SOUL_WIRE: '1', SOUL_CLOUD: cloud.cloud.hosts.db, SOUL_PEER: names.url } });
   kids.add(p);
   const timer = setTimeout(() => { console.log(`${name}: 시간이 다 되어 끕니다`), p.kill(); }, secs * 1000);
   const done = new Promise((r) => p.on('close', (code) => { clearTimeout(timer), kids.delete(p), r(code); }));

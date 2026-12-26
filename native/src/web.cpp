@@ -88,6 +88,52 @@ Later<Reply> fetch(string url, std::optional<string> body, vector<std::pair<stri
   return out;
 }
 
+struct Hash { // 이어서 넣는 SHA-256
+  BCRYPT_HASH_HANDLE h = nullptr;
+  Hash() { BCryptCreateHash(BCRYPT_SHA256_ALG_HANDLE, &h, nullptr, 0, nullptr, 0, 0); }
+  ~Hash() { BCryptDestroyHash(h); }
+  void add(const void *p, size_t n) { BCryptHashData(h, (PUCHAR)p, (ULONG)n, 0); }
+  string hex() { u8 d[32]{}; BCryptFinishHash(h, d, 32, 0); string o; for (const u8 b : d) o += "0123456789abcdef"[b >> 4], o += "0123456789abcdef"[b & 15]; return o; }
+};
+static string hashOf(const std::wstring &path) {
+  FILE *f = _wfopen(path.c_str(), L"rb");
+  if (!f) return "";
+  Hash h;
+  vector<char> b(1 << 20);
+  for (size_t n; (n = fread(b.data(), 1, b.size(), f)) > 0;) h.add(b.data(), n);
+  fclose(f);
+  return h.hex();
+}
+Later<bool> save(string url, std::wstring to, string sha256, std::wstring have) {
+  const Later<bool> out;
+  const auto done = [out](bool ok) { Jobs::fromAfar([=] { out.ok(ok); }); };
+  Url u;
+  if (!split(url, u) || !u.safe || !work([=](HINTERNET root) {
+    SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN); // 게임이 먼저다
+    if (hashOf(have) == sha256) return done(true);
+    const Handle c(WinHttpConnect(root, u.host.c_str(), u.port, 0)), r(c.h ? WinHttpOpenRequest(c.h, L"GET", u.path.c_str(), nullptr, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE) : nullptr);
+    DWORD status = 0, size = sizeof status;
+    if (!r.h || !WinHttpSendRequest(r.h, WINHTTP_NO_ADDITIONAL_HEADERS, 0, nullptr, 0, 0, 0) || !WinHttpReceiveResponse(r.h, nullptr)) return done(false);
+    WinHttpQueryHeaders(r.h, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_HEADER_NAME_BY_INDEX, &status, &size, WINHTTP_NO_HEADER_INDEX);
+    FILE *f = status == 200 ? _wfopen(to.c_str(), L"wb") : nullptr;
+    if (!f) return done(false);
+    Hash h;
+    vector<char> b(256 << 10);
+    bool good = true;
+    for (size_t all = 0;;) {
+      DWORD got = 0;
+      if (!WinHttpReadData(r.h, b.data(), (DWORD)b.size(), &got) || (all += got) > (size_t)1 << 30) { good = false; break; }
+      if (!got) break;
+      h.add(b.data(), got);
+      if (fwrite(b.data(), 1, got, f) != got) { good = false; break; }
+    }
+    good = fclose(f) == 0 && good && h.hex() == sha256;
+    if (!good) DeleteFileW(to.c_str());
+    done(good);
+  })) out.ok(false);
+  return out;
+}
+
 // ------------------------------------------------ 웹소켓
 struct Line : Socket, std::enable_shared_from_this<Line> {
   std::mutex m;

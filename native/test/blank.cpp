@@ -1,6 +1,5 @@
 // 시험용 줄: 두 컴퓨터를 직접 잇는 대신 시험 서버(test/names.mjs)가 말을 건네준다. 줄이 끊기는 것까지 흉내 낸다
 #include "../src/peer.hpp"
-#ifndef REAL_RTC
 namespace Net {
 struct Wire : Rtc, std::enable_shared_from_this<Wire> {
   bool caller = false;
@@ -27,13 +26,12 @@ struct Wire : Rtc, std::enable_shared_from_this<Wire> {
   void send(const string &t) override { if (s) s->send(t); }
   void close() override { if (s) s->close(), s.reset(); }
 };
-std::shared_ptr<Rtc> rtc(const string &label) {
+static std::shared_ptr<Rtc> wire(const string &label) {
   const auto q = std::make_shared<Wire>();
   if (label.empty()) return q;
   q->key = Web::uuid(), q->open("a");
   Jobs::soon([w = std::weak_ptr<Wire>(q)] { if (const auto q = w.lock(); q && q->local) q->local("offer", q->key); });
   return q;
 }
-void rtcClose() {}
+static const bool wired = getenv("SOUL_WIRE") && (rtc = wire);
 }
-#endif

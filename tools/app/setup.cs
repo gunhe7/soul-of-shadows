@@ -8,7 +8,6 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Text;
 using System.IO;
-using System.IO.Compression;
 using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
@@ -42,22 +41,19 @@ static class Setup {
   public static bool Running() { Mutex m; if (!Mutex.TryOpenExisting("SoulOfShadows.Game", out m)) return false; m.Dispose(); return true; }
 
   public static void Unpack(string dir, Action<int> say) {
-    string game = Path.Combine(dir, "game"), root = Path.GetFullPath(game) + "\\";
-    Directory.CreateDirectory(Path.Combine(dir, "lib"));
-    Save("app.exe", Path.Combine(dir, Name + ".exe"));
-    foreach (string f in new[] { "Microsoft.Web.WebView2.Core.dll", "Microsoft.Web.WebView2.WinForms.dll", "WebView2Loader.dll", "WebView2-LICENSE.txt" }) Save(f, Path.Combine(dir, "lib", f));
-    using (ZipArchive z = new ZipArchive(Part("game.zip"))) {
-      int i = 0;
-      foreach (ZipArchiveEntry e in z.Entries) {
-        string t = Path.GetFullPath(Path.Combine(game, e.FullName));
-        if (!t.StartsWith(root, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException(e.FullName);
-        Directory.CreateDirectory(Path.GetDirectoryName(t));
-        e.ExtractToFile(t, true);
-        say(++i * 100 / z.Entries.Count);
-      }
+    Directory.CreateDirectory(dir);
+    Save("game.pak", Path.Combine(dir, "game.pak"), say);
+    Save("licenses.txt", Path.Combine(dir, "licenses.txt"), null);
+    Save("app.exe", Path.Combine(dir, Name + ".exe"), null);
+    // 크롬 엔진으로 돌던 옛 프로그램의 것은 치운다. 저장한 것(data)은 새 게임이 읽어 이어 간다
+    if (File.Exists(Path.Combine(dir, "game", "sw.js"))) foreach (string d in new[] { "game", "lib", "next" }) try { Directory.Delete(Path.Combine(dir, d), true); } catch { }
+  }
+  static void Save(string part, string to, Action<int> say) {
+    using (Stream s = Part(part)) using (FileStream f = File.Create(to)) {
+      byte[] b = new byte[1 << 20];
+      for (int n; (n = s.Read(b, 0, b.Length)) > 0;) { f.Write(b, 0, n); if (say != null) say((int)(s.Position * 100 / s.Length)); }
     }
   }
-  static void Save(string part, string to) { using (Stream s = Part(part)) using (FileStream f = File.Create(to)) s.CopyTo(f); }
 
   /** 바탕화면과 시작 메뉴의 바로 가기, 윈도우의 '설치된 앱' 목록 */
   public static void Register(string dir) {

@@ -1,4 +1,5 @@
 // 윈도우의 창: 키와 마우스를 받고, 모니터의 박자에 맞춰 장면과 메뉴를 그려 내보낸다
+#include "care.hpp"
 #include "game.hpp"
 #include "panel.hpp"
 #include "peer.hpp"
@@ -381,7 +382,9 @@ static void testing() {
 static int run() {
   Pack pack;
   if (!pack.open(folder + L"game.pak")) throw std::runtime_error("게임 파일(game.pak)이 없습니다.");
+  const bool first = GetFileAttributesW((folder + L"data\\save.json").c_str()) == INVALID_FILE_ATTRIBUTES;
   Store::open(folder + L"data\\save.json");
+  if (first) for (const auto &[k, v] : Care::old(folder).obj) Store::set(k, v); // 크롬 엔진으로 돌던 옛 프로그램에서 이어 간다
   const Json &m = Store::get("window");
   RECT area;
   SystemParametersInfoW(SPI_GETWORKAREA, 0, &area, 0);
@@ -418,6 +421,7 @@ static int run() {
   resize(), View::init(&words, App::scene);
   Window::vsync(1), findBeat();
   App::boot();
+  if (!afterFrame) Ui::after(20000, [] { Care::look(folder, [] { App::say("새 버전을 받아 두었습니다. 다음에 켤 때 바뀝니다", "good"); }); });
   double due = 0;
   for (MSG msg;;) {
     while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) { if (msg.message == WM_QUIT) return Install::wide ? 0 : 0; TranslateMessage(&msg), DispatchMessageW(&msg); }
@@ -431,7 +435,8 @@ static int run() {
     frame();
   }
 }
-int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
+int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR line, int) {
+  if (line && *line && !afterFrame) { CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED); if (Care::remove(line)) return 0; }
   const HANDLE one = CreateMutexW(nullptr, TRUE, L"SoulOfShadows.Game");
   if (GetLastError() == ERROR_ALREADY_EXISTS && !afterFrame) { // 이미 켜져 있으면 그 창을 앞으로 가져온다
     if (HWND w = FindWindowW(nullptr, TITLE)) { if (IsIconic(w)) ShowWindow(w, SW_RESTORE); SetForegroundWindow(w); }
@@ -440,6 +445,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
   wchar_t me[MAX_PATH * 4];
   GetModuleFileNameW(nullptr, me, (DWORD)std::size(me));
   folder = me, folder.resize(folder.find_last_of(L'\\') + 1);
+  if (!afterFrame && Care::swap(folder, one)) return 0;
   SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
   CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED), CreateDirectoryW((folder + L"data").c_str(), nullptr);
   int out = 0;

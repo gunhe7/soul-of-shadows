@@ -23,7 +23,7 @@ const FILES = {
   'assets/guide/fit.webp': 'dd467168da',
   'assets/guide/gaze.webp': '6348db6c33',
   'assets/guide/goal.webp': 'a12f354880',
-  'assets/guide/golden.webp': '5ee089a040',
+  'assets/guide/golden.webp': '7e133bd11d',
   'assets/guide/golem.webp': '7c336e56a3',
   'assets/guide/hound.webp': '44d491fce0',
   'assets/guide/kill.webp': '86d02944e5',
@@ -125,7 +125,7 @@ const FILES = {
   'js/post.js': 'caa9639466',
   'js/rank.js': '0d60fe7d5c',
   'js/ranked.js': 'c028dc58ca',
-  'js/render.js': '516b0d8e33',
+  'js/render.js': '97a79a5e40',
   'js/rift.js': '81a88c2ac1',
   'js/sfx.js': '49106def37',
   'js/shaders.js': '05e8420fb6',
@@ -135,11 +135,11 @@ const FILES = {
   'js/sound.js': '046d76d1f6',
   'js/synth.js': '5f571fb0bb',
   'js/util.js': '018fef9d05',
-  'js/view.js': 'd077b2ee42',
+  'js/view.js': 'abbb1e9cb0',
   'js/wheelart.js': '7348af350e',
   'js/wheelglsl.js': '801569eadc',
   'manifest.webmanifest': 'f6eb45cab3',
-  'index.html': '4f5f987cc3',
+  'index.html': '02960f752a',
 };
 /* 목록 끝 */
 

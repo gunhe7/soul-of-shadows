@@ -868,7 +868,7 @@ const View = (() => {
       if (type === 1) R.inst('staff', { x: wx, y: bob + 0.62 * s, z: wz, yaw: m.yaw, pitch: mix(-1.25, -0.45, hit), s: 0.62, c, seed: sd, kind: 4, real: m.rich ? 2 : 0 }); // 빛나지 않는 지팡이
       else R.inst(type === 2 ? 'sword' : 'dagger', { x: wx + Math.sin(m.yaw) * hit * 0.4, y: bob + 0.62 * s, z: wz + Math.cos(m.yaw) * hit * 0.4, yaw: m.yaw + 0.2 - hit * 0.5, pitch: mix(-0.7, 0.2, hit), s: type === 2 ? 0.92 : 0.8, c, seed: sd, kind: 4, hot: hit, real: m.rich ? 2 : 0 });
       R.quad(0, FXT.BLOB, X, 0.03, Z, 0, 0.72 * s, 0.72 * s, [0, 0, 0], 0.5);
-      if (m.rich) R.quad(0, FXT.CIRCLE, X, 0.05, Z, 0, 0.95 * s, 0.95 * s, TEAM_HOT[p], 0.8, 1), R.quad(1, FXT.GLOW, X, 0.6 * s, Z, 0, 1.5 * s, 1.5 * s, [1.5, 0.95, 0.25], 0.32 + 0.08 * Math.sin(time * 5 + m.seed * 30));
+      if (m.rich) R.quad(1, FXT.GLOW, X, 0.6 * s, Z, 0, 1.5 * s, 1.5 * s, [1.5, 0.95, 0.25], (p === me ? 0.32 : 0.12) + 0.06 * Math.sin(time * 5 + m.seed * 30)); // 상대 것은 붉은 테두리가 묻히지 않게 덜 빛난다
       R.quad(0, FXT.FOG, X, 0.09, Z, m.seed * 9 + time * 0.4, 0.7 * s, 0.7 * s, [mix(0.4, c[0], 0.25), mix(0.32, c[1], 0.2), mix(0.62, c[2], 0.2)], 0.5, 0, m.seed * 5);
       if (m.rich && Math.random() < d * 9) put({ t: FXT.GLOW, x: X + rand(-0.4, 0.4), y: rand(0.2, 1.1), z: Z + rand(-0.3, 0.3), c: [1.6, 1.1, 0.35], s0: rand(0.05, 0.1), life: 0.7, vy: 0.9 });
       if (fl & 2) R.inst('crystal', { x: X, y: -0.2, z: Z, s: 0.95 * s, yaw: m.seed * 6, c: [0.35, 0.85, 1.4], seed: m.seed, kind: 3, hot: 1 });

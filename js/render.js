@@ -499,9 +499,9 @@ const R = (() => {
     gl.depthMask(false);
     if (boneK) gl.useProgram(prog.heroE), gl.uniform1f(prog.heroE.u.uGrow, 0.05), drawHeroes(prog.heroE, cam.VP, 0, 'foes');
     if (SMALL.some((k) => mesh[k].foes)) {
-      const pe = prog.pieceE, w = 0.055 / Math.tan(cam.fov / 2);
+      const pe = prog.pieceE, w = 0.088 / Math.tan(cam.fov / 2);
       gl.useProgram(pe), gl.uniformMatrix4fv(pe.u.uVP, false, cam.VP), gl.uniform1f(pe.u.uTime, time), gl.uniform1f(pe.u.uMirror, 0);
-      for (let i = 0; i < 6; i++) gl.uniform2f(pe.u.uOff, (Math.cos((i * TAU) / 6) * w * H) / W, Math.sin((i * TAU) / 6) * w), drawMeshes(small, null, false, 'foes');
+      for (let i = 0; i < 8; i++) gl.uniform2f(pe.u.uOff, (Math.cos((i * TAU) / 8) * w * H) / W, Math.sin((i * TAU) / 8) * w), drawMeshes(small, null, false, 'foes');
     }
     gl.depthMask(true);
     if (boneK) drawHeroes(prog.hero, cam.VP, 0);

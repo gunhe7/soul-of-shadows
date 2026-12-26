@@ -14,6 +14,28 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'].find((f) => f && fs.existsSync(f));
 const TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.webp': 'image/webp', '.png': 'image/png' };
 const got = new Map();
+// 메뉴의 스타일과 그림. 스타일 안에 글로 적힌 그림(커서, 돌결)은 떼어 내 이름을 붙인다. 귀퉁이 무늬(orn)는 게임이 직접 그린다
+const pictures = [], styles = ['style', 'guide', 'social', 'rank', 'cursor'].filter((f) => fs.existsSync(path.join(ROOT, `css/${f}.css`))).map((f) => {
+  const s = fs.readFileSync(path.join(ROOT, `css/${f}.css`), 'utf8').replace(/url\((?:"(data:image\/[^"]+)"|(data:image\/[^)]+))\)/g, (all, a, b) => { const src = a || b; if (/viewBox/.test(src)) return all; const name = `${f}-${pictures.length}`; pictures.push([name, src]); return `url(${name})`; });
+  return [`css/${f}.css`, Buffer.from(s)];
+});
+for (const d of ['assets', 'assets/ui', 'assets/guide']) for (const f of fs.readdirSync(path.join(ROOT, d))) if (f.endsWith('.webp')) pictures.push([`${d}/${f}`, `/${d}/${f}`]);
+/** 점마다 이웃과의 차이로 바꿔 더 작게 눌리게 한다 (PNG 의 거르개와 같다). 줄마다 가장 고른 것을 고른다 */
+function sieve(b) {
+  const w = b.readUInt16LE(0) * 4, h = b.readUInt16LE(2), out = Buffer.alloc(4 + h * (w + 1)), tries = [0, 1, 2, 3].map(() => Buffer.alloc(w));
+  b.copy(out, 0, 0, 4);
+  for (let y = 0; y < h; y++) {
+    const at = 4 + y * w, sum = [0, 0, 0, 0];
+    for (let x = 0; x < w; x++) {
+      const v = b[at + x], l = x > 3 ? b[at + x - 4] : 0, u = y ? b[at + x - w] : 0, c = y && x > 3 ? b[at + x - w - 4] : 0, p = l + u - c, pl = Math.abs(p - l), pu = Math.abs(p - u), pc = Math.abs(p - c);
+      const g = [v, v - l, v - u, v - (pl <= pu && pl <= pc ? l : pu <= pc ? u : c)];
+      for (let k = 0; k < 4; k++) { const q = g[k] & 255; tries[k][x] = q, sum[k] += q < 128 ? q : 256 - q; }
+    }
+    const best = sum.indexOf(Math.min(...sum)), o = 4 + y * (w + 1);
+    out[o] = best, tries[best].copy(out, o + 1);
+  }
+  return out;
+}
 let finish;
 const done = new Promise((ok) => (finish = ok));
 
@@ -24,6 +46,7 @@ const server = http.createServer((q, r) => {
     q.on('data', (b) => bits.push(b)).on('end', () => { const b = Buffer.concat(bits); url === '/done' ? finish(b.toString()) : got.set(url.slice(6), b); r.end('ok'); });
     return;
   }
+  if (url === '/pictures') return void r.end(JSON.stringify(pictures));
   const f = path.join(ROOT, url);
   if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) return void ((r.statusCode = 404), r.end());
   r.setHeader('Content-Type', TYPE[path.extname(f)] || 'application/octet-stream'), fs.createReadStream(f).pipe(r);
@@ -39,6 +62,9 @@ try { fs.rmSync(home, { recursive: true, force: true, maxRetries: 8, retryDelay:
 if (said !== 'ok') console.error('굽지 못했습니다:', said), process.exit(1);
 
 for (const [name, d] of [['data.json', data], ['art.json', art]]) got.set(name, Buffer.from(JSON.stringify(d)));
+for (const [name, d] of got) if (name.startsWith('img/')) got.set(name, sieve(d));
+for (const [name, d] of styles) got.set(name, d);
+for (const f of fs.readdirSync(path.join(ROOT, 'assets/fonts'))) if (f.endsWith('.woff2')) got.set(`font/${f}`, fs.readFileSync(path.join(ROOT, 'assets/fonts', f)));
 const items = [...got].sort(([a], [b]) => (a < b ? -1 : 1)).map(([name, raw]) => ({ name: Buffer.from(name), raw, z: zlib.deflateRawSync(raw, { level: 9 }) }));
 let at = 8 + items.reduce((s, i) => s + 14 + i.name.length, 0);
 const head = Buffer.alloc(at);

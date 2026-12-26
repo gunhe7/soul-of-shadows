@@ -51,6 +51,15 @@
     await texels('orb', orb, orb.naturalWidth, orb.naturalHeight), await texels('fate', fate, fate.naturalWidth, fate.naturalHeight);
     await Engrave.fonts();
     await texels('tags', Engrave.tags(), 1024, 256);
+    // 메뉴의 그림. 앞의 4바이트에 크기를 적는다
+    for (const [name, src] of await (await fetch('/pictures')).json()) {
+      const i = await image(src), w = i.naturalWidth, h = i.naturalHeight, t = gl.createTexture(), f = gl.createFramebuffer(), px = new Uint8Array(4 + w * h * 4);
+      px.set([w & 255, w >> 8, h & 255, h >> 8]);
+      gl.bindTexture(gl.TEXTURE_2D, t), gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, i);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, f), gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+      gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px, 4), gl.deleteFramebuffer(f), gl.deleteTexture(t);
+      await post('img/' + name, px);
+    }
 
     Object.assign(meta, { FLOOR_MAP, ISLES, LAMPS, SHOP_ORBS: SHOP.orbs, SHOP_KEEPER: SHOP.keeper, HEROES_AT, LOD_STEP, REACH, PLACE_N, HASH_N, WHEEL_K, WHEEL_Y, WELL_R, HOLE_R, FATE_IDS: FATES.map((f) => f.id), FATE_ORBS: FATES.map((f) => FATE_ART[f.id].orb), FATE_COLS, FATE_ROWS, BONES: BONE.N });
     await post('meta.json', JSON.stringify(meta));

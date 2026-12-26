@@ -122,10 +122,10 @@ using StyleP = std::shared_ptr<const Style>;
 struct Event {
   string type;
   El *target = nullptr, *at = nullptr; // at: 지금 듣고 있는 요소
-  double x = 0, y = 0, wheel = 0;
-  int button = 0, clicks = 1;
+  double x = 0, y = 0, dx = 0, dy = 0, wheel = 0;
+  int button = 0, buttons = 0, clicks = 1;
   string key, code;
-  bool shift = false, ctrl = false, alt = false, repeat = false, prevented = false, stopped = false;
+  bool shift = false, ctrl = false, alt = false, repeat = false, prevented = false, stopped = false, halted = false, told = false; // halted: 다른 귀에도 들리지 않는다
 };
 using Hear = std::function<void(Event &)>;
 
@@ -143,7 +143,7 @@ struct El : std::enable_shared_from_this<El> {
   vector<ElP> kids;
   ElP before, after, anon; // ::before, ::after, flex 와 grid 안의 맨 글자를 감싸는 상자
   vector<std::pair<string, Hear>> ears;
-  string value; // input 의 값
+  string value, raw; // input 의 값, setHtml 로 마지막에 넣은 글
   bool hover = false, active = false, focus = false, ring = false, disabled = false, checked = false, hidden = false;
   Canvas *canvas = nullptr; // <canvas> 의 그림판
   void *hold = nullptr; // 그림판이 그려진 곳 (draw.cpp)
@@ -166,6 +166,8 @@ struct El : std::enable_shared_from_this<El> {
   int gen = 0, intrGen = 0;
   double intrLo = 0, intrHi = 0, cqw = 0, cqh = 0;
   Rect ink; // 그려지는 모든 것이 드는 자리 (화면 좌표)
+  Rect mine; // 그 가운데 자기 것만. 자리를 다시 잡은 뒤 달라진 것만 다시 그리려고 둔다
+  bool fresh = false; // 자리는 같아도 속이 달라졌다
 
   explicit El(string_view tag) : tag(tag) {}
   bool isText() const { return tag == "#text"; }
@@ -243,11 +245,14 @@ void restyle(El &e); // 하위까지
 void layout();
 void stain(const Rect &r);
 Rect inkOf(El &e);
+Rect unite(const Rect &a, const Rect &b);
 void relink(El &e);
 bool runs(const El &e); // 움직임이 있는지
 struct Metrics { double asc, desc; };
 Metrics metrics(const Flow &f);
 std::shared_ptr<const Shaped> shape(const Flow &f, string_view s);
+struct Em { double up, down; }; // 글자 한 칸의 위와 아래 (canvas 의 textBaseline)
+Em emOf(const Flow &f);
 double widthOf(const Shaped &s);
 /** 앞에서부터 몇 바이트까지가 w 안에 드는지 */
 size_t fitIn(const Flow &f, string_view s, double w);

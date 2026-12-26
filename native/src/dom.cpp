@@ -1,4 +1,4 @@
-// 요소, HTML 읽기, 선택자, 사건
+// 요소, HTML 읽기, 선택자
 #include "select.hpp"
 
 namespace Ui {
@@ -37,7 +37,7 @@ El &El::attr(string_view k, string_view v) {
   if (k == "hidden") return hide(true);
   if (k == "disabled") return able(false);
   if (k == "checked") { checked = true; return *this; }
-  if (k == "value") { value = v; stir(); return *this; }
+  if (k == "value") { value = v, fresh = true, stir(); return *this; }
   if (k == "style") { inl.clear(); for (auto &[p, q] : Rules::pairs(v)) inl.emplace_back(p, q); later(*this); return *this; }
   for (auto &[a, w] : attrs) if (a == k) { if (w != v) w = v, stale(*this, "[" + string(k)); return *this; }
   attrs.emplace_back(k, v), stale(*this, "[" + string(k));
@@ -62,7 +62,7 @@ El &El::style(string_view k, string_view v) {
 El &El::style(string_view k, double v) { char b[40]; snprintf(b, sizeof b, "%.6g", v); return style(k, b); }
 El &El::html(string_view s) { clear(); for (const ElP &e : Ui::parse(s)) append(e); return *this; }
 El &El::say(string_view s) {
-  if (kids.size() == 1 && kids[0]->isText()) { if (kids[0]->data == s) return *this; kids[0]->data = s, stir(); if (s.empty()) clear(); return *this; }
+  if (kids.size() == 1 && kids[0]->isText()) { if (kids[0]->data == s) return *this; kids[0]->data = s, kids[0]->fresh = true, stir(); if (s.empty()) clear(); return *this; }
   if (s.empty() && kids.empty()) return *this;
   clear();
   if (s.empty()) return *this;
@@ -74,7 +74,7 @@ string El::words() const { if (isText()) return data; string s; for (const ElP &
 static void gone(El &e) {
   if (doc.focus == &e) doc.focus = nullptr, e.focus = e.ring = false;
   std::erase(doc.stirred, &e);
-  e.shown = e.hover = e.active = false;
+  e.shown = e.hover = e.active = false, e.mine = e.ink = {};
   if (e.anon) std::erase(doc.stirred, e.anon.get());
   for (const ElP &q : {e.before, e.after}) if (q) gone(*q);
   for (const ElP &k : e.kids) gone(*k);
@@ -86,7 +86,7 @@ El &El::append(const ElP &e, int at) {
   later(Rules::empties || !e->isText() ? *this : *e), stir();
   return *this;
 }
-El &El::clear() { if (kids.empty()) return *this; for (const ElP &k : kids) k->paint(), wake(*k), gone(*k), k->parent = nullptr; kids.clear(), later(*this), stir(); return *this; }
+El &El::clear() { raw.clear(); if (kids.empty()) return *this; for (const ElP &k : kids) k->paint(), wake(*k), gone(*k), k->parent = nullptr; kids.clear(), later(*this), stir(); return *this; }
 void El::remove() {
   if (!parent) return;
   const ElP me = shared_from_this();
@@ -287,18 +287,4 @@ static bool climb(const El &e, const Complex &c, int i) {
 bool hits(const El &e, const Complex &c) { return climb(e, c, (int)c.parts.size() - 1); }
 } // namespace Rules
 bool matches(const El &e, string_view sel) { for (const auto &c : Rules::selector(sel)) if (Rules::hits(e, c)) return true; return false; }
-
-// ------------------------------------------------ 사건
-bool fire(El *e, Event &ev) {
-  if (!ev.target) ev.target = e;
-  vector<ElP> path; // 듣는 동안 지워져도 살아 있게
-  for (El *q = e; q; q = q->parent) path.push_back(q->shared_from_this());
-  for (const ElP &q : path) {
-    if (ev.type == "click" && q->disabled) return false;
-    ev.at = q.get();
-    for (size_t i = 0; i < q->ears.size(); i++) if (q->ears[i].first == ev.type) { const Hear f = q->ears[i].second; f(ev); }
-    if (ev.stopped) break;
-  }
-  return !ev.prevented;
-}
 } // namespace Ui

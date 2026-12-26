@@ -1,4 +1,4 @@
-// 규칙의 수치와 글(data.json), 몸짓과 꾸밈의 표(art.json)를 웹 게임에서 뽑아 native/build 에 적는다.
+// 규칙의 수치와 글(data.json), 몸짓과 꾸밈의 표(art.json), 메뉴의 뼈대와 글(ui.json)을 웹 게임에서 뽑아 native/build 에 적는다.
 // C++ 는 표를 따로 갖지 않고 이것을 읽으므로, 웹에서 수치를 고치면 그대로 따라온다.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -29,6 +29,19 @@ JSON.stringify({
   BEASTS: BEAST_IDS.map((id) => ({ id, names: Beasts.RIG[id].N, bones: Beasts.RIG[id].J, par: Beasts.RIG[id].par, act: Beasts.ACT[id], top: BEAST_DATA[id].top })),
 })`, { atob, performance }));
 
+// 메뉴: index.html 의 몸통, 게임 방법의 쪽들, 그림 단추. 키 이름은 설정에서 바뀌므로 ‹s:soul› 같은 자리표로 적어 두고 게임이 채운다
+const page = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8'), cut = (name, from, to) => { const s = fs.readFileSync(path.join(ROOT, 'js', name), 'utf8'), a = s.indexOf(from); return s.slice(a, s.indexOf(to, a) + to.length); };
+export const ui = JSON.parse(vm.runInNewContext(`${read([...RULES, 'fate'])}
+;${cut('hud.js', 'const ROLES = [', '`);')}
+const FATE_TEX = 'fate', esc = String, Sound = {}, got = {};
+const Keys = { span: (k) => '‹s:' + k + '›', name: (k) => '‹n:' + k + '›', title: (k) => '‹t:' + k + '›' };
+const el = (tag, cls, html) => { got.guide = html; throw got; };
+;${read(['guide'])}
+try { Guide.make(); } catch (e) { if (e !== got) throw e; }
+const Social = (() => { ${cut('social.js', "const L = 'fill", '\n  };')} return { ICON }; })();
+JSON.stringify({ GUIDE: got.guide, PAGES: Guide.PAGES.length, ROLES, ICON: Social.ICON, COAST: ISLES.map((_, i) => Array.from({ length: 72 }, (_, j) => +coast(i, (j * TAU) / 72).toFixed(4))) })`));
+ui.BODY = page.slice(page.indexOf('<body'), page.indexOf('<script src=')).trim();
+
 fs.mkdirSync(out, { recursive: true });
-for (const [name, d] of [['data', data], ['art', art]]) fs.writeFileSync(path.join(out, `${name}.json`), JSON.stringify(d));
-if (process.argv[1] === fileURLToPath(import.meta.url)) for (const name of ['data', 'art']) console.log(`${name}.json ${(fs.statSync(path.join(out, `${name}.json`)).size / 1024).toFixed(0)}KB`);
+for (const [name, d] of [['data', data], ['art', art], ['ui', ui]]) fs.writeFileSync(path.join(out, `${name}.json`), JSON.stringify(d));
+if (process.argv[1] === fileURLToPath(import.meta.url)) for (const name of ['data', 'art', 'ui']) console.log(`${name}.json ${(fs.statSync(path.join(out, `${name}.json`)).size / 1024).toFixed(0)}KB`);

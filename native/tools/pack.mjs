@@ -8,7 +8,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { data, art } from './data.mjs';
+import { data, art, ui } from './data.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'), OUT = path.join(ROOT, 'native/build');
 const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'].find((f) => f && fs.existsSync(f));
@@ -20,6 +20,7 @@ const pictures = [], styles = ['style', 'guide', 'social', 'rank', 'cursor'].fil
   return [`css/${f}.css`, Buffer.from(s)];
 });
 for (const d of ['assets', 'assets/ui', 'assets/guide']) for (const f of fs.readdirSync(path.join(ROOT, d))) if (f.endsWith('.webp')) pictures.push([`${d}/${f}`, `/${d}/${f}`]);
+pictures.push(['fate', /data:image[^']+/.exec(fs.readFileSync(path.join(ROOT, 'js/fatetex.js'), 'utf8'))[0]]); // 게임 방법에 놓이는 원판의 구슬
 /** 점마다 이웃과의 차이로 바꿔 더 작게 눌리게 한다 (PNG 의 거르개와 같다). 줄마다 가장 고른 것을 고른다 */
 function sieve(b) {
   const w = b.readUInt16LE(0) * 4, h = b.readUInt16LE(2), out = Buffer.alloc(4 + h * (w + 1)), tries = [0, 1, 2, 3].map(() => Buffer.alloc(w));
@@ -61,7 +62,7 @@ await new Promise((ok) => (chrome.exitCode === null ? chrome.on('exit', ok) : ok
 try { fs.rmSync(home, { recursive: true, force: true, maxRetries: 8, retryDelay: 250 }); } catch {}
 if (said !== 'ok') console.error('굽지 못했습니다:', said), process.exit(1);
 
-for (const [name, d] of [['data.json', data], ['art.json', art]]) got.set(name, Buffer.from(JSON.stringify(d)));
+for (const [name, d] of [['data.json', data], ['art.json', art], ['ui.json', ui]]) got.set(name, Buffer.from(JSON.stringify(d)));
 for (const [name, d] of got) if (name.startsWith('img/')) got.set(name, sieve(d));
 for (const [name, d] of styles) got.set(name, d);
 for (const f of fs.readdirSync(path.join(ROOT, 'assets/fonts'))) if (f.endsWith('.woff2')) got.set(`font/${f}`, fs.readFileSync(path.join(ROOT, 'assets/fonts', f)));

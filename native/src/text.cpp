@@ -7,8 +7,19 @@ IDWriteFactory5 *factory = nullptr;
 static IDWriteInMemoryFontFileLoader *memory = nullptr;
 static IDWriteTextAnalyzer *analyzer = nullptr;
 static IDWriteFontCollection *system = nullptr;
-struct Face { IDWriteFontFace *f = nullptr; double up = 0, down = 0, unit = 1000; }; // 글꼴의 높이 (1 em 가운데)
-static void note(Face &a) { DWRITE_FONT_METRICS m; a.f->GetMetrics(&m), a.unit = m.designUnitsPerEm, a.up = m.ascent / a.unit, a.down = m.descent / a.unit; }
+struct Face { IDWriteFontFace *f = nullptr; double up = 0, down = 0, unit = 1000, top = 0.8; }; // 글꼴의 높이 (1 em 가운데). top 은 em 을 위아래로 나눈 자리
+static void note(Face &a) {
+  DWRITE_FONT_METRICS m;
+  a.f->GetMetrics(&m), a.unit = m.designUnitsPerEm, a.up = m.ascent / a.unit, a.down = m.descent / a.unit, a.top = a.up / std::max(0.01, a.up + a.down);
+  const void *p = nullptr; // OS/2 표의 sTypoAscender, sTypoDescender
+  void *hold = nullptr;
+  UINT32 n = 0;
+  BOOL has = FALSE;
+  if (FAILED(a.f->TryGetFontTable(DWRITE_MAKE_OPENTYPE_TAG('O', 'S', '/', '2'), &p, &n, &hold, &has)) || !has) return;
+  const auto at = [&](int i) { return (int16_t)(((const u8 *)p)[i] << 8 | ((const u8 *)p)[i + 1]); };
+  if (n >= 72) if (const int up = at(68), down = at(70); up - down > 0) a.top = (double)up / (up - down);
+  a.f->ReleaseFontTable(hold);
+}
 static Face cinzel[2], korean[2], latin[2];
 static Face load(const Pack &pack, const char *name) {
   Face a;
@@ -99,6 +110,7 @@ int decode(string_view s, size_t &i) {
   for (int k = 0; k < n && i < s.size(); k++) v = v << 6 | (s[i++] & 63);
   return v;
 }
+Em emOf(const Flow &f) { const double t = Text::first(f.family, f.weight > 500).top; return {t * f.fs, (1 - t) * f.fs}; }
 Metrics metrics(const Flow &f) { const Text::Face &a = Text::first(f.family, f.weight > 500); return {jround(a.up * f.fs), jround(a.down * f.fs)}; }
 
 std::shared_ptr<const Shaped> shape(const Flow &f, string_view s) {

@@ -655,14 +655,19 @@ void wear(El &e, const StyleP &was) {
   const Style &s = *e.now;
   if (was && was->f == s.f && was->l == s.l) return;
   if (!was || !(was->f == s.f)) { const bool out = !was || was->f.disp != s.f.disp || was->f.pos != s.f.pos || s.f.pos < Pos::absolute; if (out && e.op) e.op->stir(); if (out && e.parent) e.parent->stir(); else e.stir(); }
-  if (e.shown) stain(e.ink), e.stir(); // 모습만 달라져도 잉크가 드는 자리는 다시 잰다
+  if (!e.shown) return;
+  stain(e.ink);
+  if (was && was->f == s.f) { // 모습만 달라졌으면 잉크가 드는 자리만 다시 잰다
+    stain(inkOf(e));
+    for (El *p = e.parent; p; p = p->parent) if (p->shown) p->ink = unite(p->ink, e.ink);
+  } else e.stir();
 }
 void dress(El &e, const Style &up, bool off);
 void pseudo(El &e, ElP &at, const char *name) {
   const StyleP s = compute(e, *e.now, name);
   if (!s || s->f.noText || s->f.disp == Disp::none || e.f().disp == Disp::none) { if (at) at->paint(), at = nullptr, e.stir(); return; }
   if (!at) at = std::make_shared<El>(string("::") + name), at->parent = &e, e.stir();
-  if (at->kids.empty() ? !s->f.text.empty() : at->kids[0]->data != s->f.text) { at->kids.clear(); if (!s->f.text.empty()) { const ElP t = std::make_shared<El>("#text"); t->data = s->f.text, t->parent = at.get(), at->kids.push_back(t); } at->stir(); }
+  if (at->kids.empty() ? !s->f.text.empty() : at->kids[0]->data != s->f.text) { at->paint(), at->kids.clear(); if (!s->f.text.empty()) { const ElP t = std::make_shared<El>("#text"); t->data = s->f.text, t->parent = at.get(), at->kids.push_back(t); } at->stir(); }
   const StyleP was = at->now;
   if (at->base ? at->base->anims != s->anims : true) { at->plays.clear(); for (const Anim &a : s->anims) at->plays.push_back({a.name, doc.time}); }
   if (at->base && !doc.still) for (const Trans &t : s->trans) if (blend(nullptr, *at->base, *s, 0, t.prop) && t.dur > 0) { std::erase_if(at->moves, [&](const Moving &m) { return m.prop == t.prop; }); at->moves.push_back({t.prop, at->now, doc.time, t.dur, t.delay, t.ease}); }

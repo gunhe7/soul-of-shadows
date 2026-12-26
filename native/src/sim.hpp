@@ -228,6 +228,7 @@ struct Sim {
   void seal(bool won = false);
   // 거점 (post.cpp)
   int door(int p, double x, double z) const;
+  bool collide(double &x, double &z, double r);
 
 private:
   void fight(double dt);
@@ -256,7 +257,6 @@ private:
   void guard(Ent &t, double dt);
   void tick(Ent &u, double dt);
   bool lurks(const Ent &u);
-  bool collide(double &x, double &z, double r);
   bool collide(Ent &u) { return collide(u.x, u.z, u.r ? u.r : RULE.R); }
   double stride(const Ent &u) { return !u.alive || u.cast || u.dash || u.hop || u.flurry || u.stun > 0 || u.root > 0 ? 0 : r2(speed(u)); }
   void settle();

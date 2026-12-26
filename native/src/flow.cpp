@@ -16,7 +16,7 @@ static bool itemKind(Disp d) { return d >= Disp::flex && d <= Disp::inlineGrid; 
 static void conceal(El &e) {
   if (e.gen == -1) return;
   if (e.shown) stain(e.ink);
-  e.gen = -1, e.shown = false, e.op = nullptr;
+  e.gen = -1, e.shown = false, e.op = nullptr, e.mine = {};
   for (const ElP &q : {e.before, e.after, e.anon}) if (q) conceal(*q);
   for (const ElP &k : e.kids) conceal(*k);
 }
@@ -60,6 +60,8 @@ static void natural(const El &e, double &w, double &h) {
   if (e.tag == "img") return sizeOfPicture(e.attr("src"), w, h);
   const string a = e.attr("width"), b = e.attr("height");
   w = a.empty() ? 300 : atof(a.c_str()), h = b.empty() ? 150 : atof(b.c_str());
+  double x, y, vw, vh;
+  if (a.empty() && b.empty() && e.tag == "svg" && sscanf(e.attr("viewBox").c_str(), "%lf %lf %lf %lf", &x, &y, &vw, &vh) == 4 && vw > 0) h = w * vh / vw;
 }
 
 // ------------------------------------------------ 글줄
@@ -190,7 +192,6 @@ static double lines(El &e, vector<El *> &run, double x0, double y0, double cw, d
   if (!any) return 0;
   for (Unit &q : u) if (q.k == Unit::Box) placeAtom(*q.el, cw, ch), q.w = q.el->w + q.el->mar[1] + q.el->mar[3];
   const Flow &f = e.f();
-  const Metrics own = metrics(f);
   double y = y0;
   vector<El *> open; // 앞줄에서 이어지는 요소
   size_t i = 0;
@@ -813,7 +814,7 @@ static void afloat(El &e) {
   edges(e, W);
   const double l = f.in[3].at(W), r = f.in[1].at(W), t = f.in[0].at(H), o = f.in[2].at(H);
   double w = boxW(e, f.w, W), h = boxH(e, f.h, H);
-  if (replaced(e)) { double nw, nh; natural(e, nw, nh); if (nan(w)) w = nan(h) ? nw + sideW(e) : (h - sideH(e)) * (nh ? nw / nh : 1) + sideW(e); if (nan(h)) h = f.ratio ? byRatio(e, w, false) : (w - sideW(e)) * (nw ? nh / nw : 1) + sideH(e); }
+  if (replaced(e)) { double nw, nh; natural(e, nw, nh); if (e.tag == "svg" && nan(w) && nan(h) && !nan(l) && !nan(r) && !e.hasAttr("width")) w = W - l - r - e.mar[1] - e.mar[3]; if (nan(w)) w = nan(h) ? nw + sideW(e) : (h - sideH(e)) * (nh ? nw / nh : 1) + sideW(e); if (nan(h)) h = f.ratio ? byRatio(e, w, false) : (w - sideW(e)) * (nw ? nh / nw : 1) + sideH(e); }
   if (nan(h) && !nan(t) && !nan(o)) h = std::max(sideH(e), H - t - o - e.mar[0] - e.mar[2]);
   if (nan(w)) w = f.ratio && !nan(h) && (nan(l) || nan(r)) ? byRatio(e, clampH(e, h, H), true) : !nan(l) && !nan(r) ? std::max(sideW(e), W - l - r - e.mar[1] - e.mar[3]) : shrink(e, W - (nan(l) ? 0 : l) - (nan(r) ? 0 : r) - e.mar[1] - e.mar[3]);
   place(e, W, H, clampW(e, w, W), nan(h) ? NAN : clampH(e, h, H));
@@ -840,7 +841,7 @@ static void afloat(El &e) {
 }
 /** 흐름이 다 놓인 뒤, 위에서부터 띄운 것을 놓는다 */
 static void rise(El &e) {
-  const auto one = [&](El &k) { if (k.isText() || !k.now || k.gen == -1 || k.f().disp == Disp::none) return; if (floats(k)) afloat(k); if (k.shown || k.f().disp == Disp::contents || !k.boxed) rise(k); };
+  const auto one = [&](El &k) { if (k.isText() || !k.now || k.f().disp == Disp::none) return; if (floats(k)) afloat(k); if (k.shown || k.f().disp == Disp::contents || !k.boxed) rise(k); };
   if (e.before) one(*e.before);
   for (const ElP &k : e.kids) one(*k);
   if (e.after) one(*e.after);
@@ -877,10 +878,14 @@ static Rect screenOf(const El &e, Rect r) {
   return {x0, y0, x1 - x0, y1 - y0};
 }
 Rect El::rect() { settle(); if (!shown) return {}; const Spot p = plainAt(*this); return screenOf(*this, {p.x, p.y, w, h}); }
-static Rect unite(const Rect &a, const Rect &b) { if (a.w <= 0 || a.h <= 0) return b; if (b.w <= 0 || b.h <= 0) return a; const double x = std::min(a.x, b.x), y = std::min(a.y, b.y); return {x, y, std::max(a.x + a.w, b.x + b.w) - x, std::max(a.y + a.h, b.y + b.h) - y}; }
+Rect unite(const Rect &a, const Rect &b) { if (a.w <= 0 || a.h <= 0) return b; if (b.w <= 0 || b.h <= 0) return a; const double x = std::min(a.x, b.x), y = std::min(a.y, b.y); return {x, y, std::max(a.x + a.w, b.x + b.w) - x, std::max(a.y + a.h, b.y + b.h) - y}; }
+static bool differ = false; // 달라진 것만 골라 다시 그릴 곳에 넣는다
+static double bleed = 0;    // 위의 요소들이 빛이나 그림자로 번지게 하는 만큼
+static bool same(const Rect &a, const Rect &b) { return std::fabs(a.x - b.x) + std::fabs(a.y - b.y) + std::fabs(a.w - b.w) + std::fabs(a.h - b.h) < 0.001; }
+static void forget(El &e) { e.mine = e.ink = {}; for (const ElP &q : {e.before, e.after, e.anon}) if (q) forget(*q); for (const ElP &k : e.kids) forget(*k); }
 /** 그림자와 빛까지 든 자리. 아이들의 것도 함께 새로 잰다 */
 Rect inkOf(El &e) {
-  if (e.isText() ? !e.op : (!e.shown && e.f().disp != Disp::contents && e.gen != doc.gen && e.gen != 0)) return {};
+  if (e.isText() ? !e.op : !e.now || (!e.shown && e.f().disp != Disp::contents && e.gen != doc.gen && e.gen != 0)) { if (differ && e.ink.w > 0) stain(e.ink), forget(e); return {}; }
   Rect r;
   double grow = 0;
   if (e.shown) {
@@ -893,12 +898,19 @@ Rect inkOf(El &e) {
     a += 2;
     r = screenOf(e, {p.x - a, p.y - a, e.w + 2 * a, e.h + 2 * a});
   }
+  const Rect own = r, was = e.ink;
+  const size_t marks = doc.stains.size();
+  const double over = bleed;
+  bleed += grow;
+  if (differ && (e.fresh || !same(own, e.mine))) for (const Rect &q : {e.mine, own}) if (q.w > 0) stain({q.x - bleed, q.y - bleed, q.w + 2 * bleed, q.h + 2 * bleed});
+  e.mine = own, e.fresh = false;
   const auto one = [&](El &k) { const Rect q = inkOf(k); if (e.isText() || !e.now || !(e.shown && (e.f().ovX || !e.l().clip.empty()))) r = unite(r, q); };
   for (const ElP &q : {e.before, e.after}) if (q) one(*q);
   for (const ElP &k : e.kids) one(k->anon && k->anon->shown ? *k->anon : *k);
   if (e.tag == "#anon") for (const ElP &k : e.parent->kids) if (k->anon.get() == &e) one(*k);
+  bleed = over;
   if (grow) r = {r.x - grow, r.y - grow, r.w + 2 * grow, r.h + 2 * grow};
-  for (const El *q = &e; q; q = q->parent) if (!q->isText() && q->now && (q->l().persp || std::any_of(q->l().xf.begin(), q->l().xf.end(), [](const Xf &x) { return x.k >= Xf::TurnX; }))) { r = {r.x - r.w * 0.2, r.y - r.h * 0.2, r.w * 1.4, r.h * 1.4}; break; }
+  for (const El *q = &e; q; q = q->parent) if (!q->isText() && q->now && (q->l().persp || std::any_of(q->l().xf.begin(), q->l().xf.end(), [](const Xf &x) { return x.k >= Xf::TurnX; }))) { r = {r.x - r.w * 0.2, r.y - r.h * 0.2, r.w * 1.4, r.h * 1.4}; if (differ && doc.stains.size() != marks) stain(was), stain(r); break; }
   return e.ink = r;
 }
 void stain(const Rect &r) {
@@ -928,11 +940,12 @@ void layout() {
   std::erase_if(tops, [&](El *q) { for (El *p = q->parent; p; p = p->parent) if (std::find(tops.begin(), tops.end(), p) != tops.end()) return true; return false; });
   for (El *q : tops) {
     doc.gen++;
-    const Rect was = q->ink;
     if (q == doc.html.get()) { edges(*q, doc.w), place(*q, doc.w, doc.h, doc.w, NAN), q->x = q->y = 0, q->op = nullptr; } else { if (q->f().disp == Disp::none) { conceal(*q); continue; } afloat(*q); }
     rise(*q);
+    differ = true, bleed = 0;
+    for (El *p = q->parent; p; p = p->parent) if (p->now && !p->isText()) for (const Filter &f : p->l().filter) bleed += f.k == Filter::Drop ? f.s.blur * 3.0 + std::max(std::fabs(f.s.x), std::fabs(f.s.y)) + 2 : f.k == Filter::Blur ? f.v * 3.0 : 0;
     const Rect now = inkOf(*q);
-    stain(was), stain(now);
+    differ = false, bleed = 0;
     for (El *p = q->parent; p; p = p->parent) if (p->shown) p->ink = unite(p->ink, now);
   }
 }

@@ -1,6 +1,7 @@
 // 메뉴를 칠한다. 쌓임 맥락, 바탕, 그림자, 테두리 그림, 거르개(filter)까지 웹의 차례를 따른다 (test/ui.mjs 가 크롬의 그림과 견준다)
 #include <initguid.h>
 #include "draw.hpp"
+#include "order.hpp"
 #include <d2d1effects_2.h>
 #include <list>
 
@@ -98,6 +99,7 @@ void sizeOfPicture(const string &url, double &w, double &h) { int a = 0, b = 0; 
 
 namespace {
 using Draw::Pic;
+using namespace Order;
 D2D1_COLOR_F ink(const Color &c, double a = 1) { return {(float)c.r, (float)c.g, (float)c.b, (float)(c.a * a)}; }
 D2D1_RECT_F box(const Rect &r) { return {(float)r.x, (float)r.y, (float)(r.x + r.w), (float)(r.y + r.h)}; }
 Rect meet(const Rect &a, const Rect &b) { const double x = std::max(a.x, b.x), y = std::max(a.y, b.y); return {x, y, std::min(a.x + a.w, b.x + b.w) - x, std::min(a.y + a.h, b.y + b.h) - y}; }
@@ -106,14 +108,6 @@ Rect grow(const Rect &r, double n) { return {r.x - n, r.y - n, r.w + 2 * n, r.h 
 Rect whole(const Rect &r) { const double x = floor(r.x), y = floor(r.y); return {x, y, ceil(r.x + r.w) - x, ceil(r.y + r.h) - y}; }
 Rect snap(const Rect &r) { const double x = jround(r.x), y = jround(r.y); return {x, y, jround(r.x + r.w) - x, jround(r.y + r.h) - y}; }
 Rect cut(const Rect &r, const float *e) { return {r.x + e[3], r.y + e[0], std::max(0.0, r.w - e[1] - e[3]), std::max(0.0, r.h - e[0] - e[2])}; }
-struct Spot { double x = 0, y = 0; };
-Spot at(const El &e) { Spot p; for (const El *q = &e; q; q = q->op) p.x += q->x, p.y += q->y - (q->op ? q->op->scroll : 0); return {floor(p.x * 64 + 0.05) / 64, floor(p.y * 64 + 0.05) / 64}; } // 크롬처럼 64분의 1점 단위로
-bool deepXf(const El &e) { for (const Xf &x : e.l().xf) if (x.k >= Xf::TurnX) return true; return false; }
-bool item(const El &e) { return e.parent && e.parent->now && e.parent->f().disp >= Disp::flex && e.parent->f().disp <= Disp::inlineGrid; }
-bool zed(const El &e) { return !e.l().zAuto && (e.f().pos != Pos::flow || item(e)); }
-/** 쌓임 맥락을 만드는지 */
-bool heap(const El &e) { const Look &l = e.l(); return zed(e) || l.opacity < 1 || warped(e) || !l.filter.empty() || !l.mask.empty() || !l.clip.empty() || l.screen || l.persp || l.back || e.f().pos == Pos::fixed; }
-bool lifted(const El &e) { return e.f().pos != Pos::flow || heap(e); }
 bool wide(const Shadow &s) { return s.blur > 0.01f; }
 constexpr UINT32 BEST = 2; // 흐리기의 가장 고운 셈
 /** 4x4 행렬. 점을 왼쪽에 둔다 (Direct2D 의 순서) */
@@ -687,13 +681,6 @@ struct Painter {
   }
 
   // ---------------------------------- 흐름
-  template <class F> static void kidsOf(El &e, F f) {
-    if (e.before) f(*e.before);
-    for (const ElP &k : e.kids) k->isText() ? (void)(k->anon && k->anon->shown ? f(*k->anon) : (void)0) : (void)f(*k);
-    if (e.after) f(*e.after);
-  }
-  static bool alive(const El &k) { return k.now && k.gen != -1 && k.f().disp != Disp::none; }
-  bool clips(const El &e) const { return e.f().ovX || e.f().ovY; }
   void openClip(El &e) { const Spot p = at(e); const Rect r = snap({p.x, p.y, e.w, e.h}), in = cut(r, e.f().bor); pushClip(in, inset(round(e, r), e.f().bor)); }
   void shutClip(El &e) { const Spot p = at(e); const Rect r = snap({p.x, p.y, e.w, e.h}); popClip(inset(round(e, r), e.f().bor)); }
   /** 요소 하나를 통째로: 겉, 속, 아이들 */
@@ -712,7 +699,6 @@ struct Painter {
     if (e.barW > 0) bar(e);
   }
   void each(El &e) { if (e.tag == "svg") return; kidsOf(e, [&](El &k) { if (!alive(k)) return; if (k.f().disp == Disp::contents) return each(k); if (lifted(k)) return; if (k.boxed && !inlineBox(k, e)) solidly(k); }); }
-  static bool inlineBox(const El &k, const El &e) { for (const Piece &p : e.line) if (p.el == &k) return true; return false; }
   static bool under(const El *t, const El *e, bool &lift) { // t 가 e 의 줄 안에서 들린 요소에 들었는지
     lift = false;
     if (e->tag == "#anon") e = e->parent;
@@ -758,15 +744,6 @@ struct Painter {
   }
 
   // ---------------------------------- 쌓임 맥락
-  struct Lay { El *e; int z; };
-  void collect(El &e, std::vector<Lay> &out) {
-    kidsOf(e, [&](El &k) {
-      if (!alive(k) || k.tag == "svg") { if (k.now && alive(k) && lifted(k)) out.push_back({&k, zed(k) ? k.l().z : 0}); return; }
-      const bool up = k.f().disp != Disp::contents && lifted(k);
-      if (up) out.push_back({&k, zed(k) ? k.l().z : 0});
-      if (!up || !heap(k)) collect(k, out);
-    });
-  }
   /** 층 하나. root 는 이 맥락의 주인: 그 사이의 잘라내기를 다시 건다 */
   void lay(El &k, El &root) {
     if (!k.shown || !seen(k)) return;

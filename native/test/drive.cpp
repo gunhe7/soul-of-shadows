@@ -1,0 +1,119 @@
+// 게임을 켜고 시키는 대로 눌러 보며 화면을 찍는다 (시험용): SOUL_DRIVE 에 적힌 파일의 줄을 차례로 한다
+//   wait <초> | until <고르는 말> | click <고르는 말> | at <x> <y> | down <키> | up <키> | tap <키> | press <0|2> | release <0|2> | type <글> | shot <파일> | tree <고르는 말> | text <고르는 말> | fps <초> | quit
+#include <cstdlib>
+#include <fstream>
+#include "../src/game.hpp"
+#include "../src/gl.hpp"
+#include "../src/panel.hpp"
+#include "../src/window.hpp"
+#include <dbghelp.h>
+
+extern void (*afterFrame)(double now);
+extern double laps[8];
+extern vector<Ui::Rect> painted;
+extern void pulse(double &n, double &tick, double &gap);
+static vector<string> todo;
+static size_t next_ = 0;
+static double idle = 0, since = 0, shots = 0;
+static int frames = 0;
+static FILE *log_ = nullptr;
+template <class... T> static void say(const char *f, T... a) { fprintf(log_, f, a...), fflush(log_); }
+static void shot(const string &name) {
+  RECT r;
+  GetClientRect(Window::hwnd, &r);
+  vector<u8> px((size_t)r.right * r.bottom * 4);
+  glBindFramebuffer(GL_FRAMEBUFFER, 0), glReadBuffer(GL_BACK), glPixelStorei(GL_PACK_ALIGNMENT, 1), glReadPixels(0, 0, r.right, r.bottom, GL_BGRA, GL_UNSIGNED_BYTE, px.data());
+  FILE *f = fopen(name.c_str(), "wb");
+  if (!f) return say("쓰지 못함 %s\n", name.c_str());
+  const int head[2] = {(int)r.right, (int)r.bottom};
+  fwrite(head, 4, 2, f);
+  for (int y = r.bottom; y--;) fwrite(&px[(size_t)y * r.right * 4], 4, r.right, f);
+  fclose(f);
+}
+extern Glass ui;
+static vector<u8> menu() { // 메뉴의 판을 그대로 읽어 온다
+  Ref<ID3D11Texture2D> t;
+  D3D11_TEXTURE2D_DESC d;
+  ui.mine(), ui.tx->GetDesc(&d), d.Usage = D3D11_USAGE_STAGING, d.BindFlags = 0, d.MiscFlags = 0, d.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+  Draw::d3d->CreateTexture2D(&d, nullptr, t.out()), Draw::d3dc->CopyResource(t.get(), ui.tx.get());
+  D3D11_MAPPED_SUBRESOURCE m;
+  vector<u8> v((size_t)d.Width * d.Height * 4);
+  if (SUCCEEDED(Draw::d3dc->Map(t.get(), 0, D3D11_MAP_READ, 0, &m))) { for (UINT y = 0; y < d.Height; y++) memcpy(&v[(size_t)y * d.Width * 4], (u8 *)m.pData + (size_t)y * m.RowPitch, (size_t)d.Width * 4); Draw::d3dc->Unmap(t.get(), 0); }
+  return v;
+}
+/** 바뀐 곳만 다시 그려 온 판이, 처음부터 다 그린 것과 같은지 */
+static void check() {
+  Ui::settle();
+  const auto rest = std::move(Ui::doc.stains);
+  Ui::doc.stains.clear();
+  if (!rest.empty()) ui.mine(), Ui::paint(ui.bmp.get(), rest);
+  const auto a = menu();
+  Ui::paint(ui.bmp.get(), {{0, 0, Ui::doc.w, Ui::doc.h}});
+  const auto b = menu();
+  ui.theirs({});
+  int n = 0, x0 = 1 << 30, y0 = x0, x1 = 0, y1 = 0;
+  for (size_t i = 0; i < a.size(); i++) if (std::abs(a[i] - b[i]) > 6) { const int x = i / 4 % ui.w, y = i / 4 / ui.w; n++, x0 = std::min(x0, x), y0 = std::min(y0, y), x1 = std::max(x1, x), y1 = std::max(y1, y); }
+  if (n) say("메뉴가 다르게 남음 %d점 %d,%d %dx%d\n", n, x0, y0, x1 - x0 + 1, y1 - y0 + 1); else say("메뉴 같음\n");
+}
+static void tree(const El &e, int d) { if (e.isText()) return; string c; for (const string &q : e.cls) c += "." + q; say("%*s%s%s%s [%s] %.0f,%.0f %.0fx%.0f\n", d * 2, "", e.tag.c_str(), e.id.empty() ? "" : ("#" + e.id).c_str(), c.c_str(), e.shown ? "보임" : "숨음", const_cast<El &>(e).rect().x, const_cast<El &>(e).rect().y, e.w, e.h); for (const ElP &k : e.kids) tree(*k, d + 1); }
+static void step(double now) {
+  frames++;
+  while (next_ < todo.size()) {
+    if (now < idle) return;
+    const string line = todo[next_];
+    const size_t sp = line.find(' ');
+    const string op = line.substr(0, sp), a = sp == string::npos ? "" : line.substr(sp + 1);
+    if (op == "until") { El *e = $(a); if (!since) since = now; Ui::settle(); if (!(e && e->shown) && now - since < 20000) return; if (!(e && e->shown)) say("나타나지 않음: %s\n", a.c_str()); since = 0; }
+    if (op == "stains") { static int n = 0; if (!n) n = atoi(a.c_str()); for (const Ui::Rect &r : painted) say("%.0f,%.0f %.0fx%.0f  ", r.x, r.y, r.w, r.h); say("\n"); if (--n) return; }
+    if (op == "fps") { if (!since) { since = now, frames = 0, std::fill(laps, laps + 8, 0.0); return; } if (now - since < atof(a.c_str()) * 1000) return; say("fps %.1f  머리 %.2f 장면 %.2f 글자 %.2f 스타일 %.2f 메뉴 %.2f 합치기 %.2f 내보내기 %.2f ms\n", frames * 1000 / (now - since), laps[0] / frames, laps[1] / frames, laps[2] / frames, laps[3] / frames, laps[4] / frames, laps[5] / frames, laps[6] / frames), since = 0; }
+    next_++;
+    if (op == "wait") idle = now + atof(a.c_str()) * 1000;
+    else if (op == "click") { El *e = $(a); if (!e) { say("없음: %s\n", a.c_str()); continue; } const Ui::Rect r = e->rect(); const double x = r.x + r.w / 2, y = r.y + r.h / 2; Ui::moved(x, y), Ui::pressed(0, x, y), Ui::released(0, x, y); idle = now + 30; }
+    else if (op == "at") { double x = 0, y = 0; sscanf(a.c_str(), "%lf %lf", &x, &y), Ui::moved(x, y); }
+    else if (op == "press") Ui::pressed(atoi(a.c_str()), Ui::mouseX(), Ui::mouseY());
+    else if (op == "release") Ui::released(atoi(a.c_str()), Ui::mouseX(), Ui::mouseY());
+    else if (op == "down") Ui::keyed(true, a, false, false, false, false);
+    else if (op == "up") Ui::keyed(false, a, false, false, false, false);
+    else if (op == "tap") Ui::keyed(true, a, false, false, false, false), Ui::keyed(false, a, false, false, false, false);
+    else if (op == "type") { std::wstring w(MultiByteToWideChar(CP_UTF8, 0, a.c_str(), -1, nullptr, 0), 0); MultiByteToWideChar(CP_UTF8, 0, a.c_str(), -1, w.data(), (int)w.size()), w.pop_back(), Ui::typed(w); }
+    else if (op == "shot") { shot(a), say("찍음 %s\n", a.c_str()); idle = now + 1; return; }
+    else if (op == "tree") { if (El *e = $(a)) tree(*e, 0); }
+    else if (op == "text") { El *e = $(a); say("%s: %s\n", a.c_str(), e ? e->words().c_str() : "(없음)"); }
+    else if (op == "pick") { double x = 0, y = 0; sscanf(a.c_str(), "%lf %lf", &x, &y); for (El *e = Ui::pick(x, y); e; e = e->parent) { string c; for (const string &q : e->cls) c += "." + q; say("%s%s%s < ", e->tag.c_str(), e->id.empty() ? "" : ("#" + e->id).c_str(), c.c_str()); } say("\n"); }
+    else if (op == "check") check();
+    else if (op == "pulse") { double n, t, g; pulse(n, t, g), say("박자 %.2f x %.2fms, 방금 %.2fms\n", n, t, g); }
+    else if (op == "gl") say("GL 오류 %x\n", glGetError());
+    else if (op == "quit") { say("끝\n"); ExitProcess(0); }
+  }
+}
+/** 죽은 자리를 적는다. 이름은 llvm-symbolizer 대신 함께 나온 pdb 를 dbghelp 로 읽는다 */
+static LONG WINAPI died(EXCEPTION_POINTERS *x) {
+  say("죽음 %lx %p\n", x->ExceptionRecord->ExceptionCode, x->ExceptionRecord->ExceptionAddress);
+  SymSetOptions(SYMOPT_UNDNAME | SYMOPT_LOAD_LINES), SymInitialize(GetCurrentProcess(), nullptr, TRUE);
+  CONTEXT c = *x->ContextRecord;
+  for (int i = 0; i < 24 && c.Rip; i++) {
+    alignas(SYMBOL_INFO) char b[sizeof(SYMBOL_INFO) + 400]{};
+    SYMBOL_INFO *s = (SYMBOL_INFO *)b;
+    s->SizeOfStruct = sizeof *s, s->MaxNameLen = 399;
+    DWORD64 off = 0, base = 0;
+    DWORD col = 0;
+    IMAGEHLP_LINE64 l{sizeof l};
+    const bool named = SymFromAddr(GetCurrentProcess(), c.Rip, &off, s);
+    const bool lined = SymGetLineFromAddr64(GetCurrentProcess(), c.Rip, &col, &l);
+    say("  %s +%llx %s:%lu\n", named ? s->Name : "?", off, lined ? l.FileName : "", lined ? l.LineNumber : 0);
+    PRUNTIME_FUNCTION f = RtlLookupFunctionEntry(c.Rip, &base, nullptr);
+    if (!f) { c.Rip = *(DWORD64 *)c.Rsp, c.Rsp += 8; continue; }
+    void *data; DWORD64 frame_;
+    RtlVirtualUnwind(UNW_FLAG_NHANDLER, base, c.Rip, f, &c, &data, &frame_, nullptr);
+  }
+  ExitProcess(9);
+}
+static const bool on = [] {
+  const char *f = getenv("SOUL_DRIVE"), *l = getenv("SOUL_DRIVE_LOG");
+  if (!f) return false;
+  log_ = fopen(l ? l : "drive.log", "wb");
+  std::ifstream s(f);
+  for (string t; std::getline(s, t);) { while (!t.empty() && (u8)t.back() <= 32) t.pop_back(); if (!t.empty() && t[0] != '#') todo.push_back(t); }
+  SetUnhandledExceptionFilter(died), afterFrame = step;
+  return true;
+}();

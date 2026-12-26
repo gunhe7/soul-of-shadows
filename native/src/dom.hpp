@@ -147,6 +147,9 @@ struct El : std::enable_shared_from_this<El> {
   bool hover = false, active = false, focus = false, ring = false, disabled = false, checked = false, hidden = false;
   Canvas *canvas = nullptr; // <canvas> 의 그림판
   void *hold = nullptr; // 그림판이 그려진 곳 (draw.cpp)
+  unsigned glass = 0; // 그래픽카드가 바로 얹는 그림판이면 그 그림의 번호. OpenGL 이 그린 것은 위아래가 뒤집혀 있다
+  bool upright = false; // 그 그림을 Direct2D 가 그렸다 (뒤집히지 않았다)
+  bool apart = false; // 메뉴에 섞어 그리지 않고 OpenGL 이 바로 얹는다 (panes)
 
   // 계산한 스타일
   StyleP base, now; // 규칙대로의 값, 움직임까지 섞은 값
@@ -219,7 +222,8 @@ struct Doc {
   bool styleDirty = true, mediaDirty = true, still = false; // still: 움직임을 끈다 (시험용)
   vector<El *> stirred; // 자리를 다시 잡을 곳
   vector<Rect> stains; // 다시 그릴 곳
-  int gen = 1;
+  vector<ElP> panes; // OpenGL 이 그리는 그림판들. 뒤에 있는 것부터
+  int gen = 1, news = 1; // news: 스타일이나 자리가 바뀔 때마다 하나씩 는다
   int pickA = 0, pickB = 0; // 글 칸에서 고른 곳 (바이트). 같으면 글자 막대만
   bool blink = true; // 글자 막대가 보이는 때
 };

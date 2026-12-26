@@ -4,6 +4,7 @@
 #include "render.hpp"
 #include "window.hpp"
 #include <commctrl.h>
+#include <deque>
 #include <dwmapi.h>
 #include <dxgi1_2.h>
 #include <imm.h>
@@ -285,6 +286,22 @@ double App::wish() { return std::max(gfx.cap > 0 ? 1000.0 / gfx.cap : gfx.cap ? 
 
 // ------------------------------------------------ 그려서 내보내기
 Glass ui;                 // 메뉴의 판
+static std::deque<Glass> above; // OpenGL 이 그린 그림판(대장간, 상점)이 있으면 그 위의 메뉴는 여기에
+/** 메뉴를 칠할 판들. 앞의 것은 그림판의 뒤에, 다음 것은 그 앞에 놓인다 */
+vector<Glass *> pages(size_t n) {
+  vector<Glass *> v{&ui};
+  while (above.size() < n) above.emplace_back();
+  for (size_t i = 0; i < n; i++) { if (above[i].w != W || above[i].h != H) above[i].mine(), above[i].size(W, H); v.push_back(&above[i]); }
+  return v;
+}
+void ink(const vector<Ui::Rect> &at) {
+  const auto to = pages(Ui::split().size());
+  vector<ID2D1Bitmap1 *> b;
+  for (Glass *g : to) g->mine(), b.push_back(g->bmp.get());
+  for (const ElP &e : Ui::doc.panes) if (!e->apart && e->shown) if (Glass *g = Glass::of(e->glass)) g->mine(); // 메뉴에 섞어 그리는 그림판
+  Ui::paint(b, at);
+  for (Glass *g : to) g->theirs(at);
+}
 static Glass veil;        // 장면 위 글자의 판
 static Board words;       // 장면 위에 쓰는 글자 (웹의 #over)
 static struct { Tex t; GLuint f = 0; } still; // 장면을 따로 남겨 둘 때: 뒤를 흐리게 하는 창이 떴거나, 장면이 멈춰 있을 때
@@ -318,10 +335,11 @@ static void frame() {
   App::frame(now), lap(1), words.done(), Jobs::drain();
   Forge::frame(now), Desk::frame(now), lap(2);
   Ui::tick(now / 1000), Ui::settle(), lap(3);
+  const auto &panes = Ui::split();
   haze = Ui::haze();
   if (haze > 0) for (Ui::Rect &r : Ui::doc.stains) r = {r.x - haze * 3, r.y - haze * 3, r.w + haze * 6, r.h + haze * 6}; // 흐려진 뒤쪽은 둘레로 번진다
   if (afterFrame) painted = Ui::doc.stains;
-  if (!Ui::doc.stains.empty()) { const auto at = std::move(Ui::doc.stains); Ui::doc.stains.clear(), ui.mine(), Ui::paint(ui.bmp.get(), at), ui.theirs(at); }
+  if (!Ui::doc.stains.empty()) { const auto at = std::move(Ui::doc.stains); Ui::doc.stains.clear(), ink(at); }
   lap(4), veil.theirs({{0, 0, (double)W, (double)H}});
   if (keep) {
     if (haze > 0) Panel::haze(still.t.id, W, H, haze * ratio);
@@ -330,7 +348,15 @@ static void frame() {
   glBindFramebuffer(GL_FRAMEBUFFER, 0), glViewport(0, 0, W, H);
   const El &over = *$("#over");
   if (over.shown && over.l().opacity > 0) Panel::lay(veil.tex, over.l().opacity);
-  Panel::lay(ui.tex), lap(5);
+  Panel::lay(ui.tex);
+  for (size_t i = 0; i < panes.size(); i++) { // 그림판과 그 위의 메뉴
+    const El &e = *panes[i];
+    const Ui::Rect r = Ui::snapped(e);
+    if (Glass *g = Glass::of(e.glass)) g->theirs({{0, 0, (double)g->w, (double)g->h}});
+    if (e.l().opacity > 0) Panel::hang(e.glass, {jround(r.x * ratio), jround(r.y * ratio), jround(r.w * ratio), jround(r.h * ratio)}, H, e.l().opacity, e.upright);
+    Panel::lay(above[i].tex);
+  }
+  lap(5);
   if (afterFrame) afterFrame(now), lap(-1);
   Window::present(), lap(6);
   static string cur;

@@ -1,20 +1,5 @@
 // 아직 옮기지 않은 것의 빈자리
 #include "../src/net.hpp"
-#ifndef HAS_FORGE
-namespace Forge {
-bool on = false;
-V3 tintOf(const string &c) { for (const OrbArt &o : A.orbs) if (o.id == c) return o.tint; for (const FateArt &f : A.fates) if (c == "fate:" + f.id) return f.tint; return c.ends_with("1") ? V3{1, 0.4, 0.4} : V3{0.4, 0.6, 1}; }
-void home() {} void homeEnd() {} void homeRest() {} void homeWake() {} void size() {} void frame(double) {}
-Later<void *> face(ElP, string) { co_return nullptr; }
-void card(El &, const string &, int) {} void cardLeave() {} void cardEnd() {}
-Later<void> intro(ElP, Show, Later<void>, function<void()> f) { f(); co_return; }
-}
-namespace Desk {
-void load(El *) {} void open() {} void close() {} void sync(State) {} void frame(double) {}
-std::optional<Spot> where(int, int) { return {}; }
-bool hides(int) { return false; } bool drawn(int, const string &, int) { return false; } bool sold(int, std::optional<Spot>) { return false; } void loosed(int, std::optional<Spot>, int) {} bool fitted(int, int, int, std::optional<Spot>, int, int) { return false; } void fused(int, std::optional<Spot>, std::optional<Spot>, int) {}
-}
-#endif
 #ifndef HAS_SOUND
 namespace Sound {
 void unlock() {} void music(const char *) {} void volumes(double, double) {} double intro() { return 0; }

@@ -1,5 +1,6 @@
 // WebGL2 함수 선언: 실제 구현은 src/board3d.js 가 넘겨준다 (객체는 정수 번호로 주고받는다)
 #pragma once
+#ifndef KIT // 윈도우 게임(native/src/kit.hpp)은 이 함수들을 따로 갖고 있다
 
 #define JS(name) extern "C" __attribute__((import_module("env"), import_name(#name)))
 
@@ -64,3 +65,4 @@ enum {
   GL_ONE = 1, GL_ZERO = 0, GL_SRC_ALPHA = 0x0302, GL_ONE_MINUS_SRC_ALPHA = 0x0303,
   GL_COLOR_BUFFER_BIT = 0x4000, GL_DEPTH_BUFFER_BIT = 0x0100
 };
+#endif

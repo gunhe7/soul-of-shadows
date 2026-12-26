@@ -92,6 +92,8 @@ void card(El &box, const string &type, int side);
 void cardLeave(), cardEnd();
 struct Show { double hit, swell, end; };
 Later<void> intro(ElP box, Show s, Later<void> skip, function<void()> onStart);
+/** 돌고 있는 구슬 한 알의 그림 (Direct2D 의 것, 위아래가 뒤집혀 있다). 다른 장면을 그리는 중이면 null */
+void *brush(int type, double yaw, double tilt, double t, double hot);
 } // namespace Forge
 namespace Desk {
 struct Spot { double x, y, r; };

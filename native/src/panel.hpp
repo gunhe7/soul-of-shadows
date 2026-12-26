@@ -63,12 +63,15 @@ struct Glass {
   int w = 0, h = 0;
   Ref<ID3D11Texture2D> tx;
   Ref<ID2D1Bitmap1> bmp;
-  GLuint tex = 0;
+  GLuint tex = 0, fbo = 0;
+  bool drawn = false; // OpenGL 이 그리고 Direct2D 가 읽는 판. size 보다 먼저 정한다
   void size(int w, int h);
-  /** Direct2D 가 그리기 전에 부른다 */
+  /** Direct2D 가 쓰기 전에 부른다 */
   void mine();
   /** OpenGL 이 쓰기 전에 부른다. at 은 바뀐 곳 (함께 쓰기가 안 되는 컴퓨터에서만 본다) */
   void theirs(const vector<Ui::Rect> &at);
+  /** 그 번호의 그림을 가진 판 */
+  static Glass *of(GLuint tex);
   ~Glass();
 private:
   void *link = nullptr;
@@ -81,4 +84,6 @@ void init(const Pack &pack);
 void haze(GLuint from, int w, int h, double s);
 /** 그림 한 장을 화면 가득 얹는다 (투명도를 미리 곱한 것) */
 void lay(GLuint tex, double alpha = 1);
+/** 그림을 화면의 네모(점)에 얹는다. H 는 화면의 높이, upright 는 Direct2D 가 그린 것 */
+void hang(GLuint tex, const Ui::Rect &at, int H, double alpha, bool upright);
 } // namespace Panel

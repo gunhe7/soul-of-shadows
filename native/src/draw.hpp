@@ -35,11 +35,22 @@ bool sizeOf(const string &name, int &w, int &h); // 풀지 않고 크기만
 vector<u8> pixels(const string &name, int &w, int &h);
 Ref<ID2D1DeviceContext> context();
 Ref<ID2D1Bitmap1> canvas(int w, int h, const void *px = nullptr); // 그릴 수 있는 판
+vector<u8> read(ID2D1Bitmap1 *b, int w, int h); // 판의 점 (BGRA)
 } // namespace Draw
 
 namespace Ui {
-/** 문서를 칠한다. 고칠 곳(at)만 지우고 다시 그린다 */
-void paint(ID2D1Bitmap1 *to, const vector<Rect> &at);
+/** OpenGL 이 그린 그림판 가운데 메뉴에 섞지 않고 바로 얹어도 되는 것들. 그런 것이 있으면 메뉴를 그 앞과 뒤로 나누어 여러 판에 칠한다. 그림판이 바뀌어도 메뉴를 다시 칠하지 않아도 된다 */
+const vector<El *> &split();
+/** 문서를 칠한다. 고칠 곳(at)만 지우고 다시 그린다. 판은 나눈 수보다 하나 많아야 한다 */
+void paint(const vector<ID2D1Bitmap1 *> &to, const vector<Rect> &at);
+inline void paint(ID2D1Bitmap1 *to, const vector<Rect> &at) { paint(vector<ID2D1Bitmap1 *>{to}, at); }
+Rect snapped(const El &e); // 그림판이 놓이는 자리 (점에 맞춘 것)
+Ref<ID2D1PathGeometry1> path(const string &d, bool odd = false); // SVG 의 d 속성
+Ref<ID2D1PathGeometry1> polygon(const vector<D2D1_POINT_2F> &p);
+void glyphs(ID2D1DeviceContext *c, const Shaped &s, float x, float y, ID2D1Brush *b); // 글을 쓴다
+Ref<ID2D1Geometry> outline(const Shaped &s);                                          // 글의 윤곽. 첫 글자의 밑줄 왼쪽 끝이 (0, 0)
+/** 선 그림을 흰색으로 그린다. 어두운 색으로 칠한 곳은 뚫는다 */
+void etch(ID2D1DeviceContext *c, const D2D1::Matrix3x2F &m, const El &svg, double w, double h);
 /** 뒤를 흐리게 하는 창(backdrop-filter)이 떠 있으면 그 정도 */
 double haze();
 Rect innerOf(const El &e); // 테두리와 안쪽 여백을 뺀 자리 (변형 없이)

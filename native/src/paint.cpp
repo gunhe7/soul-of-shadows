@@ -132,10 +132,7 @@ void Board::fillText(const string &s, double x, double y) {
   std::shared_ptr<const Ui::Shaped> run;
   const D2D1_POINT_2F p = place(s, x, y, run);
   const auto b = brush(fillStyle);
-  for (const auto &r : run->runs) {
-    const DWRITE_GLYPH_RUN g{r.face, r.em, (UINT32)r.g.size(), r.g.data(), r.adv.data(), r.off.data(), FALSE, 0};
-    c->DrawGlyphRun({p.x + r.x, p.y}, &g, b.get(), DWRITE_MEASURING_MODE_NATURAL);
-  }
+  Ui::glyphs(c.get(), *run, p.x, p.y, b.get());
 }
 void Board::strokeText(const string &s, double x, double y) { // 같은 글은 윤곽을 한 번만 만든다
   struct Made { std::shared_ptr<const Ui::Shaped> run; Ref<ID2D1GeometryRealization> g; };
@@ -151,19 +148,7 @@ void Board::strokeText(const string &s, double x, double y) { // 같은 글은 �
   auto [at, fresh] = kept.try_emplace(key);
   if (fresh) {
     at->second.run = run;
-    Ref<ID2D1GeometryGroup> all;
-    vector<Ref<ID2D1Geometry>> hold;
-    vector<ID2D1Geometry *> list;
-    for (const auto &r : run->runs) {
-      Ref<ID2D1PathGeometry1> g;
-      Ref<ID2D1GeometrySink> q;
-      Draw::d2d->CreatePathGeometry(g.out()), g->Open(q.out()), q->SetFillMode(D2D1_FILL_MODE_WINDING);
-      r.face->GetGlyphRunOutline(r.em, r.g.data(), r.adv.data(), r.off.data(), (UINT32)r.g.size(), FALSE, FALSE, q.get()), q->Close();
-      Ref<ID2D1TransformedGeometry> t;
-      Draw::d2d->CreateTransformedGeometry(g.get(), Matrix3x2F::Translation(r.x, 0), t.out());
-      list.push_back(t.get()), hold.emplace_back(std::exchange(t.p, nullptr));
-    }
-    if (!list.empty()) Draw::d2d->CreateGeometryGroup(D2D1_FILL_MODE_WINDING, list.data(), (UINT32)list.size(), all.out());
+    const auto all = run->runs.empty() ? Ref<ID2D1Geometry>() : Ui::outline(*run);
     if (all && c1) c1->CreateStrokedGeometryRealization(all.get(), 0.1f / k, (float)lineWidth, pen(), at->second.g.out());
   }
   if (!at->second.g) return;

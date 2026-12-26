@@ -805,6 +805,7 @@ static bool contained(El &e) { // cqw, cqh 의 기준이 달라졌으면 그 속
 void settle() {
   if (doc.mediaDirty) size(doc.w, doc.h);
   for (int n = 0; n < 4 && (doc.styleDirty || !doc.stirred.empty()); n++) {
+    doc.news++;
     if (doc.styleDirty) doc.styleDirty = false, walk(*doc.html, false);
     if (!doc.stirred.empty()) layout(), contained(*doc.html);
   }

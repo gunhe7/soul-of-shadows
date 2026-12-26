@@ -2,7 +2,9 @@
 // 주머니와 받침, 발톱과 끼우는 장면은 SHADOWS 원본(four-shadows/cpp 의 desk.hpp, wheel.hpp)을 옮겼고, 장착판은 원본 원판의 흑요석과 자물쇠로 새로 지었다.
 // 투명한 캔버스 한 장에 그린다. 물건마다 제 시점이 있어서, 화면(HTML)의 어느 자리에든 정해 준 크기로 놓인다.
 // 빌드: node tools/desk/build.mjs  (결과물 js/deskwasm.js 는 저장소에 함께 둔다). 부르는 쪽은 js/desk3d.js
+#ifndef EXPORT
 #define EXPORT(name) extern "C" __attribute__((export_name(#name)))
+#endif
 #include <string.h>
 #include "gl.hpp"
 #include "math3d.hpp"

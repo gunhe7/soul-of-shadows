@@ -31,14 +31,21 @@ static void shot(const string &name) {
   fclose(f);
 }
 extern Glass ui;
+extern vector<Glass *> pages(size_t n);
+extern void ink(const vector<Ui::Rect> &at);
 static vector<u8> menu() { // 메뉴의 판을 그대로 읽어 온다
-  Ref<ID3D11Texture2D> t;
-  D3D11_TEXTURE2D_DESC d;
-  ui.mine(), ui.tx->GetDesc(&d), d.Usage = D3D11_USAGE_STAGING, d.BindFlags = 0, d.MiscFlags = 0, d.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
-  Draw::d3d->CreateTexture2D(&d, nullptr, t.out()), Draw::d3dc->CopyResource(t.get(), ui.tx.get());
-  D3D11_MAPPED_SUBRESOURCE m;
-  vector<u8> v((size_t)d.Width * d.Height * 4);
-  if (SUCCEEDED(Draw::d3dc->Map(t.get(), 0, D3D11_MAP_READ, 0, &m))) { for (UINT y = 0; y < d.Height; y++) memcpy(&v[(size_t)y * d.Width * 4], (u8 *)m.pData + (size_t)y * m.RowPitch, (size_t)d.Width * 4); Draw::d3dc->Unmap(t.get(), 0); }
+  vector<u8> v;
+  for (Glass *g : pages(Ui::split().size())) {
+    Ref<ID3D11Texture2D> t;
+    D3D11_TEXTURE2D_DESC d;
+    g->mine(), g->tx->GetDesc(&d), d.Usage = D3D11_USAGE_STAGING, d.BindFlags = 0, d.MiscFlags = 0, d.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+    Draw::d3d->CreateTexture2D(&d, nullptr, t.out()), Draw::d3dc->CopyResource(t.get(), g->tx.get());
+    D3D11_MAPPED_SUBRESOURCE m;
+    const size_t at = v.size();
+    v.resize(at + (size_t)d.Width * d.Height * 4);
+    if (SUCCEEDED(Draw::d3dc->Map(t.get(), 0, D3D11_MAP_READ, 0, &m))) { for (UINT y = 0; y < d.Height; y++) memcpy(&v[at + (size_t)y * d.Width * 4], (u8 *)m.pData + (size_t)y * m.RowPitch, (size_t)d.Width * 4); Draw::d3dc->Unmap(t.get(), 0); }
+    g->theirs({});
+  }
   return v;
 }
 /** 바뀐 곳만 다시 그려 온 판이, 처음부터 다 그린 것과 같은지 */
@@ -46,13 +53,12 @@ static void check() {
   Ui::settle();
   const auto rest = std::move(Ui::doc.stains);
   Ui::doc.stains.clear();
-  if (!rest.empty()) ui.mine(), Ui::paint(ui.bmp.get(), rest);
+  if (!rest.empty()) ink(rest);
   const auto a = menu();
-  Ui::paint(ui.bmp.get(), {{0, 0, Ui::doc.w, Ui::doc.h}});
+  ink({{0, 0, Ui::doc.w, Ui::doc.h}});
   const auto b = menu();
-  ui.theirs({});
   int n = 0, x0 = 1 << 30, y0 = x0, x1 = 0, y1 = 0;
-  for (size_t i = 0; i < a.size(); i++) if (std::abs(a[i] - b[i]) > 6) { const int x = i / 4 % ui.w, y = i / 4 / ui.w; n++, x0 = std::min(x0, x), y0 = std::min(y0, y), x1 = std::max(x1, x), y1 = std::max(y1, y); }
+  for (size_t i = 0; i < a.size(); i++) if (std::abs(a[i] - b[i]) > 6) { const int x = i / 4 % ui.w, y = i / 4 / ui.w % ui.h; n++, x0 = std::min(x0, x), y0 = std::min(y0, y), x1 = std::max(x1, x), y1 = std::max(y1, y); }
   if (n) say("메뉴가 다르게 남음 %d점 %d,%d %dx%d\n", n, x0, y0, x1 - x0 + 1, y1 - y0 + 1); else say("메뉴 같음\n");
 }
 static void tree(const El &e, int d) { if (e.isText()) return; string c; for (const string &q : e.cls) c += "." + q; say("%*s%s%s%s [%s] %.0f,%.0f %.0fx%.0f\n", d * 2, "", e.tag.c_str(), e.id.empty() ? "" : ("#" + e.id).c_str(), c.c_str(), e.shown ? "보임" : "숨음", const_cast<El &>(e).rect().x, const_cast<El &>(e).rect().y, e.w, e.h); for (const ElP &k : e.kids) tree(*k, d + 1); }

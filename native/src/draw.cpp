@@ -41,6 +41,14 @@ Ref<ID2D1Bitmap1> canvas(int w, int h, const void *px) {
   plain()->CreateBitmap({(UINT32)std::max(1, w), (UINT32)std::max(1, h)}, px, w * 4, D2D1::BitmapProperties1(px ? D2D1_BITMAP_OPTIONS_NONE : D2D1_BITMAP_OPTIONS_TARGET, D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED), 96, 96), b.out());
   return b;
 }
+vector<u8> read(ID2D1Bitmap1 *b, int w, int h) {
+  vector<u8> px((size_t)w * h * 4);
+  Ref<ID2D1Bitmap1> out;
+  plain()->CreateBitmap({(UINT32)w, (UINT32)h}, nullptr, 0, D2D1::BitmapProperties1(D2D1_BITMAP_OPTIONS_CPU_READ | D2D1_BITMAP_OPTIONS_CANNOT_DRAW, D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED), 96, 96), out.out());
+  D2D1_MAPPED_RECT r;
+  if (out && SUCCEEDED(out->CopyFromBitmap(nullptr, b, nullptr)) && SUCCEEDED(out->Map(D2D1_MAP_OPTIONS_READ, &r))) { for (int y = 0; y < h; y++) memcpy(&px[(size_t)y * w * 4], r.bits + (size_t)y * r.pitch, (size_t)w * 4); out->Unmap(); }
+  return px;
+}
 bool sizeOf(const string &name, int &w, int &h) {
   static std::unordered_map<string, std::pair<int, int>> kept;
   auto [at, fresh] = kept.try_emplace(name);
@@ -95,6 +103,35 @@ Pic *pic(const string &name) {
 } // namespace Draw
 
 namespace Ui {
+void glyphs(ID2D1DeviceContext *c, const Shaped &s, float x, float y, ID2D1Brush *b) {
+  for (const auto &r : s.runs) {
+    const DWRITE_GLYPH_RUN g{r.face, r.em, (UINT32)r.g.size(), r.g.data(), r.adv.data(), r.off.data(), FALSE, 0};
+    c->DrawGlyphRun({x + r.x, y}, &g, b, DWRITE_MEASURING_MODE_NATURAL);
+  }
+}
+Ref<ID2D1Geometry> outline(const Shaped &s) {
+  vector<Ref<ID2D1Geometry>> hold;
+  vector<ID2D1Geometry *> list;
+  for (const auto &r : s.runs) {
+    Ref<ID2D1PathGeometry1> g;
+    Ref<ID2D1GeometrySink> k;
+    Draw::d2d->CreatePathGeometry(g.out()), g->Open(k.out()), k->SetFillMode(D2D1_FILL_MODE_WINDING);
+    r.face->GetGlyphRunOutline(r.em, r.g.data(), r.adv.data(), r.off.data(), (UINT32)r.g.size(), FALSE, FALSE, k.get()), k->Close();
+    Ref<ID2D1TransformedGeometry> t;
+    Draw::d2d->CreateTransformedGeometry(g.get(), D2D1::Matrix3x2F::Translation(r.x, 0), t.out());
+    list.push_back(t.get()), hold.emplace_back(std::exchange(t.p, nullptr));
+  }
+  Ref<ID2D1GeometryGroup> all;
+  Draw::d2d->CreateGeometryGroup(D2D1_FILL_MODE_WINDING, list.data(), (UINT32)list.size(), all.out());
+  return Ref<ID2D1Geometry>(std::exchange(all.p, nullptr));
+}
+Ref<ID2D1PathGeometry1> polygon(const vector<D2D1_POINT_2F> &p) {
+  Ref<ID2D1PathGeometry1> g;
+  Ref<ID2D1GeometrySink> s;
+  Draw::d2d->CreatePathGeometry(g.out()), g->Open(s.out()), s->SetFillMode(D2D1_FILL_MODE_WINDING);
+  s->BeginFigure(p[0], D2D1_FIGURE_BEGIN_FILLED), s->AddLines(p.data() + 1, (UINT32)p.size() - 1), s->EndFigure(D2D1_FIGURE_END_CLOSED), s->Close();
+  return g;
+}
 void sizeOfPicture(const string &url, double &w, double &h) { int a = 0, b = 0; Draw::sizeOf(url, a, b), w = a, h = b; }
 
 namespace {
@@ -240,10 +277,31 @@ struct Painter {
   Matrix3x2F M = Matrix3x2F::Identity(); // 문서에서 화면으로
   Rect cull; // 화면에서 그릴 곳
   int depth = 0;
+  bool root = false, white = false; // root: 화면의 판에 바로 그린다. white: 흰색으로만 그린다
   Ref<ID2D1SolidColorBrush> solid;
   Painter(ID2D1DeviceContext *c, double ox, double oy, Rect cull) : c(c), ox(ox), oy(oy), cull(cull) { c->CreateSolidColorBrush(D2D1::ColorF(0), solid.out()); }
   bool flatInk = false; // 반듯하게 그리는 중에는 화면의 자리로 거르지 않는다
   bool seen(const El &e) const { return flatInk || touches(e.ink, cull); }
+  // ---------------------------------- 나누어 그리기
+  inline static vector<El *> gaps;           // OpenGL 이 바로 얹는 그림판
+  inline static vector<ID2D1Bitmap1 *> pages; // 그 앞과 뒤의 판
+  size_t page = 0;
+  struct Cut { Rect r; Round rr; Matrix3x2F at; };
+  vector<Cut> open; // 지금 걸려 있는 잘라내기와 그때의 변형
+  void start() { c->SetTarget(pages[page]), c->SetTransform(Matrix3x2F::Identity()), c->PushAxisAlignedClip(box(cull), D2D1_ANTIALIAS_MODE_ALIASED), c->Clear(), set(); }
+  void finish() { c->SetTransform(Matrix3x2F::Identity()), c->PopAxisAlignedClip(); }
+  /** 그림판을 지났으니 그 위의 판으로 넘어간다 */
+  void cross() {
+    for (size_t i = open.size(); i--;) open[i].rr.any ? c->PopLayer() : c->PopAxisAlignedClip();
+    finish(), page++, start();
+    const auto was = std::move(open);
+    const Matrix3x2F M0 = M;
+    open.clear();
+    for (const Cut &q : was) M = q.at, set(), pushClip(q.r, q.rr);
+    M = M0, set();
+  }
+  /** e 를 건너뛴다. 그 속에 그림판이 있으면 판은 넘어가야 한다 */
+  void skip(const El &e) { if (root) while (page < gaps.size() && gaps[page]->inside(&e)) cross(); }
   void set() { c->SetTransform(M * Matrix3x2F::Translation((float)-ox, (float)-oy)); }
   void set(const Matrix3x2F &own) { c->SetTransform(own * M * Matrix3x2F::Translation((float)-ox, (float)-oy)); }
   ID2D1Brush *of(const Color &q, double a = 1) { solid->SetColor(ink(q, a)); return solid.get(); }
@@ -369,10 +427,11 @@ struct Painter {
     if (clipped) popClip(rr);
   }
   void pushClip(const Rect &r, const Round &rr) {
+    if (root) open.push_back({r, rr, M});
     if (rr.any) c->PushLayer(D2D1::LayerParameters1(box(r), shapeOf(r, rr).get(), D2D1_ANTIALIAS_MODE_PER_PRIMITIVE, D2D1::IdentityMatrix(), 1, nullptr, D2D1_LAYER_OPTIONS1_NONE), nullptr);
     else c->PushAxisAlignedClip(box(r), D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
   }
-  void popClip(const Round &rr) { rr.any ? c->PopLayer() : c->PopAxisAlignedClip(); }
+  void popClip(const Round &rr) { if (root) open.pop_back(); rr.any ? c->PopLayer() : c->PopAxisAlignedClip(); }
 
   // ---------------------------------- 그림자
   /** 흐린 모양을 만든다. draw 가 그린 것을 s 만큼 흐린다. area 는 만들 자리 */
@@ -528,25 +587,10 @@ struct Painter {
   }
 
   // ---------------------------------- 글
-  void glyphs(ID2D1DeviceContext *d, const Shaped &s, float x, float y, ID2D1Brush *b) {
-    for (const auto &r : s.runs) {
-      const DWRITE_GLYPH_RUN g{r.face, r.em, (UINT32)r.g.size(), r.g.data(), r.adv.data(), r.off.data(), FALSE, 0};
-      d->DrawGlyphRun({x + r.x, y}, &g, b, DWRITE_MEASURING_MODE_NATURAL);
-    }
-  }
   /** 색이 번지는 글자는 윤곽을 채운다 (크롬도 이때는 글자를 굵게 하지 않는다) */
-  void outline(const Shaped &s, float x, float y, ID2D1Brush *b) {
-    Matrix3x2F was;
-    c->GetTransform(&was);
-    for (const auto &r : s.runs) {
-      Ref<ID2D1PathGeometry1> g;
-      Ref<ID2D1GeometrySink> k;
-      Draw::d2d->CreatePathGeometry(g.out()), g->Open(k.out()), k->SetFillMode(D2D1_FILL_MODE_WINDING);
-      r.face->GetGlyphRunOutline(r.em, r.g.data(), r.adv.data(), r.off.data(), (UINT32)r.g.size(), FALSE, FALSE, k.get()), k->Close();
-      Ref<ID2D1TransformedGeometry> t;
-      Draw::d2d->CreateTransformedGeometry(g.get(), Matrix3x2F::Translation(x + r.x, y), t.out());
-      c->FillGeometry(t.get(), b);
-    }
+  void inked(const Shaped &s, float x, float y, ID2D1Brush *b) {
+    Ref<ID2D1TransformedGeometry> t;
+    Draw::d2d->CreateTransformedGeometry(outline(s).get(), Matrix3x2F::Translation(x, y), t.out()), c->FillGeometry(t.get(), b);
   }
   void words(const std::shared_ptr<const Shaped> &run, const Style &st, double x, double base, const El *over) {
     const Look &l = st.l;
@@ -567,7 +611,7 @@ struct Painter {
       if (runsKept.size() > 3000) runsKept.clear(), shades.clear(), shadeAt.clear(), shadeBytes = 0;
     }
     if (over) { // 글자 모양으로만 보이는 바탕
-      for (size_t i = over->l().bgs.size(); i--;) { const Layer &q = over->l().bgs[i]; if (q.img.k == Image::Linear || q.img.k == Image::Radial) { const Spot p = at(*over); const auto b = gradient(q.img, snap({p.x, p.y, over->w, over->h})); outline(*run, (float)x, (float)y, b.get()); } }
+      for (size_t i = over->l().bgs.size(); i--;) { const Layer &q = over->l().bgs[i]; if (q.img.k == Image::Linear || q.img.k == Image::Radial) { const Spot p = at(*over); const auto b = gradient(q.img, snap({p.x, p.y, over->w, over->h})); inked(*run, (float)x, (float)y, b.get()); } }
     }
     if (l.color.a > 0) glyphs(c, *run, (float)x, (float)y, of(l.color));
     if (l.under && l.color.a > 0) c->FillRectangle(box({x, y + std::max(1.0, jround(st.f.fs * 0.12)), run->w, std::max(1.0, jround(st.f.fs / 16))}), of(l.color));
@@ -579,7 +623,7 @@ struct Painter {
   struct Pen { Color fill{0, 0, 0, 1}, stroke; bool f = true, s = false, capRound = false, joinRound = false; float w = 1, sa = 1, fa = 1; };
   void figure(const El &e, Pen p, const Color &cur, Matrix3x2F m) {
     const bool styled = e.now != nullptr && e.parent && e.parent->now;
-    if (styled) { const Look &l = e.l(); if (!l.visible || e.f().disp == Disp::none) return; p.fill = l.fill, p.stroke = l.stroke, p.f = !l.noFill, p.s = !l.noStroke, p.w = l.strokeW, p.capRound = l.roundCap, p.joinRound = l.roundJoin; }
+    if (styled) { const Look &l = e.l(); if ((!l.visible && !white) || e.f().disp == Disp::none) return; p.fill = l.fill, p.stroke = l.stroke, p.f = !l.noFill, p.s = !l.noStroke, p.w = l.strokeW, p.capRound = l.roundCap, p.joinRound = l.roundJoin; }
     else {
       const auto paintOf = [&](const char *k, bool &on, Color &q) { const string v = e.attr(k); if (!v.empty()) on = v != "none", q = v == "currentColor" ? cur : css(v); };
       paintOf("fill", p.f, p.fill), paintOf("stroke", p.s, p.stroke);
@@ -595,6 +639,11 @@ struct Painter {
     else if (e.tag == "circle") { Ref<ID2D1EllipseGeometry> q; const auto n = [&](const char *k) { return std::strtof(e.attr(k).c_str(), nullptr); }; Draw::d2d->CreateEllipseGeometry({{n("cx"), n("cy")}, n("r"), n("r")}, q.out()), g = Ref<ID2D1Geometry>(std::exchange(q.p, nullptr)); }
     if (g) {
       set(m);
+      if (white) { // 어두운 색으로 칠한 곳은 구멍이다 (톱니바퀴 가운데)
+        const string v = e.attr("fill");
+        if (p.f && (v.starts_with("#0") || v.starts_with("#1"))) c->SetPrimitiveBlend(D2D1_PRIMITIVE_BLEND_COPY), c->FillGeometry(g.get(), of({0, 0, 0, 0})), c->SetPrimitiveBlend(D2D1_PRIMITIVE_BLEND_SOURCE_OVER), p.f = false;
+        p.fill = p.stroke = {1, 1, 1, 1}, p.fa = p.sa = 1, p.capRound = p.joinRound = true;
+      }
       if (p.f) c->FillGeometry(g.get(), of(p.fill, p.fa));
       if (p.s && p.w > 0) { const auto cap = p.capRound ? D2D1_CAP_STYLE_ROUND : D2D1_CAP_STYLE_FLAT; Ref<ID2D1StrokeStyle> st; Draw::d2d->CreateStrokeStyle(D2D1::StrokeStyleProperties(cap, cap, cap, p.joinRound ? D2D1_LINE_JOIN_ROUND : D2D1_LINE_JOIN_MITER_OR_BEVEL, 4), nullptr, 0, st.out()); c->DrawGeometry(g.get(), of(p.stroke, p.sa), p.w, st.get()); }
       set();
@@ -637,10 +686,14 @@ struct Painter {
       }
     } else if (e.tag == "svg") drawing(e, in, e.l().color);
     else if (e.tag == "canvas" && e.hold) {
+      if (e.apart) return;
       const D2D1_RECT_F q = box(snap(in));
       const Round rr = round(e, snap({p.x, p.y, e.w, e.h}));
       if (rr.any) pushClip(snap(in), rr);
+      const bool down = e.glass && !e.upright;
+      if (down) set(Matrix3x2F(1, 0, 0, -1, 0, q.top + q.bottom));
       c->DrawBitmap((ID2D1Bitmap *)e.hold, &q, 1, D2D1_INTERPOLATION_MODE_LINEAR);
+      if (down) set();
       if (rr.any) popClip(rr);
     } else if (e.tag == "input") field(e, in, p);
   }
@@ -685,7 +738,7 @@ struct Painter {
   void shutClip(El &e) { const Spot p = at(e); const Rect r = snap({p.x, p.y, e.w, e.h}); popClip(inset(round(e, r), e.f().bor)); }
   /** 요소 하나를 통째로: 겉, 속, 아이들 */
   void solidly(El &e) {
-    if (!e.shown || !seen(e)) return;
+    if (e.apart || !e.shown || !seen(e)) return skip(e);
     const Spot p = at(e);
     if (e.boxed) decorate(e, {p.x, p.y, e.w, e.h}), content(e, p);
     flow(e);
@@ -745,10 +798,10 @@ struct Painter {
 
   // ---------------------------------- 쌓임 맥락
   /** 층 하나. root 는 이 맥락의 주인: 그 사이의 잘라내기를 다시 건다 */
-  void lay(El &k, El &root) {
-    if (!k.shown || !seen(k)) return;
+  void lay(El &k, El &of) {
+    if (k.apart || !k.shown || !seen(k)) return skip(k);
     std::vector<El *> cl;
-    for (El *q = k.op; q && q->inside(&root); q = q->op) { if (clips(*q)) cl.push_back(q); if (q == &root) break; }
+    for (El *q = k.op; q && q->inside(&of); q = q->op) { if (clips(*q)) cl.push_back(q); if (q == &of) break; }
     for (size_t i = cl.size(); i--;) openClip(*cl[i]);
     heap(k) ? stack(k) : own(k);
     for (El *q : cl) shutClip(*q);
@@ -827,9 +880,9 @@ struct Painter {
     return last;
   }
   void stack(El &e) {
-    if (!e.shown || !seen(e)) return;
+    if (!e.shown || !seen(e)) return skip(e);
     const Look &l = e.l();
-    if (l.opacity <= 0.002f) return;
+    if (l.opacity <= 0.002f) return skip(e);
     const Matrix3x2F M0 = M;
     const int d0 = depth;
     const Spot p = at(e);
@@ -912,16 +965,49 @@ struct Painter {
 Rect innerOf(const El &e) { const Spot p = at(e); return {p.x + e.pad[3] + e.bor[3], p.y + e.pad[0] + e.bor[0], std::max(0.0, e.w - e.pad[1] - e.pad[3] - e.bor[1] - e.bor[3]), std::max(0.0, e.h - e.pad[0] - e.pad[2] - e.bor[0] - e.bor[2])}; }
 double haze() { double m = 0; const std::function<void(const El &)> go = [&](const El &e) { for (const ElP &k : e.kids) if (!k->isText() && k->shown && k->now) { m = std::max(m, (double)k->l().back * std::min(1.f, k->l().opacity)); } }; if (doc.body) go(*doc.body); return m; }
 
-void paint(ID2D1Bitmap1 *to, const vector<Rect> &list) {
+/** 변형이 없거나 자리만 옮기는 것인지. 옮긴 만큼을 더한다 */
+static bool slid(const El &e, double &x, double &y) {
+  if (!warped(e)) return true;
+  if (deepXf(e)) return false;
+  const auto f = flat(e);
+  x += f[4], y += f[5];
+  return std::fabs(f[0] - 1) + std::fabs(f[1]) + std::fabs(f[2]) + std::fabs(f[3] - 1) < 1e-6;
+}
+Rect snapped(const El &e) { Rect r = snap(innerOf(e)); for (const El *q = &e; q; q = q->parent) slid(*q, r.x, r.y); return r; }
+Ref<ID2D1PathGeometry1> path(const string &d, bool odd) { return pathOf(d, odd); }
+void etch(ID2D1DeviceContext *c, const Matrix3x2F &m, const El &svg, double w, double h) { Painter p(c, 0, 0, {}); p.M = m, p.white = true, p.drawing(svg, {0, 0, w, h}, {1, 1, 1, 1}); }
+
+/** 그림판 e 를 메뉴에 섞지 않고 바로 얹어도 같은 모습인지: 위의 요소들이 비치거나 기울거나 흐려지지 않아야 한다 */
+static bool plain(const El &e) {
+  double x = 0, y = 0;
+  if (!e.shown || !e.now || !e.hold || !e.l().visible || !slid(e, x, y) || !e.l().filter.empty() || !e.l().mask.empty() || !e.l().clip.empty() || e.l().screen) return false;
+  const El *top = &e;
+  for (const El *q = e.parent; q; q = q->parent) {
+    const Look &l = q->l();
+    if (!q->shown || l.opacity < 1 || !slid(*q, x, y) || !l.filter.empty() || !l.mask.empty() || !l.clip.empty() || l.screen) return false;
+    if (q->parent == doc.body.get()) top = q;
+  }
+  if (doc.body) for (const ElP &k : doc.body->kids) if (!k->isText() && k.get() != top && k->shown && k->now && k->l().back > 0 && k->l().opacity > 0 && k->l().z >= top->l().z) return false; // 뒤를 흐리는 창의 아래에 있다
+  return true;
+}
+const vector<El *> &split() {
+  static vector<El *> now;
+  now.clear();
+  for (const ElP &e : doc.panes) if ((e->apart = plain(*e))) now.push_back(e.get());
+  if (now != Painter::gaps) Painter::gaps = now, stain({0, 0, doc.w, doc.h});
+  return Painter::gaps;
+}
+void paint(const vector<ID2D1Bitmap1 *> &to, const vector<Rect> &list) {
   static Ref<ID2D1DeviceContext> c = Draw::context();
   if (list.empty()) return;
   settle();
-  c->SetTarget(to), c->BeginDraw();
+  Painter::pages = to;
+  c->SetTarget(to[0]), c->BeginDraw();
   for (const Rect &r : list) {
-    c->SetTransform(Matrix3x2F::Identity()), c->PushAxisAlignedClip(box(r), D2D1_ANTIALIAS_MODE_ALIASED), c->Clear();
     Painter p(c.get(), 0, 0, r);
-    p.set(), p.body(*doc.html);
-    c->SetTransform(Matrix3x2F::Identity()), c->PopAxisAlignedClip();
+    p.root = true, p.start(), p.body(*doc.html);
+    while (p.page < Painter::gaps.size()) p.cross();
+    p.finish();
   }
   c->EndDraw(), c->SetTarget(nullptr);
   for (auto &s : Painter::held) back(std::move(s));

@@ -2,6 +2,7 @@
 #pragma once
 #include <algorithm>
 #include <array>
+#include <charconv>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -21,14 +22,25 @@ using u16 = uint16_t;
 using u32 = uint32_t;
 
 constexpr double PI = 3.141592653589793, TAU = PI * 2;
+// 규칙이 쓰는 셈. 마지막 자리가 크롬과 다를 수 있어, 견주는 시험(TRACE)에서는 두 쪽 모두 같은 눈금으로 끊는다
+#ifdef TRACE
+inline double grid(double v) { return std::floor(v * 67108864.0 + 0.5) / 67108864.0; }
+#else
+inline double grid(double v) { return v; }
+#endif
+inline double msin(double a) { return grid(std::sin(a)); }
+inline double mcos(double a) { return grid(std::cos(a)); }
+inline double masin(double a) { return grid(std::asin(a)); }
+inline double matan2(double a, double b) { return grid(std::atan2(a, b)); }
+inline double mexp(double a) { return grid(std::exp(a)); }
 inline double clampd(double x, double a = 0, double b = 1) { return x < a ? a : x > b ? b : x; }
 inline double mix(double a, double b, double t) { return a + (b - a) * t; }
 inline double smooth(double a, double b, double x) { const double t = clampd((x - a) / (b - a)); return t * t * (3 - 2 * t); }
-inline double damp(double a, double b, double k, double dt) { return a + (b - a) * (1 - std::exp(-k * dt)); }
+inline double damp(double a, double b, double k, double dt) { return a + (b - a) * (1 - mexp(-k * dt)); }
 inline double angDiff(double a, double b) { double d = std::fmod(b - a, TAU); if (d > PI) d -= TAU; if (d < -PI) d += TAU; return d; }
-inline double dampAng(double a, double b, double k, double dt) { return a + angDiff(a, b) * (1 - std::exp(-k * dt)); }
+inline double dampAng(double a, double b, double k, double dt) { return a + angDiff(a, b) * (1 - mexp(-k * dt)); }
 /** 자바스크립트의 Math.round */
-inline double jround(double x) { return std::floor(x + 0.5); }
+inline double jround(double x) { const double f = std::floor(x); return x - f >= 0.5 ? f + 1 : f; }
 /** 자바스크립트의 Math.hypot (크롬의 셈 그대로: 가장 큰 값으로 나누어 오차를 모아 더한다) */
 template <class... A> inline double hypotv(A... a) {
   const double v[] = {std::fabs((double)a)...};
@@ -188,7 +200,17 @@ private:
     switch (kind) {
       case Null: o += "null"; break;
       case Bool: o += num ? "true" : "false"; break;
-      case Num: { char b[40]; if (num == std::floor(num) && std::fabs(num) < 1e15) snprintf(b, 40, "%.0f", num); else snprintf(b, 40, "%.17g", num); o += b; break; }
+      case Num: { // 자바스크립트가 적는 그대로: 되읽으면 같은 값이 되는 가장 짧은 글
+        if (!std::isfinite(num)) { o += "null"; break; }
+        if (num == 0) { o += '0'; break; }
+        char b[48];
+        const double a = std::fabs(num);
+        const bool plain = a >= 1e-6 && a < 1e21;
+        string s(b, std::to_chars(b, b + 48, num, plain ? std::chars_format::fixed : std::chars_format::scientific).ptr);
+        if (const size_t e = s.find('e'); e != string::npos && s[e + 2] == '0') s.erase(e + 2, 1);
+        o += s;
+        break;
+      }
       case Str: o += '"'; for (char c : str) { if (c == '"' || c == '\\') o += '\\', o += c; else if (c == '\n') o += "\\n"; else if ((u8)c < 32) { char b[8]; snprintf(b, 8, "\\u%04x", c); o += b; } else o += c; } o += '"'; break;
       case Arr: o += '['; for (size_t i = 0; i < arr.size(); i++) { if (i) o += ','; arr[i].write(o); } o += ']'; break;
       case Obj: o += '{'; for (size_t i = 0; i < obj.size(); i++) { if (i) o += ','; Json(obj[i].first).write(o); o += ':'; obj[i].second.write(o); } o += '}'; break;

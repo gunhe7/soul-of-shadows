@@ -1,4 +1,4 @@
-// C++ 게임을 컴파일한다: node native/tools/build.mjs [game|scenes|rules ...] [--zig <zig.exe>]
+// C++ 게임을 컴파일한다: node native/tools/build.mjs [game|scenes|rules|trace ...] [--zig <zig.exe>]
 // 컴파일러는 Zig 에 들어 있는 것을 쓴다. 바뀐 파일만 다시 컴파일하고, 결과는 native/build 에 둔다.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -13,20 +13,21 @@ const LIBS = ['opengl32', 'gdi32', 'user32', 'shell32', 'ole32', 'dwrite', 'wind
 const FLAGS = ['-target', 'x86_64-windows-gnu', '-std=c++20', '-O2', '-DNDEBUG', '-DUNICODE', '-D_UNICODE', '-Wall', '-Wno-missing-braces', '-Wno-unused-function', '-fno-math-errno', '-ffp-contract=off'];
 const files = (d) => fs.readdirSync(path.join(HOME, d)).filter((f) => f.endsWith('.cpp')).map((f) => `${d}/${f}`);
 const engine = files('src').filter((f) => f !== 'src/main.cpp');
-const TARGETS = { game: { name: 'SoulOfShadows', src: ['src/main.cpp', ...engine], more: ['-Wl,--subsystem,windows'] }, scenes: { name: 'scenes', src: ['test/scenes.cpp', 'src/render.cpp', 'src/wheel.cpp', 'src/window.cpp'] }, rules: { name: 'rules', src: ['test/rules.cpp', ...engine.filter((f) => /\/(sim|map|ai|rift|post|skills|num)\.cpp$/.test(f))] } };
+const RULES = ['test/rules.cpp', ...engine.filter((f) => /\/(data|sim|map|ai|rift|post|skills)\.cpp$/.test(f))];
+const TARGETS = { game: { name: 'SoulOfShadows', src: ['src/main.cpp', ...engine], more: ['-Wl,--subsystem,windows'] }, scenes: { name: 'scenes', src: ['test/scenes.cpp', 'src/render.cpp', 'src/wheel.cpp', 'src/window.cpp'] }, rules: { name: 'rules', src: RULES }, trace: { name: 'trace', src: RULES, trace: true } }; // trace 는 웹 게임의 규칙과 한 걸음씩 견주는 것
 
 const run = (a) => new Promise((ok) => { const p = spawn(ZIG, a, { cwd: HOME }); let s = ''; p.stdout.on('data', (b) => (s += b)), p.stderr.on('data', (b) => (s += b)), p.on('close', (code) => ok({ code, s })), p.on('error', (e) => ok({ code: 1, s: String(e) })); });
-fs.mkdirSync(path.join(OUT, 'obj'), { recursive: true });
+for (const d of ['obj', 'obj/trace']) fs.mkdirSync(path.join(OUT, d), { recursive: true });
 const newest = Math.max(...fs.readdirSync(path.join(HOME, 'src')).filter((f) => f.endsWith('.hpp')).map((f) => fs.statSync(path.join(HOME, 'src', f)).mtimeMs));
-const want = args.length ? args : ['game'], srcs = [...new Set(want.flatMap((t) => TARGETS[t].src))];
-const obj = (f) => `build/obj/${f.replace(/[/\\]/g, '_').replace('.cpp', '.o')}`;
-const todo = srcs.filter((f) => { const o = path.join(HOME, obj(f)); return !fs.existsSync(o) || fs.statSync(o).mtimeMs < Math.max(newest, fs.statSync(path.join(HOME, f)).mtimeMs); });
+const want = args.length ? args : ['game'], srcs = [...new Set(want.flatMap((t) => TARGETS[t].src.map((f) => (TARGETS[t].trace ? 'trace:' : '') + f)))];
+const file = (f) => f.replace('trace:', ''), obj = (f) => `build/obj/${f.replace('trace:', 'trace/').replace(/^(trace\/)?(.*)\.cpp$/, (_, a = '', b) => a + b.replace(/[/\\]/g, '_') + '.o')}`;
+const todo = srcs.filter((f) => { const o = path.join(HOME, obj(f)); return !fs.existsSync(o) || fs.statSync(o).mtimeMs < Math.max(newest, fs.statSync(path.join(HOME, file(f))).mtimeMs); });
 let bad = 0;
-await Promise.all(Array.from({ length: 4 }, async () => { while (todo.length) { const f = todo.shift(), r = await run(['c++', ...FLAGS, '-c', f, '-o', obj(f)]); if (r.s.trim()) console.log(r.s.trim()); if (r.code) bad++; } }));
+await Promise.all(Array.from({ length: 4 }, async () => { while (todo.length) { const f = todo.shift(), r = await run(['c++', ...FLAGS, ...(file(f) === f ? [] : ['-DTRACE']), '-c', file(f), '-o', obj(f)]); if (r.s.trim()) console.log(r.s.trim()); if (r.code) bad++; } }));
 if (bad) process.exit(1);
 for (const t of want) {
-  const { name, src, more = [] } = TARGETS[t], res = path.join(OUT, 'app.res');
-  const r = await run(['c++', ...FLAGS, '-s', ...src.map(obj), ...(t === 'game' && fs.existsSync(res) ? ['build/app.res'] : []), '-o', `build/${name}.exe`, ...more, ...LIBS.map((l) => `-l${l}`)]);
+  const { name, src, trace, more = [] } = TARGETS[t], res = path.join(OUT, 'app.res');
+  const r = await run(['c++', ...FLAGS, '-s', ...src.map((f) => obj((trace ? 'trace:' : '') + f)), ...(t === 'game' && fs.existsSync(res) ? ['build/app.res'] : []), '-o', `build/${name}.exe`, ...more, ...LIBS.map((l) => `-l${l}`)]);
   if (r.code) console.log(r.s), process.exit(1);
   console.log(`${name}.exe ${(fs.statSync(path.join(OUT, `${name}.exe`)).size / 1024).toFixed(0)}KB`);
 }

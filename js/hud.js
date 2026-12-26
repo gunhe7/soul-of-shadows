@@ -312,12 +312,33 @@ const HUD = (() => {
     });
     const cam = View.cam(), hw = cam.dist * 0.46;
     (g.strokeStyle = 'rgba(255,243,210,.6)'), (g.lineWidth = r), g.strokeRect(X(cam.x - hw), Y(cam.z - hw * 0.62), hw * 2 * k, hw * 1.2 * k);
+    const team = [];
     for (const q of v.u) {
       if (!q.alive || q.hid || (q.p !== me && !all && !View.inView(q.x, q.z) && !v.po.some(([own], i) => own === me && Math.hypot(q.x - POSTS[i].x, q.z - POSTS[i].z) < POST.SEE))) continue; // 아군과 우리 거점 둘레는 화면 밖에 있어도 보인다
-      const sel = q.p === me && v.me.sel === q.slot, R0 = (sel ? 5 : 4.6) * r;
-      disc(g, q.x, q.z, R0 + 1.1 * r), (g.fillStyle = 'rgba(6,3,16,.95)'), g.fill();
-      disc(g, q.x, q.z, R0), (g.fillStyle = sel ? '#ffd76a' : deep[q.p]), g.fill(), (g.strokeStyle = sel ? 'rgba(8,4,18,.9)' : '#ffffff'), (g.lineWidth = (sel ? 1 : 1.3) * r), g.stroke();
-      if (sel) disc(g, q.x, q.z, R0 + 2.2 * r), (g.strokeStyle = '#ffe9b8'), (g.lineWidth = 1.5 * r), g.stroke();
+      if (q.p === me) { team.push({ i: q.slot, x: X(q.x), y: Y(q.z), sel: v.me.sel === q.slot }); continue; }
+      disc(g, q.x, q.z, 5.7 * r), (g.fillStyle = 'rgba(6,3,16,.95)'), g.fill();
+      disc(g, q.x, q.z, 4.6 * r), (g.fillStyle = deep[q.p]), g.fill(), (g.strokeStyle = '#ffffff'), (g.lineWidth = 1.3 * r), g.stroke();
+    }
+    crew(g, team, r, W, H);
+  }
+
+  /** 우리 유닛: 왼쪽 목록과 같은 번호를 단 표시. 조종하는 유닛은 금빛이고 제자리에 그린다. 겹치면 번호가 읽히도록 나머지를 조금 벌린다 */
+  function crew(g, team, r, W, H) {
+    const R0 = 6.1 * r, gap = R0 * 1.95;
+    for (let n = 0; n < 20; n++) for (let a = 0; a < team.length; a++) for (let b = a + 1; b < team.length; b++) {
+      const A = team[a], B = team[b], d = Math.hypot(B.x - A.x, B.y - A.y), w = gap - d;
+      if (w <= 0) continue;
+      const t = a * 2.4 + b, ux = d > 1 ? (B.x - A.x) / d : Math.cos(t), uy = d > 1 ? (B.y - A.y) / d : Math.sin(t), k = A.sel ? 0 : B.sel ? 1 : 0.5;
+      (A.x -= ux * w * k), (A.y -= uy * w * k), (B.x += ux * w * (1 - k)), (B.y += uy * w * (1 - k));
+    }
+    (g.textAlign = 'center'), (g.textBaseline = 'middle'), (g.font = `800 ${(9.6 * r).toFixed(1)}px Cinzel, serif`);
+    for (const q of team.sort((a, b) => a.sel - b.sel)) {
+      const x = clamp(q.x, R0 + 2 * r, W - R0 - 2 * r), y = clamp(q.y, R0 + 2 * r, H - R0 - 2 * r), key = Keys.name(`soul${q.i + 1}`);
+      g.beginPath(), g.arc(x, y, R0 + (q.sel ? 2.4 : 1.1) * r, 0, TAU), (g.fillStyle = q.sel ? '#fff0c4' : 'rgba(6,3,16,.95)'), g.fill();
+      if (q.sel) g.beginPath(), g.arc(x, y, R0 + 1.1 * r, 0, TAU), (g.fillStyle = 'rgba(8,4,18,.95)'), g.fill();
+      g.beginPath(), g.arc(x, y, R0, 0, TAU), (g.fillStyle = q.sel ? '#ffd05a' : '#1246ff'), g.fill();
+      if (!q.sel) (g.strokeStyle = 'rgba(255,255,255,.9)'), (g.lineWidth = r), g.stroke();
+      (g.fillStyle = q.sel ? '#241203' : '#ffffff'), g.fillText(key.length === 1 ? key : String(q.i + 1), x, y + 0.7 * r);
     }
   }
 

@@ -90,7 +90,7 @@ const FILES = {
   'css/guide.css': '9f85b903ce',
   'css/rank.css': 'fa9275e690',
   'css/social.css': 'ae87c46670',
-  'css/style.css': '13725f6e2e',
+  'css/style.css': '34aa5e9f43',
   'js/ai.js': 'a5c40f063f',
   'js/app.js': '40f7df47ba',
   'js/arena.js': 'e9a1561086',
@@ -111,7 +111,7 @@ const FILES = {
   'js/guide.js': '343ca2ca7c',
   'js/heroes.js': '13cf5356ea',
   'js/heroglsl.js': 'c72d2042ba',
-  'js/hud.js': '5a364add6e',
+  'js/hud.js': 'cc37810a3b',
   'js/keys.js': '0f19277287',
   'js/ladder.js': 'd2f8be35f9',
   'js/main.js': 'e9e9d224ed',
@@ -139,7 +139,7 @@ const FILES = {
   'js/wheelart.js': '7348af350e',
   'js/wheelglsl.js': '801569eadc',
   'manifest.webmanifest': 'f6eb45cab3',
-  'index.html': '45c7953600',
+  'index.html': '4f5f987cc3',
 };
 /* 목록 끝 */
 

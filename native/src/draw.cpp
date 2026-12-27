@@ -14,12 +14,17 @@ Ref<ID2D1Device> dev;
 static const Pack *from = nullptr;
 static Ref<IDWriteRenderingParams> inked;
 
-bool open(const Pack &pack) {
-  from = &pack;
+static HRESULT device() {
   const D3D_FEATURE_LEVEL want[] = {D3D_FEATURE_LEVEL_11_1, D3D_FEATURE_LEVEL_11_0, D3D_FEATURE_LEVEL_10_1, D3D_FEATURE_LEVEL_10_0};
   HRESULT r = D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, D3D11_CREATE_DEVICE_BGRA_SUPPORT, want, 4, D3D11_SDK_VERSION, d3d.out(), nullptr, d3dc.out());
   if (FAILED(r)) r = D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_WARP, nullptr, D3D11_CREATE_DEVICE_BGRA_SUPPORT, want + 1, 3, D3D11_SDK_VERSION, d3d.out(), nullptr, d3dc.out());
-  if (FAILED(r)) return false;
+  return r;
+}
+static std::future<HRESULT> coming;
+void ahead() { coming = std::async(std::launch::async, device); }
+bool open(const Pack &pack) {
+  from = &pack;
+  if (FAILED(coming.valid() ? coming.get() : device())) return false;
   D2D1_FACTORY_OPTIONS o{};
   if (FAILED(D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, __uuidof(ID2D1Factory1), &o, (void **)d2d.out()))) return false;
   Ref<IDXGIDevice> dx;

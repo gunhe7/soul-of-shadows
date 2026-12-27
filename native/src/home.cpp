@@ -758,11 +758,11 @@ static Later<void> warm() {
   Seen v = Seen::of(s.view(0));
   El *load = $("#load");
   load->style("opacity", "0.99"), View::ready(), hallTick(0.016), Prep::open(v, [](Json) {}, 0), $("#count")->hide(false), setText($("#count"), "3");
-  co_await wait(60);
+  co_await wait(0);
   v.ph = "fight", v.c = 1;
   const string names[2] = {"영혼", "영혼"};
   HUD::start(0, names, [](Json) {}), HUD::draw(std::make_shared<Seen>(v), 0.02);
-  co_await wait(60);
+  co_await wait(0);
   HUD::hide(), HUD::fresh(), load->style("opacity", "");
 }
 // 시작 로고: 어둠 속에서 금빛 로고가 드러난 뒤 홈으로 넘어간다. 시각(초)은 음악의 흐름에 맞췄다: 터지는 순간, 다시 차오르는 순간, 어두워지기 시작
@@ -771,7 +771,8 @@ static Later<void> intro() {
   const Later<void> skip;
   const auto pass = [skip](Event &e) { if (e.repeat || e.ctrl || e.alt || (e.type == "keydown" && (e.code.starts_with("F") || e.code.starts_with("Shift") || e.code.starts_with("Alt") || e.code.starts_with("Control")))) return; e.prevented = e.stopped = e.halted = true, Sound::hush(), skip.ok(); };
   const int a = Ui::listen("keydown", pass, true), b = Ui::listen("pointerdown", pass, true);
-  if (Forge::on) co_await Forge::intro(box, {1.67, 4.2, 5}, skip, [] { Sound::intro(); });
+  if (Forge::on) co_await Forge::intro(box, {1.67, 4.2, 5}, skip, [] { Install::show(), Sound::intro(); });
+  Install::show();
   Ui::unlisten(a), Ui::unlisten(b);
 }
 Later<void> boot() {
@@ -802,11 +803,11 @@ Later<void> boot() {
   co_await intro();
   // 어둠 뒤에서 홈을 다 그린 다음 어둠을 걷는다
   Sound::music("home");
-  enterHall(), ready = true;
+  enterHall(), ready = true, Desk::load($("#shop")); // 상점의 3D 도 어둠 속에서 준비해 둔다
   co_await wait(80);
   $("#load")->add("gone");
   co_await wait(600);
-  Desk::load($("#shop")), Friends::start(), climb(); // 상점의 3D 는 홈이 뜬 다음에 미리 준비해 둔다
+  Friends::start(), climb();
   if (const string was = Store::text("version"); was != Care::VERSION) { if (!was.empty()) say(cat(Care::VERSION, " 버전으로 업데이트했습니다"), "good"); Store::set("version", Care::VERSION); }
   settled = true;
 }

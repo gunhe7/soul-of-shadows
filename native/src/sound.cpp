@@ -454,6 +454,7 @@ void fight() { play([] { if (!samp("fight", {.rev = 0.4, .wide = 0})) boom({.vol
 // ------------------------------------------------ 배경 음악과 로고의 음악
 static std::unique_ptr<Audio::Song> songs[2];
 static std::shared_ptr<Clip> logo;
+static std::atomic<bool> sung{false}; // 배경 음악이 준비됐는지
 static std::mutex gate;
 static std::condition_variable poke;
 static std::thread maker, speaker;
@@ -479,12 +480,13 @@ void bankOf(const vector<u8> &file, const Json &map) { // 압축을 풀 때 앞�
   lag = (i < end ? (double)i / SR : mark) - mark, open_ = true;
 }
 void init(const Pack &pack) {
-  songs[0] = std::make_unique<Audio::Song>(pack.get("snd/bgm-home.m4a")), songs[1] = std::make_unique<Audio::Song>(pack.get("snd/bgm.m4a"));
-  maker = std::thread([first = pack.get("snd/intro.m4a"), big = pack.get("snd/bank.m4a"), map = pack.json("snd/bank.json")] {
+  maker = std::thread([&pack] {
     Audio::enter();
+    auto first = std::async(std::launch::async, [&pack] { Audio::enter(); return Audio::decode(pack.raw("snd/intro.m4a")); }); // 시작 로고의 음악부터
     prepare(), on = true;
-    { auto c = Audio::decode(first); std::lock_guard<std::mutex> l(gate); logo = std::move(c), sing(); }
-    bankOf(big, map);
+    { auto c = first.get(); std::lock_guard<std::mutex> l(gate); logo = std::move(c), sing(); }
+    songs[0] = std::make_unique<Audio::Song>(pack.raw("snd/bgm-home.m4a")), songs[1] = std::make_unique<Audio::Song>(pack.raw("snd/bgm.m4a")), sung = true;
+    { const auto map = pack.raw("snd/bank.json"); bankOf(pack.raw("snd/bank.m4a"), Json::parse({(const char *)map.data(), map.size()})); }
     while (!leaving) {
       for (int i = 0; i < 2; i++) if (tune == i || songs[i]->busy()) songs[i]->feed();
       std::unique_lock<std::mutex> l(gate);
@@ -494,7 +496,7 @@ void init(const Pack &pack) {
   speaker = std::thread([] {
     Audio::play([](float *out, int n) {
       if (ready()) render(out, n); else std::fill(out, out + n * 2, 0.f);
-      for (int i = 0; i < 2; i++) songs[i]->mix(out, n, tune == i && !hid ? bgm * 0.55f : 0);
+      if (sung) for (int i = 0; i < 2; i++) songs[i]->mix(out, n, tune == i && !hid ? bgm * 0.55f : 0);
     }, [] { return !leaving; });
   });
 }

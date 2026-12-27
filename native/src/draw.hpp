@@ -28,6 +28,8 @@ extern Ref<ID3D11DeviceContext> d3dc;
 extern Ref<ID2D1Factory1> d2d;
 extern Ref<ID2D1Device> dev;
 /** 그리기 장치를 연다. 글꼴(Text::open)보다 뒤에 부른다 */
+/** 장치를 다른 가닥에서 만들기 시작한다 (0.3초쯤 걸린다). open 이 기다렸다 쓴다 */
+void ahead();
 bool open(const Pack &pack);
 Pic *pic(const string &name);
 bool sizeOf(const string &name, int &w, int &h); // 풀지 않고 크기만

@@ -1,5 +1,6 @@
 // 그리기 (js/render.js 를 옮긴 것). 셰이더와 모양은 꾸러미의 것을 그대로 쓴다
 #include "render.hpp"
+#include "window.hpp"
 
 namespace R {
 Gfx gfx;
@@ -39,16 +40,13 @@ void full() { glBindVertexArray(empty), glDrawArrays(GL_TRIANGLES, 0, 3); }
 
 // ------------------------------------------------ 준비
 /** WebGL 의 셰이더를 그대로 쓴다. 첫 줄의 판 번호만 데스크톱의 것으로 바꾼다 */
-GLuint shader(GLenum type, const string &code, const string &name) {
+GLuint shader(GLenum type, const string &code) {
   const string head = "#version 430 core\nprecision highp float;\nprecision highp int;\nprecision highp sampler2DShadow;\n"
                       "float pow0(float x,float y){ return fract(y)!=0.?pow(max(x,0.),y):mod(y,2.)==0.?pow(abs(x),y):sign(x)*pow(abs(x),y); }\n"
                       "vec2 pow0(vec2 x,vec2 y){ return pow(max(x,0.),y); } vec3 pow0(vec3 x,vec3 y){ return pow(max(x,0.),y); }\n#define pow pow0\n"; // 음수의 거듭제곱은 드라이버마다 달라서, 흰 점이 생기지 않게 정해 둔다
   const GLuint s = glCreateShader(type);
   const char *p[2] = {head.c_str(), code.c_str()};
   glShaderSource(s, 2, p, nullptr), glCompileShader(s);
-  GLint ok = 0;
-  glGetShaderiv(s, GL_COMPILE_STATUS, &ok);
-  if (!ok) { char log[2048] = ""; glGetShaderInfoLog(s, sizeof log, nullptr, log); throw std::runtime_error("셰이더 " + name + ": " + log); }
   return s;
 }
 void compile(const Json &list, const Json &floorMap) {
@@ -58,16 +56,17 @@ void compile(const Json &list, const Json &floorMap) {
   for (const auto &v : floorMap["gate"].arr) gate.push_back((float)v.n());
   struct Job { string name; GLuint p, v, f; };
   vector<Job> jobs;
+  if (const auto many = (void(APIENTRY *)(GLuint))(void *)wglGetProcAddress("glMaxShaderCompilerThreadsKHR")) many(~0u); // 결과를 묻기 전까지 드라이버가 여러 가닥에서 한꺼번에 만든다
   for (const auto &q : list.arr) {
     const string &name = q["name"].str;
-    Job j{name, glCreateProgram(), shader(GL_VERTEX_SHADER, q["vs"].str, name), shader(GL_FRAGMENT_SHADER, q["fs"].str, name)};
+    Job j{name, glCreateProgram(), shader(GL_VERTEX_SHADER, q["vs"].str), shader(GL_FRAGMENT_SHADER, q["fs"].str)};
     glAttachShader(j.p, j.v), glAttachShader(j.p, j.f), glLinkProgram(j.p);
     jobs.push_back(j);
   }
   for (const auto &j : jobs) {
     GLint ok = 0, n = 0;
     glGetProgramiv(j.p, GL_LINK_STATUS, &ok);
-    if (!ok) { char log[2048] = ""; glGetProgramInfoLog(j.p, sizeof log, nullptr, log); throw std::runtime_error("셰이더 " + j.name + ": " + log); }
+    if (!ok) { char log[2048] = ""; for (GLuint s : {j.v, j.f}) if (GLint fine = 0; glGetShaderiv(s, GL_COMPILE_STATUS, &fine), !fine && !*log) glGetShaderInfoLog(s, sizeof log, nullptr, log); if (!*log) glGetProgramInfoLog(j.p, sizeof log, nullptr, log); throw std::runtime_error("셰이더 " + j.name + ": " + log); }
     glDeleteShader(j.v), glDeleteShader(j.f);
     Program &p = programs[j.name];
     p.id = j.p;
@@ -577,7 +576,7 @@ void frame(const Mood &opt, GLuint target) {
   up.use(), up.i1("uT", 0), glEnable(GL_BLEND), glBlendFunc(GL_ONE, GL_ONE);
   for (int i = (int)B.size() - 1; gfx.bloom && i > 0; i--) glBindFramebuffer(GL_FRAMEBUFFER, F.bloom[i - 1]), glViewport(0, 0, B[i - 1].w, B[i - 1].h), bindTex(0, B[i].id), up.f2("uPx", 0.5 / B[i].w, 0.5 / B[i].h), up.f1("uK", 0.86), full();
   glDisable(GL_BLEND);
-  glBindFramebuffer(GL_FRAMEBUFFER, target), glViewport(0, 0, outW, outH);
+  glBindFramebuffer(GL_FRAMEBUFFER, target), glViewport(0, target ? 0 : Window::lift, outW, outH);
   fi.use(), bindTex(0, T.main.id), bindTex(1, B.empty() ? 0 : B[0].id), fi.i1("uT", 0), fi.i1("uBloom", 1);
   fi.f1("uTime", time), fi.f1("uGray", opt.gray), fi.f1("uHurt", opt.hurt), fi.f1("uShift", opt.shift), fi.f1("uBloomK", gfx.bloom ? 0.32 * glow : 0), fi.f3("uTint", gfx.bloom ? opt.tint : V3{});
   const double tn = std::tan(cam.fov / 2);

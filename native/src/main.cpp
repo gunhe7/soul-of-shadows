@@ -32,6 +32,7 @@ static void remember() {
   Json j = Json::object();
   j.set("full", Install::wide), j.set("x", (int)room.left), j.set("y", (int)room.top), j.set("w", (int)(room.right - room.left)), j.set("h", (int)(room.bottom - room.top)), Store::set("window", j);
 }
+/** 전체 화면은 모니터보다 한 줄 길게 놓는다. 꼭 맞게 놓으면 그래픽 드라이버가 화면을 통째로 차지해서, 켜질 때 모니터가 깜박이고 화면 캡처에는 멈춘 그림이 찍힌다 */
 static void place(bool full) {
   if (afterFrame) { Install::wide = full; return; } // 시험하는 창은 화면 밖에 그대로 둔다
   const HWND w = Window::hwnd;
@@ -40,12 +41,12 @@ static void place(bool full) {
     MONITORINFO m{sizeof m};
     GetMonitorInfoW(MonitorFromRect(&room, MONITOR_DEFAULTTONEAREST), &m);
     SetWindowLongPtrW(w, GWL_STYLE, WS_POPUP | (shown ? WS_VISIBLE : 0));
-    SetWindowPos(w, HWND_TOP, m.rcMonitor.left, m.rcMonitor.top, m.rcMonitor.right - m.rcMonitor.left, m.rcMonitor.bottom - m.rcMonitor.top, SWP_FRAMECHANGED | SWP_NOOWNERZORDER);
+    SetWindowPos(w, HWND_TOP, m.rcMonitor.left, m.rcMonitor.top, m.rcMonitor.right - m.rcMonitor.left, m.rcMonitor.bottom - m.rcMonitor.top + 1, SWP_FRAMECHANGED | SWP_NOOWNERZORDER);
   } else {
     SetWindowLongPtrW(w, GWL_STYLE, WS_OVERLAPPEDWINDOW | (shown ? WS_VISIBLE : 0));
     SetWindowPos(w, HWND_TOP, room.left, room.top, room.right - room.left, room.bottom - room.top, SWP_FRAMECHANGED | SWP_NOOWNERZORDER);
   }
-  Install::wide = full;
+  Install::wide = full, Window::lift = full, sized = true;
 }
 namespace Install {
 bool wide = false, focused = true;
@@ -53,18 +54,25 @@ void full(bool on) { if (on != wide) place(on), remember(); }
 void link(const string &url) { if (!afterFrame && url.starts_with("https://")) ShellExecuteW(nullptr, L"open", std::wstring(url.begin(), url.end()).c_str(), nullptr, nullptr, SW_SHOWNORMAL); }
 void quit() { if (leaving) return; leaving = true, App::leave(), Ui::after(200, [] { DestroyWindow(Window::hwnd); }); } // 상대에게 나간다는 말이 갈 틈을 준다
 void again() { if (!leaving) afresh = true, quit(); }
+/** 숨겨 두었던 창을 보인다. 첫 장면이 그려질 때까지 빈 창이 비치지 않게, 검게 칠한 다음에 가린 것을 걷는다 */
+void show() {
+  if (shown) return;
+  const auto cloak = [](BOOL on) { DwmSetWindowAttribute(Window::hwnd, 13 /* DWMWA_CLOAK */, &on, sizeof on); };
+  shown = true, cloak(TRUE), ShowWindow(Window::hwnd, SW_SHOW), SetForegroundWindow(Window::hwnd);
+  glBindFramebuffer(GL_FRAMEBUFFER, 0), glClearColor(0, 0, 0, 1), glClear(GL_COLOR_BUFFER_BIT), Window::present(), DwmFlush(), cloak(FALSE);
+}
 void open() { Modal::open("게임을 끝낼까요?", button("btn red", "끝내기", quit), {.slim = true}); }
 
 // 에임 감도를 바꿨을 때: 윈도우 커서를 가운데에 붙잡아 두고, 움직인 만큼에 감도를 곱해 게임의 커서를 옮긴다
 static bool held = false;
 static double gx = 0, gy = 0, speed = 1;
 static POINT middle() { POINT p{W / 2, H / 2}; ClientToScreen(Window::hwnd, &p); return p; }
-static void show() { $("#cursor")->style("transform", cat("translate(", fixed(gx, 1), "px, ", fixed(gy, 1), "px)")); }
+static void point() { $("#cursor")->style("transform", cat("translate(", fixed(gx, 1), "px, ", fixed(gy, 1), "px)")); }
 void grip(bool on, double sens) {
   speed = sens;
   if (on == held) return;
   held = on, Ui::doc.body->on("grip", on);
-  if (on) { gx = Ui::mouseX(), gy = Ui::mouseY(), show(); const POINT m = middle(); RECT r{m.x - 200, m.y - 200, m.x + 200, m.y + 200}; ClipCursor(&r), SetCursorPos(m.x, m.y), SetCursor(nullptr); }
+  if (on) { gx = Ui::mouseX(), gy = Ui::mouseY(), point(); const POINT m = middle(); RECT r{m.x - 200, m.y - 200, m.x + 200, m.y + 200}; ClipCursor(&r), SetCursorPos(m.x, m.y), SetCursor(nullptr); }
   else { ClipCursor(nullptr); if (focused) { POINT p{(int)(gx * ratio), (int)(gy * ratio)}; ClientToScreen(Window::hwnd, &p), SetCursorPos(p.x, p.y); } }
 }
 } // namespace Install
@@ -180,7 +188,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM l) {
         GetCursorPos(&p);
         if (p.x == c.x && p.y == c.y) return 0;
         Install::gx = clampd(Install::gx + (p.x - c.x) / ratio * Install::speed, 0, Ui::doc.w - 1), Install::gy = clampd(Install::gy + (p.y - c.y) / ratio * Install::speed, 0, Ui::doc.h - 1);
-        SetCursorPos(c.x, c.y), moved = {true, Install::gx, Install::gy}, Install::show();
+        SetCursorPos(c.x, c.y), moved = {true, Install::gx, Install::gy}, Install::point();
         return 0;
       }
       moved = {true, GET_X_LPARAM(l) / ratio, GET_Y_LPARAM(l) / ratio};
@@ -321,7 +329,7 @@ static struct { Tex t; GLuint f = 0; } still, fog; // still: 장면을 따로 �
 static double haze = 0;
 static void resize() {
   RECT r;
-  GetClientRect(Window::hwnd, &r);
+  GetClientRect(Window::hwnd, &r), r.bottom -= Window::lift;
   sized = false;
   if (r.right < 8 || r.bottom < 8) return;
   const char *fake = afterFrame ? getenv("SOUL_DPI") : nullptr; // 시험할 때만: 화면 배율을 흉내 낸다
@@ -362,10 +370,12 @@ static void frame() {
   const bool said = over.shown && over.l().opacity > 0;
   if (keep) {
     const GLuint to = haze > 0 ? fog.f : 0;
-    glBindFramebuffer(GL_READ_FRAMEBUFFER, still.f), glBindFramebuffer(GL_DRAW_FRAMEBUFFER, to), glBlitFramebuffer(0, 0, W, H, 0, 0, W, H, GL_COLOR_BUFFER_BIT, GL_NEAREST);
-    if (to) glBindFramebuffer(GL_FRAMEBUFFER, to), glViewport(0, 0, W, H), said ? Panel::lay(veil.tex, over.l().opacity) : void(), Panel::haze(fog.t.id, W, H, haze * ratio);
+    const int up = to ? 0 : Window::lift;
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, still.f), glBindFramebuffer(GL_DRAW_FRAMEBUFFER, to), glBlitFramebuffer(0, 0, W, H, 0, up, W, H + up, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    if (to) glBindFramebuffer(GL_FRAMEBUFFER, to), glViewport(0, 0, W, H), said ? Panel::lay(veil.tex, over.l().opacity) : void(), Panel::haze(fog.t.id, W, H, haze * ratio, Window::lift);
   }
-  glBindFramebuffer(GL_FRAMEBUFFER, 0), glViewport(0, 0, W, H);
+  glBindFramebuffer(GL_FRAMEBUFFER, 0), glViewport(0, Window::lift, W, H);
+  if (Window::lift) glEnable(GL_SCISSOR_TEST), glScissor(0, 0, W, Window::lift), glClearColor(0, 0, 0, 1), glClear(GL_COLOR_BUFFER_BIT), glDisable(GL_SCISSOR_TEST); // 모니터 아래로 나간 줄
   if (said && !(keep && haze > 0)) Panel::lay(veil.tex, over.l().opacity);
   Panel::lay(ui.tex);
   for (size_t i = 0; i < panes.size(); i++) { // 그림판과 그 위의 메뉴
@@ -393,11 +403,14 @@ static void testing() {
   int w = 1920, h = 1080;
   if (const char *s = getenv("SOUL_SIZE")) sscanf(s, "%dx%d", &w, &h);
   SetWindowLongPtrW(Window::hwnd, GWL_STYLE, WS_POPUP), SetWindowLongPtrW(Window::hwnd, GWL_EXSTYLE, WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW);
-  SetWindowPos(Window::hwnd, HWND_BOTTOM, GetSystemMetrics(SM_XVIRTUALSCREEN) - w - 200, 0, w, h, SWP_FRAMECHANGED | SWP_NOACTIVATE), ShowWindow(Window::hwnd, SW_SHOWNOACTIVATE);
+  if (getenv("SOUL_LIFT")) Window::lift = 1; // 전체 화면처럼 한 줄 긴 창
+  SetWindowPos(Window::hwnd, HWND_BOTTOM, GetSystemMetrics(SM_XVIRTUALSCREEN) - w - 200, 0, w, h + Window::lift, SWP_FRAMECHANGED | SWP_NOACTIVATE), ShowWindow(Window::hwnd, SW_SHOWNOACTIVATE);
 }
 static int run() {
-  Pack pack;
+  static Pack pack; // 다른 가닥들도 본다
   if (!pack.open(folder + L"game.pak")) throw std::runtime_error("게임 파일(game.pak)이 없습니다.");
+  // 오래 걸리는 것은 여러 가닥에서 한꺼번에: 소리, D3D 장치, 모형을 푸는 일
+  Sound::init(pack), Draw::ahead(), pack.ahead([](const string &n) { return !n.starts_with("img/") && !n.starts_with("snd/"); });
   const bool first = GetFileAttributesW((folder + L"data\\save.json").c_str()) == INVALID_FILE_ATTRIBUTES;
   Store::open(folder + L"data\\save.json");
   if (first) for (const auto &[k, v] : Care::old(folder).obj) Store::set(k, v); // 크롬 엔진으로 돌던 옛 프로그램에서 이어 간다
@@ -412,13 +425,7 @@ static int run() {
   const BOOL dark = TRUE;
   DwmSetWindowAttribute(Window::hwnd, 20, &dark, sizeof dark);
   if (afterFrame) testing(), shown = true;
-  else {
-    place(m["full"].n(1) != 0), shown = true;
-    ShowWindow(Window::hwnd, SW_SHOW), SetForegroundWindow(Window::hwnd), UpdateWindow(Window::hwnd);
-  }
-  glClearColor(0, 0, 0, 1), glClear(GL_COLOR_BUFFER_BIT), Window::present();
-
-  Sound::init(pack);
+  else place(m["full"].n(1) != 0); // 창은 시작 로고를 그릴 수 있을 때 보인다 (Install::show)
   Ui::Text::open(pack);
   if (!Draw::open(pack)) throw std::runtime_error("메뉴를 그릴 장치를 열지 못했습니다.");
   Panel::init(pack), R::init(pack);

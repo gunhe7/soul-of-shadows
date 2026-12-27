@@ -93,13 +93,13 @@ static void put(const Program &p, GLuint tex, double alpha) {
 void lay(GLuint tex, double alpha) { put(plain, tex, alpha); }
 void hang(GLuint tex, const Ui::Rect &r, int H, double alpha, bool upright) {
   GLint was[4];
-  glGetIntegerv(GL_VIEWPORT, was), glViewport((int)r.x, H - (int)(r.y + r.h), (int)r.w, (int)r.h), put(upright ? plain : over, tex, alpha), glViewport(was[0], was[1], was[2], was[3]);
+  glGetIntegerv(GL_VIEWPORT, was), glViewport(was[0] + (int)r.x, was[1] + H - (int)(r.y + r.h), (int)r.w, (int)r.h), put(upright ? plain : over, tex, alpha), glViewport(was[0], was[1], was[2], was[3]);
 }
-void haze(GLuint from, int w, int h, double s) {
+void haze(GLuint from, int w, int h, double s, int lift) {
   if (mid[0].t.w != w || mid[0].t.h != h) for (auto &m : mid) { if (m.f) glDeleteFramebuffers(1, &m.f), glDeleteTextures(1, &m.t.id); m.t = makeTex(w, h, GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE), m.f = makeFbo({m.t.id}); }
   ready(), glDisable(GL_BLEND), soft.use(), soft.i1("t", 0), soft.f1("s", std::max(0.05, s));
   glBindFramebuffer(GL_FRAMEBUFFER, mid[0].f), glViewport(0, 0, w, h), bindTex(0, from), soft.f2("d", 1.0 / w, 0), glDrawArrays(GL_TRIANGLES, 0, 3);
-  glBindFramebuffer(GL_FRAMEBUFFER, 0), glViewport(0, 0, w, h), bindTex(0, mid[0].t.id), soft.f2("d", 0, 1.0 / h), glDrawArrays(GL_TRIANGLES, 0, 3);
+  glBindFramebuffer(GL_FRAMEBUFFER, 0), glViewport(0, lift, w, h), bindTex(0, mid[0].t.id), soft.f2("d", 0, 1.0 / h), glDrawArrays(GL_TRIANGLES, 0, 3);
   glDepthMask(GL_TRUE);
 }
 } // namespace Panel

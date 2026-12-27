@@ -1,5 +1,10 @@
 // 웹의 2D 그림판을 Direct2D 로. 전장 위의 이름과 체력, 작은 지도가 여기에 그려진다
 #include "panel.hpp"
+#include <atomic>
+#include <condition_variable>
+#include <deque>
+#include <mutex>
+#include <thread>
 
 using D2D1::Matrix3x2F;
 static D2D1_COLOR_F ink(const Color &c, double a) { return {(float)c.r, (float)c.g, (float)c.b, (float)(c.a * a)}; }
@@ -134,10 +139,77 @@ void Board::fillText(const string &s, double x, double y) {
   const auto b = brush(fillStyle);
   Ui::glyphs(c.get(), *run, p.x, p.y, b.get());
 }
-void Board::strokeText(const string &s, double x, double y) { // 글자마다 윤곽을 한 번만 만든다. 커지고 작아지는 숫자도 만들어 둔 글자로 쓴다
-  struct Key { IDWriteFontFace *face; u32 glyph; float em, wide, k; bool round; bool operator==(const Key &) const = default; };
-  struct Mix { size_t operator()(const Key &q) const { return std::hash<const void *>()(q.face) ^ (size_t)q.glyph * 2654435761u ^ std::hash<float>()(q.em) * 31 ^ std::hash<float>()(q.wide) * 131 ^ std::hash<float>()(q.k) * 7 ^ (size_t)q.round; } };
-  static std::unordered_map<Key, Ref<ID2D1GeometryRealization>, Mix> kept;
+
+// 글자의 테두리. 굵은 줄은 서로 겹친 곳을 걷어 내야 하는데 작은 글자 하나에 20ms 까지 걸린다. 그래서 다른 가닥에서 만들어 오고, 다 될 때까지 잠깐은 테두리 없이 그린다
+namespace {
+struct Ring { IDWriteFontFace *face; u32 glyph; float em, wide, k; bool round; bool operator==(const Ring &) const = default; };
+struct Mix { size_t operator()(const Ring &q) const { return std::hash<const void *>()(q.face) ^ (size_t)q.glyph * 2654435761u ^ std::hash<float>()(q.em) * 31 ^ std::hash<float>()(q.wide) * 131 ^ std::hash<float>()(q.k) * 7 ^ (size_t)q.round; } };
+/** 만들어진 모양을 받아 적는다. 다른 가닥의 것은 그대로 쓸 수 없다 */
+struct Trace final : ID2D1SimplifiedGeometrySink {
+  struct Piece { char k; vector<D2D1_POINT_2F> p; vector<D2D1_BEZIER_SEGMENT> c; };
+  vector<Piece> v;
+  D2D1_FILL_MODE mode = D2D1_FILL_MODE_WINDING;
+  STDMETHOD(QueryInterface)(REFIID, void **o) override { *o = nullptr; return E_NOINTERFACE; }
+  STDMETHOD_(ULONG, AddRef)() override { return 1; }
+  STDMETHOD_(ULONG, Release)() override { return 1; }
+  STDMETHOD_(void, SetFillMode)(D2D1_FILL_MODE m) override { mode = m; }
+  STDMETHOD_(void, SetSegmentFlags)(D2D1_PATH_SEGMENT) override {}
+  STDMETHOD_(void, BeginFigure)(D2D1_POINT_2F p, D2D1_FIGURE_BEGIN) override { v.push_back({'M', {p}, {}}); }
+  STDMETHOD_(void, AddLines)(const D2D1_POINT_2F *p, UINT32 n) override { v.push_back({'L', {p, p + n}, {}}); }
+  STDMETHOD_(void, AddBeziers)(const D2D1_BEZIER_SEGMENT *p, UINT32 n) override { v.push_back({'C', {}, {p, p + n}}); }
+  STDMETHOD_(void, EndFigure)(D2D1_FIGURE_END) override { v.push_back({'Z', {}, {}}); }
+  STDMETHOD(Close)() override { return S_OK; }
+  Ref<ID2D1PathGeometry1> geometry() const {
+    Ref<ID2D1PathGeometry1> g;
+    Ref<ID2D1GeometrySink> s;
+    Draw::d2d->CreatePathGeometry(g.out()), g->Open(s.out()), s->SetFillMode(mode);
+    for (const Piece &q : v) switch (q.k) {
+      case 'M': s->BeginFigure(q.p[0], D2D1_FIGURE_BEGIN_FILLED); break;
+      case 'L': s->AddLines(q.p.data(), (UINT32)q.p.size()); break;
+      case 'C': s->AddBeziers(q.c.data(), (UINT32)q.c.size()); break;
+      default: s->EndFigure(D2D1_FIGURE_END_CLOSED);
+    }
+    s->Close();
+    return g;
+  }
+};
+struct Bench { std::mutex gate; std::condition_variable poke; std::deque<Ring> todo; vector<std::pair<Ring, Trace>> done; std::atomic<bool> any = false; bool on = false; };
+Bench &bench() { static Bench &b = *new Bench; return b; } // 게임이 끝날 때까지 가닥들이 보므로 거두지 않는다
+void carve() {
+  SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
+  Bench &b = bench();
+  Ref<ID2D1Factory1> f;
+  const D2D1_FACTORY_OPTIONS o{};
+  if (FAILED(D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, __uuidof(ID2D1Factory1), &o, (void **)f.out()))) return;
+  Ref<ID2D1StrokeStyle> pens[2];
+  for (int i = 0; i < 2; i++) f->CreateStrokeStyle(D2D1::StrokeStyleProperties(D2D1_CAP_STYLE_FLAT, D2D1_CAP_STYLE_FLAT, D2D1_CAP_STYLE_FLAT, i ? D2D1_LINE_JOIN_ROUND : D2D1_LINE_JOIN_MITER_OR_BEVEL, 10), nullptr, 0, pens[i].out());
+  for (;;) {
+    std::unique_lock<std::mutex> l(b.gate);
+    b.poke.wait(l, [&] { return !b.todo.empty(); });
+    const Ring q = b.todo.front();
+    b.todo.pop_front(), l.unlock();
+    Ref<ID2D1PathGeometry1> shape, wide;
+    Ref<ID2D1GeometrySink> in, out;
+    const UINT16 glyph = (UINT16)q.glyph;
+    const float none = 0, fine = 0.1f / q.k;
+    const DWRITE_GLYPH_OFFSET still{};
+    Trace t;
+    f->CreatePathGeometry(shape.out()), shape->Open(in.out()), in->SetFillMode(D2D1_FILL_MODE_WINDING);
+    q.face->GetGlyphRunOutline(q.em, &glyph, &none, &still, 1, FALSE, FALSE, in.get()), in->Close();
+    f->CreatePathGeometry(wide.out()), wide->Open(out.out()), shape->Widen(q.wide, pens[q.round].get(), nullptr, fine, out.get()), out->Close();
+    wide->Outline(nullptr, fine, &t);
+    l.lock(), b.done.emplace_back(q, std::move(t)), b.any = true;
+  }
+}
+void order(const Ring &q) {
+  Bench &b = bench();
+  std::lock_guard<std::mutex> l(b.gate);
+  if (!b.on) { b.on = true; for (int i = 0; i < 3; i++) std::thread(carve).detach(); }
+  b.todo.push_back(q), b.poke.notify_one();
+}
+} // namespace
+void Board::strokeText(const string &s, double x, double y) { // 글자마다 테두리를 한 번만 만든다. 커지고 작아지는 숫자도 만들어 둔 글자로 쓴다
+  static std::unordered_map<Ring, Ref<ID2D1GeometryRealization>, Mix> kept;
   Ref<ID2D1DeviceContext1> d;
   c->QueryInterface(__uuidof(ID2D1DeviceContext1), (void **)d.out());
   if (!d) return;
@@ -146,15 +218,17 @@ void Board::strokeText(const string &s, double x, double y) { // 글자마다 �
   const float k = std::max(0.1f, M._22);
   const auto b = brush(strokeStyle);
   if (kept.size() > 3000) kept.clear();
+  if (Bench &w = bench(); w.any) {
+    vector<std::pair<Ring, Trace>> list;
+    { std::lock_guard<std::mutex> l(w.gate); list.swap(w.done), w.any = false; }
+    for (const auto &[q, t] : list) d->CreateFilledGeometryRealization(t.geometry().get(), 0.1f / q.k, kept[q].out());
+  }
   for (const auto &r : run->runs) {
     float at = p.x + r.x;
     for (size_t i = 0; i < r.g.size(); i++) {
-      auto [q, fresh] = kept.try_emplace(Key{r.face, r.g[i], r.em, (float)lineWidth, k, roundJoin});
-      if (fresh) {
-        Ui::Shaped one;
-        one.runs.push_back({r.face, r.em, 0, {r.g[i]}, {0}, {{0, 0}}});
-        d->CreateStrokedGeometryRealization(Ui::outline(one).get(), 0.1f / k, (float)lineWidth, pen(), q->second.out());
-      }
+      const Ring one{r.face, r.g[i], r.em, (float)lineWidth, k, roundJoin};
+      const auto [q, fresh] = kept.try_emplace(one);
+      if (fresh) order(one);
       if (q->second) d->SetTransform(Matrix3x2F::Translation(at + r.off[i].advanceOffset, p.y - r.off[i].ascenderOffset) * M), d->DrawGeometryRealization(q->second.get(), b.get());
       at += r.adv[i];
     }

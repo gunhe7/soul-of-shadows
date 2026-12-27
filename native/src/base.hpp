@@ -2,16 +2,19 @@
 #pragma once
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <charconv>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <functional>
+#include <future>
 #include <memory>
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <unordered_map>
 #include <vector>
 
@@ -322,7 +325,22 @@ struct Pack {
     return true;
   }
   bool has(const string &name) const { return items.count(name) != 0; }
+  /** 곧 쓸 것들을 여러 가닥에서 미리 풀어 둔다. get 이 하나씩 가져간다 (둘 다 게임의 가닥에서만 부른다) */
+  void ahead(const std::function<bool(const string &)> &want) {
+    using Job = std::pair<string, std::promise<vector<u8>>>;
+    auto list = std::make_shared<vector<Job>>();
+    auto next = std::make_shared<std::atomic<size_t>>(0);
+    for (const auto &[name, i] : items) if (want(name)) list->emplace_back(name, std::promise<vector<u8>>());
+    std::sort(list->begin(), list->end(), [&](const Job &a, const Job &b) { return items[a.first].size > items[b.first].size; });
+    for (Job &j : *list) coming.emplace(j.first, j.second.get_future());
+    for (int i = 0; i < 4; i++) std::thread([this, list, next] { for (size_t k; (k = (*next)++) < list->size();) { Job &j = (*list)[k]; try { j.second.set_value(raw(j.first)); } catch (...) { j.second.set_exception(std::current_exception()); } } }).detach();
+  }
   vector<u8> get(const string &name) const {
+    if (const auto f = coming.find(name); f != coming.end()) { auto d = f->second.get(); coming.erase(f); return d; }
+    return raw(name);
+  }
+  /** 바로 푼다. 어느 가닥에서 불러도 된다 */
+  vector<u8> raw(const string &name) const {
     const auto f = items.find(name);
     if (f == items.end()) throw std::runtime_error("꾸러미에 없음: " + name);
     vector<u8> d(f->second.size);
@@ -330,4 +348,7 @@ struct Pack {
     return d;
   }
   Json json(const string &name) const { const auto d = get(name); return Json::parse({(const char *)d.data(), d.size()}); }
+
+private:
+  mutable std::unordered_map<string, std::future<vector<u8>>> coming;
 };

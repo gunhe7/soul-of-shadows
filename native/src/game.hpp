@@ -205,6 +205,7 @@ void accepted(const Face &f);
 
 // ------------------------------------------------ 윈도우의 창 (main.cpp)
 namespace Install {
+void show(); // 처음으로 창을 보인다
 extern bool wide; // 전체 화면인지
 void full(bool on);
 void open(); // 끝낼지 묻는다

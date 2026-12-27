@@ -41,8 +41,9 @@ template <class... T> static void say(const char *f, T... a) { fprintf(log_, f, 
 static void shot(const string &name) {
   RECT r;
   GetClientRect(Window::hwnd, &r);
+  r.bottom -= Window::lift;
   vector<u8> px((size_t)r.right * r.bottom * 4);
-  glBindFramebuffer(GL_FRAMEBUFFER, 0), glReadBuffer(GL_BACK), glPixelStorei(GL_PACK_ALIGNMENT, 1), glReadPixels(0, 0, r.right, r.bottom, GL_BGRA, GL_UNSIGNED_BYTE, px.data());
+  glBindFramebuffer(GL_FRAMEBUFFER, 0), glReadBuffer(GL_BACK), glPixelStorei(GL_PACK_ALIGNMENT, 1), glReadPixels(0, Window::lift, r.right, r.bottom, GL_BGRA, GL_UNSIGNED_BYTE, px.data());
   FILE *f = fopen(name.c_str(), "wb");
   if (!f) return say("쓰지 못함 %s\n", name.c_str());
   const int head[2] = {(int)r.right, (int)r.bottom};

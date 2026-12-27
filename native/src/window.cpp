@@ -10,6 +10,7 @@ namespace Window {
 HWND hwnd = nullptr;
 HDC dc = nullptr;
 HGLRC gl = nullptr;
+int lift = 0;
 static PFNWGLSWAPINTERVALEXTPROC swapInterval = nullptr;
 
 static HGLRC basic(HDC d) {

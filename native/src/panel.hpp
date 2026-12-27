@@ -80,8 +80,8 @@ private:
 };
 namespace Panel {
 void init(const Pack &pack);
-/** 뒤에 비치는 장면을 흐리게 옮긴다. s = 흐린 정도(점) */
-void haze(GLuint from, int w, int h, double s);
+/** 뒤에 비치는 장면을 흐리게 화면으로 옮긴다. s = 흐린 정도(점), lift = 화면의 아래쪽에 비워 둘 줄 */
+void haze(GLuint from, int w, int h, double s, int lift);
 /** 그림 한 장을 화면 가득 얹는다 (투명도를 미리 곱한 것) */
 void lay(GLuint tex, double alpha = 1);
 /** 그림을 화면의 네모(점)에 얹는다. H 는 화면의 높이, upright 는 Direct2D 가 그린 것 */

@@ -406,11 +406,13 @@ void init(const Pack &pack) {
   T.orb = makeTex(d[0].i(), d[1].i(), GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE, GL_LINEAR_MIPMAP_LINEAR, GL_CLAMP_TO_EDGE, GL_LINEAR, px.data()), glGenerateMipmap(GL_TEXTURE_2D);
 }
 
+static int outW = 0, outH = 0; // 내보내는 화면의 점. 장면은 이보다 적은 점(W x H)으로 그려 늘릴 수 있다
 /** 창의 크기와 화면 배율에 맞춘다. 점의 수에는 한도가 있다 */
 void size(double w, double h, double ratio, bool force) {
   static double dpi = 1;
   viewW = w, viewH = h;
   if (ratio > 0) dpi = ratio;
+  outW = (int)jround(w * dpi), outH = (int)jround(h * dpi);
   state.dpr = std::min({dpi, 1.5, std::sqrt(2.6e6 / (w * h))}) * state.scale * gfx.res;
   const int nw = std::max(64, (int)jround(w * state.dpr)), nh = std::max(64, (int)jround(h * state.dpr));
   if (nw == W && nh == H && !force) return;
@@ -575,7 +577,7 @@ void frame(const Mood &opt, GLuint target) {
   up.use(), up.i1("uT", 0), glEnable(GL_BLEND), glBlendFunc(GL_ONE, GL_ONE);
   for (int i = (int)B.size() - 1; gfx.bloom && i > 0; i--) glBindFramebuffer(GL_FRAMEBUFFER, F.bloom[i - 1]), glViewport(0, 0, B[i - 1].w, B[i - 1].h), bindTex(0, B[i].id), up.f2("uPx", 0.5 / B[i].w, 0.5 / B[i].h), up.f1("uK", 0.86), full();
   glDisable(GL_BLEND);
-  glBindFramebuffer(GL_FRAMEBUFFER, target), glViewport(0, 0, W, H);
+  glBindFramebuffer(GL_FRAMEBUFFER, target), glViewport(0, 0, outW, outH);
   fi.use(), bindTex(0, T.main.id), bindTex(1, B.empty() ? 0 : B[0].id), fi.i1("uT", 0), fi.i1("uBloom", 1);
   fi.f1("uTime", time), fi.f1("uGray", opt.gray), fi.f1("uHurt", opt.hurt), fi.f1("uShift", opt.shift), fi.f1("uBloomK", gfx.bloom ? 0.32 * glow : 0), fi.f3("uTint", gfx.bloom ? opt.tint : V3{});
   const double tn = std::tan(cam.fov / 2);

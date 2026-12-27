@@ -32,6 +32,7 @@ static void remember() {
   j.set("full", Install::wide), j.set("x", (int)room.left), j.set("y", (int)room.top), j.set("w", (int)(room.right - room.left)), j.set("h", (int)(room.bottom - room.top)), Store::set("window", j);
 }
 static void place(bool full) {
+  if (afterFrame) { Install::wide = full; return; } // 시험하는 창은 화면 밖에 그대로 둔다
   const HWND w = Window::hwnd;
   if (full) {
     if (!Install::wide && shown) { WINDOWPLACEMENT p{sizeof p}; GetWindowPlacement(w, &p), GetWindowRect(w, &room); if (p.showCmd != SW_SHOWNORMAL) room = p.rcNormalPosition; }
@@ -48,7 +49,7 @@ static void place(bool full) {
 namespace Install {
 bool wide = false, focused = true;
 void full(bool on) { if (on != wide) place(on), remember(); }
-void link(const string &url) { if (url.starts_with("https://")) ShellExecuteW(nullptr, L"open", std::wstring(url.begin(), url.end()).c_str(), nullptr, nullptr, SW_SHOWNORMAL); }
+void link(const string &url) { if (!afterFrame && url.starts_with("https://")) ShellExecuteW(nullptr, L"open", std::wstring(url.begin(), url.end()).c_str(), nullptr, nullptr, SW_SHOWNORMAL); }
 void quit() { if (leaving) return; leaving = true, App::leave(), Ui::after(200, [] { DestroyWindow(Window::hwnd); }); } // 상대에게 나간다는 말이 갈 틈을 준다
 void open() { Modal::open("게임을 끝낼까요?", button("btn red", "끝내기", quit), {.slim = true}); }
 
@@ -67,7 +68,7 @@ void grip(bool on, double sens) {
 } // namespace Install
 
 // ------------------------------------------------ 커서와 말풍선
-static HCURSOR cursorOf(const string &css) {
+HCURSOR cursorOf(const string &css) {
   static std::unordered_map<string, HCURSOR> made;
   if (const auto f = made.find(css); f != made.end()) return f->second;
   HCURSOR &c = made[css];
@@ -77,14 +78,16 @@ static HCURSOR cursorOf(const string &css) {
   if (url.empty()) return c = LoadCursorW(nullptr, css == "pointer" ? IDC_HAND : css == "text" ? IDC_IBEAM : css == "not-allowed" ? IDC_NO : IDC_ARROW);
   const bool big = ratio > 1.2 && url.size() > 1;
   int w = 0, h = 0, x = 0, y = 0;
-  const auto px = Draw::pixels(url[big], w, h);
+  auto px = Draw::pixels(url[big], w, h);
+  for (size_t i = 0; i + 3 < px.size(); i += 4) std::swap(px[i], px[i + 2]);
+  const vector<u8> none((size_t)((w + 15) / 16 * 2) * h); // 빈 가림판
   sscanf(css.c_str() + css.rfind(')') + 1, "%d %d", &x, &y);
   BITMAPV5HEADER d{};
-  d.bV5Size = sizeof d, d.bV5Width = w, d.bV5Height = -h, d.bV5Planes = 1, d.bV5BitCount = 32, d.bV5Compression = BI_BITFIELDS, d.bV5RedMask = 0xFF, d.bV5GreenMask = 0xFF00, d.bV5BlueMask = 0xFF0000, d.bV5AlphaMask = 0xFF000000;
+  d.bV5Size = sizeof d, d.bV5Width = w, d.bV5Height = -h, d.bV5Planes = 1, d.bV5BitCount = 32, d.bV5Compression = BI_BITFIELDS, d.bV5RedMask = 0xFF0000, d.bV5GreenMask = 0xFF00, d.bV5BlueMask = 0xFF, d.bV5AlphaMask = 0xFF000000; // 다른 차례로 넣으면 윈도우가 옮기면서 투명한 정도를 잃는다
   void *to = nullptr;
   const HDC dc = GetDC(nullptr);
   ICONINFO i{};
-  i.fIcon = FALSE, i.xHotspot = x * (big ? 2 : 1), i.yHotspot = y * (big ? 2 : 1), i.hbmColor = CreateDIBSection(dc, (BITMAPINFO *)&d, DIB_RGB_COLORS, &to, nullptr, 0), i.hbmMask = CreateBitmap(w, h, 1, 1, nullptr);
+  i.fIcon = FALSE, i.xHotspot = x * (big ? 2 : 1), i.yHotspot = y * (big ? 2 : 1), i.hbmColor = CreateDIBSection(dc, (BITMAPINFO *)&d, DIB_RGB_COLORS, &to, nullptr, 0), i.hbmMask = CreateBitmap(w, h, 1, 1, none.data());
   ReleaseDC(nullptr, dc);
   if (to && (int)px.size() >= w * h * 4) { memcpy(to, px.data(), (size_t)w * h * 4); if (HCURSOR k = (HCURSOR)CreateIconIndirect(&i)) c = k; }
   DeleteObject(i.hbmColor), DeleteObject(i.hbmMask);
@@ -162,7 +165,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM l) {
     case WM_PAINT: ValidateRect(w, nullptr); return 0;
     case WM_SIZE: sized = true; return 0;
     case WM_DPICHANGED: { const RECT &r = *(RECT *)l; if (!Install::wide) SetWindowPos(w, nullptr, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOZORDER | SWP_NOACTIVATE); sized = true; return 0; }
-    case WM_GETMINMAXINFO: ((MINMAXINFO *)l)->ptMinTrackSize = {960, 600}; return 0;
+    case WM_GETMINMAXINFO: ((MINMAXINFO *)l)->ptMinTrackSize = {(LONG)(960 * ratio), (LONG)(600 * ratio)}; return 0;
     case WM_ENTERSIZEMOVE: SetTimer(w, 1, 15, nullptr); return 0; // 창을 끄는 동안에도 게임이 이어진다
     case WM_EXITSIZEMOVE: KillTimer(w, 1); if (!Install::wide) GetWindowRect(w, &room), remember(); return 0;
     case WM_TIMER: if (a == 1) frame(); return 0;
@@ -306,30 +309,36 @@ void ink(const vector<Ui::Rect> &at) {
   for (Glass *g : to) g->mine(), b.push_back(g->bmp.get());
   for (const ElP &e : Ui::doc.panes) if (!e->apart && e->shown) if (Glass *g = Glass::of(e->glass)) g->mine(); // 메뉴에 섞어 그리는 그림판
   Ui::paint(b, at);
-  for (Glass *g : to) g->theirs(at);
+  vector<Ui::Rect> dots; // 화면의 점으로
+  for (const Ui::Rect &r : at) dots.push_back({r.x * ratio, r.y * ratio, r.w * ratio, r.h * ratio});
+  for (Glass *g : to) g->theirs(dots);
 }
 static Glass veil;        // 장면 위 글자의 판
 static Board words;       // 장면 위에 쓰는 글자 (웹의 #over)
-static struct { Tex t; GLuint f = 0; } still; // 장면을 따로 남겨 둘 때: 뒤를 흐리게 하는 창이 떴거나, 장면이 멈춰 있을 때
+static struct { Tex t; GLuint f = 0; } still, fog; // still: 장면을 따로 남겨 둘 때 (뒤를 흐리게 하는 창이 떴거나, 장면이 멈춰 있을 때). fog: 흐릴 그림 (장면과 그 위의 글자)
 static double haze = 0;
 static void resize() {
   RECT r;
   GetClientRect(Window::hwnd, &r);
   sized = false;
   if (r.right < 8 || r.bottom < 8) return;
-  const double k = GetDpiForWindow(Window::hwnd) / 96.0;
+  const char *fake = afterFrame ? getenv("SOUL_DPI") : nullptr; // 시험할 때만: 화면 배율을 흉내 낸다
+  const double k = fake ? atof(fake) : GetDpiForWindow(Window::hwnd) / 96.0;
   if (r.right == W && r.bottom == H && k == ratio) return;
+  if (k != ratio) Ui::doc.mediaDirty = true; // 배율이 바뀌면 테두리의 두께부터 다시 잰다
   W = r.right, H = r.bottom, ratio = Ui::doc.ratio = View::ratio = k;
   R::size(W / k, H / k, k), Ui::size(W / k, H / k);
   ui.mine(), ui.size(W, H), veil.mine(), veil.size(W, H), words.onto(veil.bmp.get());
-  if (still.f) glDeleteFramebuffers(1, &still.f), glDeleteTextures(1, &still.t.id);
-  still.t = makeTex(W, H, GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE), still.f = makeFbo({still.t.id});
+  for (auto *q : {&still, &fog}) {
+    if (q->f) glDeleteFramebuffers(1, &q->f), glDeleteTextures(1, &q->t.id);
+    q->t = makeTex(W, H, GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE), q->f = makeFbo({q->t.id});
+  }
   ui.mine(), Draw::context()->Flush();
   Ui::doc.stains = {{0, 0, W / k, H / k}};
   Forge::size(), findScreen();
 }
+static bool busy = false;
 static void frame() {
-  static bool busy = false;
   if (busy) return; // 창을 끄는 동안의 타이머
   busy = true;
   if (sized) resize();
@@ -338,7 +347,7 @@ static void frame() {
   const bool keep = haze > 0 || App::paused();
   View::target = keep ? still.f : 0;
   veil.mine(), lap(0);
-  App::frame(now), lap(1), words.done(), Jobs::drain();
+  Jobs::safely([&] { App::frame(now); }), lap(1), words.done(), Jobs::drain();
   Forge::frame(now), Desk::frame(now), lap(2);
   Ui::tick(now / 1000), Ui::settle(), lap(3);
   const auto &panes = Ui::split();
@@ -347,13 +356,15 @@ static void frame() {
   if (afterFrame) painted = Ui::doc.stains;
   if (!Ui::doc.stains.empty()) { const auto at = std::move(Ui::doc.stains); Ui::doc.stains.clear(), ink(at); }
   lap(4), veil.theirs({{0, 0, (double)W, (double)H}});
+  const El &over = *$("#over");
+  const bool said = over.shown && over.l().opacity > 0;
   if (keep) {
-    if (haze > 0) Panel::haze(still.t.id, W, H, haze * ratio);
-    else glBindFramebuffer(GL_READ_FRAMEBUFFER, still.f), glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0), glBlitFramebuffer(0, 0, W, H, 0, 0, W, H, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    const GLuint to = haze > 0 ? fog.f : 0;
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, still.f), glBindFramebuffer(GL_DRAW_FRAMEBUFFER, to), glBlitFramebuffer(0, 0, W, H, 0, 0, W, H, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    if (to) glBindFramebuffer(GL_FRAMEBUFFER, to), glViewport(0, 0, W, H), said ? Panel::lay(veil.tex, over.l().opacity) : void(), Panel::haze(fog.t.id, W, H, haze * ratio);
   }
   glBindFramebuffer(GL_FRAMEBUFFER, 0), glViewport(0, 0, W, H);
-  const El &over = *$("#over");
-  if (over.shown && over.l().opacity > 0) Panel::lay(veil.tex, over.l().opacity);
+  if (said && !(keep && haze > 0)) Panel::lay(veil.tex, over.l().opacity);
   Panel::lay(ui.tex);
   for (size_t i = 0; i < panes.size(); i++) { // 그림판과 그 위의 메뉴
     const El &e = *panes[i];
@@ -435,8 +446,40 @@ static int run() {
     const double t = nowMs();
     if (App::gfx.cap < 0) { if (!onBeat(t)) continue; }
     else if (App::gfx.cap) { if (t < due - 1) continue; due = std::max(due + 1000.0 / App::gfx.cap, t); }
-    frame();
+    static int bad = 0;
+    try { frame(), bad = 0; } catch (const std::exception &e) { if (busy = false, ++bad > 60) throw; Jobs::slip(e.what()); }
   }
+}
+// ------------------------------------------------ 말썽을 적어 둔다: data\\error.txt. 줄마다 때, 버전, 까닭, 그때 지나던 곳(프로그램 처음부터의 거리)
+static struct { void *at[24]; int n = 0; } trail;
+static string steps() {
+  static const auto base = (uintptr_t)GetModuleHandleW(nullptr);
+  static const auto size = ((IMAGE_NT_HEADERS *)(base + ((IMAGE_DOS_HEADER *)base)->e_lfanew))->OptionalHeader.SizeOfImage;
+  string s;
+  for (int i = 0; i < trail.n; i++) if (const uintptr_t a = (uintptr_t)trail.at[i]; a > base && a < base + size) { char b[24]; snprintf(b, sizeof b, " %llx", (unsigned long long)(a - base)); s += b; }
+  return s;
+}
+static LONG CALLBACK thrown(EXCEPTION_POINTERS *p) { if (p->ExceptionRecord->ExceptionCode == 0xE06D7363) trail.n = RtlCaptureStackBackTrace(0, 24, trail.at, nullptr); return EXCEPTION_CONTINUE_SEARCH; }
+static void slipped(const char *what) {
+  static string last;
+  static int same = 0;
+  const string where = steps();
+  if (afterFrame) fprintf(stderr, "말썽! %s%s\n", what, where.c_str()), fflush(stderr);
+  if (last == what + where && ++same > 3) return; // 같은 것이 되풀이되면 몇 번만
+  if (last != what + where) last = what + where, same = 0;
+  const std::wstring to = folder + L"data\\error.txt";
+  WIN32_FILE_ATTRIBUTE_DATA a{};
+  if (GetFileAttributesExW(to.c_str(), GetFileExInfoStandard, &a) && a.nFileSizeLow > 100000) DeleteFileW(to.c_str());
+  SYSTEMTIME t;
+  GetLocalTime(&t);
+  if (FILE *f = _wfopen(to.c_str(), L"ab")) fprintf(f, "%04d-%02d-%02d %02d:%02d:%02d %s %s |%s\r\n", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond, Care::VERSION, what, where.c_str()), fclose(f);
+}
+static LONG WINAPI fell(EXCEPTION_POINTERS *p) {
+  char b[60];
+  snprintf(b, sizeof b, "0x%08lx", p->ExceptionRecord->ExceptionCode);
+  trail.n = RtlCaptureStackBackTrace(0, 23, trail.at + 1, nullptr) + 1, trail.at[0] = p->ExceptionRecord->ExceptionAddress, slipped(b);
+  if (!afterFrame) MessageBoxW(nullptr, L"게임에 문제가 생겨 닫습니다. 다시 열어 주세요.", TITLE, MB_ICONERROR | MB_TOPMOST);
+  ExitProcess(3);
 }
 int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR line, int) {
   if (line && *line && !afterFrame) { CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED); if (Care::remove(line)) return 0; }
@@ -451,11 +494,13 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR line, int) {
   if (!afterFrame && Care::swap(folder, one)) return 0;
   SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
   CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED), CreateDirectoryW((folder + L"data").c_str(), nullptr);
+  Jobs::slip = slipped, AddVectoredExceptionHandler(1, thrown), SetUnhandledExceptionFilter(fell);
   int out = 0;
   try { out = run(); } catch (const std::exception &e) {
+    slipped(e.what());
     std::wstring s(MultiByteToWideChar(CP_UTF8, 0, e.what(), -1, nullptr, 0), 0);
     MultiByteToWideChar(CP_UTF8, 0, e.what(), -1, s.data(), (int)s.size());
-    MessageBoxW(Window::hwnd, (L"게임을 열지 못했습니다. 다시 설치하면 고쳐질 수 있습니다.\n\n" + s).c_str(), TITLE, MB_ICONERROR), out = 1;
+    if (!afterFrame) MessageBoxW(Window::hwnd, ((shown && App::ready ? L"게임에 문제가 생겨 닫습니다. 다시 열어 주세요.\n\n" : L"게임을 열지 못했습니다. 다시 설치하면 고쳐질 수 있습니다.\n\n") + s).c_str(), TITLE, MB_ICONERROR), out = 1;
   }
   Sound::close(), Net::rtcClose(), Web::close();
   if (one) CloseHandle(one);

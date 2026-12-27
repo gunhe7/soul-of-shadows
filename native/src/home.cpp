@@ -125,7 +125,7 @@ static vector<ElP> keyPage(const Redo &redo) {
   const ElP grid = el("div", "keyset"), told = el("p", "dim", HOW), reset = button("btn stone small", "처음 키로", [redo] { Sound::click(), Keys::reset(), redo(""); });
   reset->able(Keys::changed());
   const auto listen = [told, redo](El *b, string id) {
-    if (stop) stop();
+    if (const auto was = stop; was) was(); // 부르는 동안 stop 이 비워지므로 옮겨 두고 부른다
     b->add("on"), b->say("새 키");
     const auto ears = std::make_shared<std::array<int, 2>>();
     const ElP keep = b->shared_from_this();
@@ -520,7 +520,7 @@ static void friendly() {
   R->code = el("div"), R->msg = el("p"), R->join = el("div", "row", "<input class=\"field\" maxlength=\"5\" placeholder=\"받은 코드 다섯 자리\">");
   R->join->append(R->go);
   for (const ElP &e : {el("p", "", "방을 만들어 코드를 친구에게 보내거나, 받은 코드로 들어가세요. 두 사람의 컴퓨터가 직접 이어집니다."), R->make, R->code, el("br"), R->join, R->msg}) b->append(e);
-  Modal::open("친구와 대전", b, {.slim = true, .onClose = [] { if (hold) hold(), hold = nullptr; }});
+  Modal::open("친구와 대전", b, {.slim = true, .onClose = [] { if (const auto f = std::move(hold); f) hold = nullptr, f(); }});
 }
 // 신청한 쪽이 방을 열고 코드를 친구에게 보낸다. 친구가 수락하면 그 방으로 들어온다
 static Later<void> answer(string uid, bool ok) {

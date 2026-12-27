@@ -16,7 +16,7 @@ static bool itemKind(Disp d) { return d >= Disp::flex && d <= Disp::inlineGrid; 
 static void conceal(El &e) {
   if (e.gen == -1) return;
   if (e.shown) stain(e.ink);
-  e.gen = -1, e.shown = false, e.op = nullptr, e.mine = {};
+  e.gen = -1, e.shown = false, e.op = nullptr, e.mine = {}, e.memo.clear(), e.state = -1, e.due = false;
   for (const ElP &q : {e.before, e.after, e.anon}) if (q) conceal(*q);
   for (const ElP &k : e.kids) conceal(*k);
 }
@@ -38,6 +38,7 @@ static void edges(El &e, double cbW) {
   for (int i = 0; i < 4; i++) { const double p = f.pad[i].at(nan(cbW) ? 0 : cbW), m = f.mar[i].at(nan(cbW) ? 0 : cbW); e.pad[i] = nan(p) ? 0 : std::max(0.0, p), e.bor[i] = e.rim[0] < 0 ? f.bor[i] : i % 2 ? 0 : e.rim[i / 2], e.mar[i] = nan(m) ? 0 : m; }
 }
 struct Intr { double lo, hi; };
+static void real(El &e);
 static Intr intrinsic(El &e);
 static void place(El &e, double cbW, double cbH, double w, double h);
 
@@ -171,6 +172,7 @@ static void placeAtom(El &e, double cbW, double cbH) {
 }
 /** 상자의 밑줄(baseline): 테두리 위에서부터. 없으면 NAN */
 static double baseOf(El &e, bool last) {
+  if (e.due) real(e);
   if (!e.line.empty()) return last ? e.line.back().base : e.line.front().base;
   if (replaced(e) || e.tag == "input") return e.tag == "input" ? e.flowBase : NAN;
   vector<El *> k;
@@ -693,7 +695,8 @@ static double tableIn(El &e, double cw) {
 
 // ------------------------------------------------ 바라는 너비
 static Intr intrinsic(El &e) {
-  if (e.intrGen == doc.gen) return {e.intrLo, e.intrHi};
+  if (e.intrEra == doc.era) return {e.intrLo, e.intrHi};
+  e.state = -1; // 재는 동안 속의 여백이 달라지므로, 다시 놓아야 한다
   const Flow &f = e.f();
   edges(e, 0);
   Intr r{0, 0};
@@ -750,7 +753,7 @@ static Intr intrinsic(El &e) {
   const Len lo = f.minW, hi = f.maxW;
   if (hi.k == Len::Val && !hi.rel()) { const double m = boxW(e, hi, 0); r.lo = std::min(r.lo, m), r.hi = std::min(r.hi, m); }
   if (lo.k == Len::Val && !lo.rel()) { const double m = boxW(e, lo, 0); r.lo = std::max(r.lo, m), r.hi = std::max(r.hi, m); }
-  e.intrGen = doc.gen, e.intrLo = r.lo, e.intrHi = r.hi;
+  e.intrEra = doc.era, e.intrLo = r.lo, e.intrHi = r.hi;
   return r;
 }
 
@@ -769,9 +772,40 @@ static double inner(El &e, double cw, double ch, double *tail) {
     default: return blockIn(e, cw, ch, tail);
   }
 }
-static void place(El &e, double cbW, double cbH, double w, double h) {
+static bool plain = false; // 시험할 때: 외워 둔 것을 쓰지 않고 처음부터 놓는다
+static void put(El &e, double cbW, double cbH, double w, double h);
+/** force: 크기를 이미 알아도 속까지 놓는다 */
+static void place(El &e, double cbW, double cbH, double w, double h, bool force) {
   edges(e, cbW);
-  e.shown = e.boxed = true, e.gen = doc.gen, e.cbW = cbW, e.cbH = cbH, e.w = w, e.flowBase = -1, e.barW = 0;
+  e.shown = e.boxed = true, e.gen = doc.gen, e.cbW = cbW, e.cbH = cbH, e.w = w;
+  if (e.tag == "input" || replaced(e)) return put(e, cbW, cbH, w, h);
+  if (e.memoEra != doc.era) e.memo.clear(), e.state = -1, e.memoEra = doc.era;
+  El::Memo m{{cbW, cbH, w, h}, {e.pad[0], e.pad[1], e.pad[2], e.pad[3], e.bor[0], e.bor[1], e.bor[2], e.bor[3]}, 0, 0, 0};
+  const auto like = [&](const El::Memo &q) { for (int i = 0; i < 4; i++) if (!(q.in[i] == m.in[i] || (nan(q.in[i]) && nan(m.in[i])))) return false; for (int i = 0; i < 8; i++) if (q.edge[i] != m.edge[i]) return false; return true; };
+  int at = 0;
+  while (at < (int)e.memo.size() && !like(e.memo[at])) at++;
+  if (at < (int)e.memo.size() && !plain) {
+    const El::Memo &q = e.memo[at];
+    e.due = at != e.state, e.want = at;
+    if (!force || !e.due) { e.h = q.h, e.flowBase = q.base; if (q.base == -2) e.sy = q.sy; return; }
+  }
+  e.due = false, put(e, cbW, cbH, w, h);
+  m.h = e.h, m.base = e.flowBase, m.sy = e.sy;
+  if (at == (int)e.memo.size()) { if (at < 4) e.memo.push_back(m); else at = e.turn = (e.turn + 1) % 4, e.memo[at] = m; } else e.memo[at] = m;
+  e.state = at;
+}
+static void place(El &e, double cbW, double cbH, double w, double h) { place(e, cbW, cbH, w, h, false); }
+static void real(El &e) { if (!e.due) return; const El::Memo m = e.memo[e.want]; place(e, m.in[0], m.in[1], m.in[2], m.in[3], true); }
+/** 크기만 쓰고 미뤄 둔 속을 모두 놓는다. 띄운 상자는 rise 가 따로 놓는다 */
+static void mend(El &e) {
+  real(e);
+  if (e.gen > 0) e.gen = doc.gen;
+  const auto one = [](El &k) { if (k.isText() ? true : k.now && !floats(k)) mend(k); };
+  for (const ElP &q : {e.before, e.after, e.anon}) if (q) one(*q);
+  for (const ElP &k : e.kids) one(*k);
+}
+static void put(El &e, double cbW, double cbH, double w, double h) {
+  e.flowBase = -1, e.barW = 0;
   const Flow &f = e.f();
   if (nan(h)) { h = boxH(e, f.h, cbH); if (nan(h) && f.ratio) h = byRatio(e, w, false); if (!nan(h)) h = clampH(e, h, cbH); }
   const double cw = std::max(0.0, w - sideW(e));
@@ -841,7 +875,7 @@ static void afloat(El &e) {
 }
 /** 흐름이 다 놓인 뒤, 위에서부터 띄운 것을 놓는다 */
 static void rise(El &e) {
-  const auto one = [&](El &k) { if (k.isText() || !k.now || k.f().disp == Disp::none) return; if (floats(k)) afloat(k); if (k.shown || k.f().disp == Disp::contents || !k.boxed) rise(k); };
+  const auto one = [&](El &k) { if (k.isText() || !k.now || k.f().disp == Disp::none) return; if (floats(k)) afloat(k), mend(k); if (k.shown || k.f().disp == Disp::contents || !k.boxed) rise(k); };
   if (e.before) one(*e.before);
   for (const ElP &k : e.kids) one(*k);
   if (e.after) one(*e.after);
@@ -928,6 +962,23 @@ void stain(const Rect &r) {
 }
 
 // ------------------------------------------------ 시작
+bool proof = false; // 시험할 때: 외워 둔 것으로 놓은 자리가 처음부터 놓은 것과 같은지 견준다
+static void listing(El &e, string &s, const string &path) {
+  const string me = path + " " + e.tag + (e.id.empty() ? "" : "#" + e.id) + (e.cls.empty() ? "" : "." + e.cls[0]);
+  const auto n = [](double v) { char b[32]; snprintf(b, sizeof b, "%.3f ", v); return string(b); };
+  s += me + "\t" + (e.shown ? "1" : "0") + (e.boxed ? "1" : "0") + (e.isText() ? "  " : e.gen == doc.gen ? "g " : e.gen > 0 ? "? " : e.gen ? "x " : "o ");
+  if (e.shown) { for (const double v : {e.x, e.y, e.w, e.h}) s += n(v); if (!e.isText()) for (int i = 0; i < 4; i++) s += n(e.pad[i]) + n(e.bor[i]) + n(e.mar[i]); s += n(e.barW); for (const Piece &p : e.line) s += "|" + n(p.x) + n(p.base) + n(p.w); }
+  s += "\n";
+  for (const ElP &q : {e.before, e.after, e.anon}) if (q) listing(*q, s, me);
+  for (const ElP &k : e.kids) listing(*k, s, me);
+}
+static void prove(El &q, const std::function<void()> &lay) {
+  static int bad = 0, all = 0;
+  string a, b;
+  listing(q, a, ""), doc.gen++, plain = true, lay(), plain = false, listing(q, b, ""), all++;
+  if (a != b && ++bad <= 12) { size_t i = 0; while (i < a.size() && i < b.size() && a[i] == b[i]) i++; const size_t p = a.rfind('\n', i) + 1, r = b.rfind('\n', i) + 1; fprintf(stderr, "자리 다름 (%d번째 가운데)\n  외운 것 %s\n  새로   %s\n", all, a.substr(p, a.find('\n', p) - p).c_str(), b.substr(r, b.find('\n', r) - r).c_str()); }
+  if (all % 500 == 0) fprintf(stderr, "자리 견줌 %d번, 다름 %d번\n", all, bad);
+}
 /** 다시 잡아야 할 가장 가까운 띄운 상자부터 새로 놓는다. 띄운 상자는 바깥에 영향을 주지 않는다 */
 void layout() {
   vector<El *> tops;
@@ -940,8 +991,10 @@ void layout() {
   std::erase_if(tops, [&](El *q) { for (El *p = q->parent; p; p = p->parent) if (std::find(tops.begin(), tops.end(), p) != tops.end()) return true; return false; });
   for (El *q : tops) {
     doc.gen++;
-    if (q == doc.html.get()) { edges(*q, doc.w), place(*q, doc.w, doc.h, doc.w, NAN), q->x = q->y = 0, q->op = nullptr; } else { if (q->f().disp == Disp::none) { conceal(*q); continue; } afloat(*q); }
-    rise(*q);
+    const auto lay = [&] { if (q == doc.html.get()) edges(*q, doc.w), place(*q, doc.w, doc.h, doc.w, NAN), q->x = q->y = 0, q->op = nullptr; else afloat(*q); mend(*q), rise(*q); };
+    if (q != doc.html.get() && q->f().disp == Disp::none) { conceal(*q); continue; }
+    lay();
+    if (proof) prove(*q, lay);
     differ = true, bleed = 0;
     for (El *p = q->parent; p; p = p->parent) if (p->now && !p->isText()) for (const Filter &f : p->l().filter) bleed += f.k == Filter::Drop ? f.s.blur * 3.0 + std::max(std::fabs(f.s.x), std::fabs(f.s.y)) + 2 : f.k == Filter::Blur ? f.v * 3.0 : 0;
     const Rect now = inkOf(*q);

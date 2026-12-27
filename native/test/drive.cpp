@@ -13,7 +13,9 @@ extern double laps[8];
 extern vector<Ui::Rect> painted;
 extern void pulse(double &n, double &tick, double &gap);
 #include "../src/audio.hpp"
+#include <map>
 #include <mutex>
+#include <random>
 // 시험하는 동안에는 스피커에 내지 않고 엿듣기만 한다: rec 로 담기 시작해 wav <이름> 으로 적는다
 static std::mutex ear;
 static vector<int16_t> heard;
@@ -80,8 +82,74 @@ static void check() {
   if (n) say("메뉴가 다르게 남음 %d점 %d,%d %dx%d\n", n, x0, y0, x1 - x0 + 1, y1 - y0 + 1); else say("메뉴 같음\n");
 }
 static void tree(const El &e, int d) { if (e.isText()) return; string c; for (const string &q : e.cls) c += "." + q; say("%*s%s%s%s [%s] %.0f,%.0f %.0fx%.0f\n", d * 2, "", e.tag.c_str(), e.id.empty() ? "" : ("#" + e.id).c_str(), c.c_str(), e.shown ? "보임" : "숨음", const_cast<El &>(e).rect().x, const_cast<El &>(e).rect().y, e.w, e.h); for (const ElP &k : e.kids) tree(*k, d + 1); }
+/** 커서를 흰 바탕과 검은 바탕에 찍어, 그림 파일대로 나오는지 본다 */
+extern HCURSOR cursorOf(const string &css);
+static void cursorSeen(const string &css, const string &to) {
+  size_t a = css.find("url(");
+  if (a == string::npos) return say("커서 그림이 없음: %s\n", css.substr(0, 60).c_str());
+  a += 4;
+  int w = 0, h = 0, worst = 0, off = 0;
+  const auto px = Draw::pixels(css.substr(a, css.find(')', a) - a), w, h);
+  BITMAPINFO b{{sizeof(BITMAPINFOHEADER), w, -h * 2, 1, 32, BI_RGB}};
+  u8 *at = nullptr;
+  const HDC dc = CreateCompatibleDC(nullptr);
+  const HBITMAP m = CreateDIBSection(dc, &b, DIB_RGB_COLORS, (void **)&at, nullptr, 0);
+  if (!m || px.empty()) return say("커서 그림을 못 읽음\n");
+  const HGDIOBJ old = SelectObject(dc, m);
+  memset(at, 0xFF, (size_t)w * h * 4), memset(at + (size_t)w * h * 4, 0, (size_t)w * h * 4);
+  for (int k = 0; k < 2; k++) DrawIconEx(dc, 0, h * k, cursorOf(css), w, h, 0, nullptr, DI_NORMAL);
+  GdiFlush();
+  for (int i = 0; i < w * h * 2; i++) { const u8 *q = &px[(size_t)(i % (w * h)) * 4]; const int back = i < w * h ? 255 : 0; bool bad = false; for (int c = 0; c < 3; c++) { const int d = std::abs(at[i * 4 + 2 - c] - (q[c] * q[3] + back * (255 - q[3])) / 255); worst = std::max(worst, d), bad |= d > 4; } off += bad; }
+  std::ofstream o(to, std::ios::binary);
+  const BITMAPFILEHEADER head{0x4D42, (DWORD)(54 + w * h * 8), 0, 0, 54};
+  o.write((const char *)&head, 14), o.write((const char *)&b.bmiHeader, 40), o.write((const char *)at, (std::streamsize)w * h * 8);
+  SelectObject(dc, old), DeleteObject(m), DeleteDC(dc);
+  ICONINFO i{};
+  GetIconInfo(cursorOf(css), &i), DeleteObject(i.hbmColor), DeleteObject(i.hbmMask);
+  say("커서 %dx%d 누르는 점 %lu,%lu 가장 큰 차이 %d, 다른 점 %d\n", w, h, i.xHotspot, i.yHotspot, worst, off);
+}
+/** 오래 걸린 장면을 하나씩 적는다 */
+static double slowAt = 0, slowTo = 0, slowWas = 0, slowLaps[8];
+static void slow(double now) {
+  static int n = 0, many = 0;
+  static double sum = 0, top = 0;
+  if (slowWas) {
+    const double ms = now - slowWas;
+    n++, top = std::max(top, ms);
+    if (ms > slowAt) { many++, sum += ms; say("  %.1fms:", ms); for (int i = 0; i < 7; i++) say(" %s %.1f", (const char *[]){"머리", "장면", "글자", "스타일", "메뉴", "합치기", "내보내기"}[i], laps[i] - slowLaps[i]); say("\n"); }
+  }
+  std::copy(laps, laps + 8, slowLaps), slowWas = now;
+  if (now > slowTo) say("장면 %d, 오래 걸린 것 %d (모두 %.0fms), 가장 긴 것 %.1fms\n", n, many, sum, top), slowTo = slowWas = sum = top = 0, n = many = 0;
+}
+/** 아무 데나 누르고, 끌고, 키를 두드린다. 게임을 끝내는 것과 바깥 주소는 빼고 */
+static void monkey(std::mt19937 &r) {
+  const auto roll = [&](int n) { return (int)(r() % (unsigned)n); };
+  vector<El *> can;
+  const std::function<void(El &)> go = [&](El &e) {
+    if (e.isText() || e.hidden) return;
+    if (e.shown && !e.disabled && e.words() != "끝내기") {
+      bool ear = e.tag == "button" || e.tag == "input" || e.tag == "select" || e.tag == "a";
+      for (const auto &[k, f] : e.ears) ear |= k == "click" || k == "pointerdown";
+      if (ear && &e != Ui::doc.body.get()) { const Ui::Rect q = e.rect(); if (q.w > 2 && q.h > 2 && q.x + q.w / 2 > 0 && q.y + q.h / 2 > 0 && q.x + q.w / 2 < Ui::doc.w && q.y + q.h / 2 < Ui::doc.h) if (El *t = Ui::pick(q.x + q.w / 2, q.y + q.h / 2); t && t->inside(&e)) can.push_back(&e); }
+    }
+    for (const ElP &k : e.kids) go(*k);
+  };
+  Ui::settle(), go(*Ui::doc.body);
+  const int what = roll(100);
+  const auto spot = [&](double &x, double &y) { if (can.empty() || roll(6) == 0) { x = roll((int)Ui::doc.w), y = roll((int)Ui::doc.h); return; } const Ui::Rect q = can[(size_t)roll((int)can.size())]->rect(); x = q.x + q.w * (0.1 + 0.8 * roll(100) / 100), y = q.y + q.h * (0.1 + 0.8 * roll(100) / 100); };
+  double x, y;
+  spot(x, y);
+  static const char *KEYS[] = {"KeyW", "KeyA", "KeyS", "KeyD", "KeyQ", "KeyR", "KeyE", "KeyF", "KeyM", "KeyB", "KeyG", "Digit1", "Digit2", "Digit3", "Digit4", "Digit5", "Space", "Tab", "Escape", "Enter", "ArrowUp", "ArrowLeft", "Backspace", "KeyP", "KeyT", "F1", "F2"};
+  if (what < 70) { const int b = roll(12) ? 0 : 2; Ui::moved(x, y), Ui::pressed(b, x, y), Ui::released(b, x, y); }
+  else if (what < 80) { double X, Y; spot(X, Y), Ui::moved(x, y), Ui::pressed(0, x, y); for (int i = 1; i < 6; i++) Ui::moved(x + (X - x) * i / 5, y + (Y - y) * i / 5); Ui::released(0, X, Y); }
+  else if (what < 94) { const string k = KEYS[(size_t)roll((int)std::size(KEYS))]; Ui::keyed(true, k, false, false, false, false); if (roll(4)) Ui::keyed(false, k, false, false, false, false); }
+  else if (what < 97) Ui::moved(x, y), Ui::turned(roll(2) ? 100 : -100);
+  else if (what < 98) Ui::typed(L"가a1");
+  else Ui::moved(x, y);
+}
 static void step(double now) {
   frames++;
+  if (slowTo) slow(now);
   while (next_ < todo.size()) {
     if (now < idle) return;
     const string line = todo[next_];
@@ -89,6 +157,7 @@ static void step(double now) {
     const string op = line.substr(0, sp), a = sp == string::npos ? "" : line.substr(sp + 1);
     if (op == "until") { El *e = $(a); if (!since) since = now; Ui::settle(); if (!(e && e->shown) && now - since < 20000) return; if (!(e && e->shown)) { say("나타나지 않음: %s\n", a.c_str()); if (getenv("SOUL_STRICT")) ExitProcess(3); } since = 0; }
     if (op == "stains") { static int n = 0; if (!n) n = atoi(a.c_str()); for (const Ui::Rect &r : painted) say("%.0f,%.0f %.0fx%.0f  ", r.x, r.y, r.w, r.h); say("\n"); if (--n) return; }
+    if (op == "monkey") { static double to = 0, next = 0; static std::mt19937 dice; static std::map<string, int> seen; static int n = 0; if (!to) { double sec = 0; int seed = 1; sscanf(a.c_str(), "%lf %d", &sec, &seed), dice.seed((unsigned)seed), to = now + sec * 1000; } if (now < to) { if (now >= next) { next = now + 25, n++; El *b = Ui::doc.body.get(), *h = $("#home"), *m = $("#modal h2"); seen[b->attr("data-screen") + "/" + (h && h->shown ? h->attr("data-view") : "") + (m && m->shown ? "/" + m->words() : "")]++; monkey(dice); } return; } say("마구 누름 %d번\n", n), to = 0; for (const auto &[k, v] : seen) say("  %s %d\n", k.c_str(), v); seen.clear(); }
     if (op == "fps") { if (!since) { since = now, frames = 0, std::fill(laps, laps + 8, 0.0); return; } if (now - since < atof(a.c_str()) * 1000) return; say("fps %.1f  머리 %.2f 장면 %.2f 글자 %.2f 스타일 %.2f 메뉴 %.2f 합치기 %.2f 내보내기 %.2f ms\n", frames * 1000 / (now - since), laps[0] / frames, laps[1] / frames, laps[2] / frames, laps[3] / frames, laps[4] / frames, laps[5] / frames, laps[6] / frames), since = 0; }
     next_++;
     if (op == "wait") idle = now + atof(a.c_str()) * 1000;
@@ -134,6 +203,7 @@ static void step(double now) {
     }
     else if (op == "size") { int w = 0, h = 0; sscanf(a.c_str(), "%dx%d", &w, &h), SetWindowPos(Window::hwnd, nullptr, 0, 0, w, h, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE); }
     else if (op == "ime") { std::wstring w(MultiByteToWideChar(CP_UTF8, 0, a.c_str(), -1, nullptr, 0), 0); MultiByteToWideChar(CP_UTF8, 0, a.c_str(), -1, w.data(), (int)w.size()), w.pop_back(), Ui::composed(w); } // 한글을 짓는 중
+    else if (op == "dpi") _putenv_s("SOUL_DPI", a.c_str()); // 화면 배율을 흉내 낸다. 다음에 창의 크기를 바꿀 때부터
     else if (op == "warp" && App::match && App::match->sim) { for (int i = 0, n = (int)(atof(a.c_str()) * 30); i < n; i++) App::match->sim->step(1 / 30.0); App::match->sim->drain(); } // 시간을 건너뛴다
     else if (op == "cap") App::gfx.cap = atoi(a.c_str());
     else if (op == "join" && App::match && App::match->sim) { // 상대 유닛이 가장 많이 모인 곳으로 간다. 죽지 않게 체력도 채운다
@@ -145,6 +215,8 @@ static void step(double now) {
       if (to && me.alive) me.x = to->x - 5, me.z = to->z, me.hp = me.max = 90000;
       say("둘레 %d\n", most);
     }
+    else if (op == "cursor") { char q[200] = "", to[300] = ""; sscanf(a.c_str(), "%199s %299s", q, to); if (El *e = $(q)) cursorSeen(e->l().cursor, to); }
+    else if (op == "slow") { double sec = 0; sscanf(a.c_str(), "%lf %lf", &sec, &slowAt), slowTo = now + sec * 1000, slowWas = 0; } // 오래 걸린 장면: slow <초> <ms>
     else if (op == "quit") { say("끝\n"); ExitProcess(0); }
   }
 }
@@ -171,6 +243,7 @@ static LONG WINAPI died(EXCEPTION_POINTERS *x) {
   ExitProcess(9);
 }
 static const bool on = [] {
+  Ui::proof = getenv("SOUL_LAYOUT") != nullptr;
   const char *f = getenv("SOUL_DRIVE"), *l = getenv("SOUL_DRIVE_LOG");
   if (!f) return false;
   log_ = fopen(l ? l : "drive.log", "wb");

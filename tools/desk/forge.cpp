@@ -86,14 +86,14 @@ static void blurLine(float* d, int n, int step, float* t) {
   }
 }
 /** 마스크를 텍스처로: r = 부호 있는 거리(px, + 안쪽), gb = 기울기, a = 높이(0~1). bevel = 빗각 폭(px), soft = 둥글림 횟수, unit > 0 이면 거리를 그 값으로 나눈다(구슬 문양) */
-EXPORT(relief) int relief(float bevel, int soft, float unit) {
-  int w = maskW, h = maskH, n = w * h, m = w > h ? w : h;
-  float *in = (float*)malloc(n * 4), *out = (float*)malloc(n * 4), *tmp = (float*)malloc((m * 2 + 4) * 4), *px = (float*)malloc(n * 16);
+static void reliefFill(const uint8_t* mask, int w, int h, float bevel, int soft, float unit, float* px) {
+  int n = w * h, m = w > h ? w : h;
+  float *in = (float*)malloc(n * 4), *out = (float*)malloc(n * 4), *tmp = (float*)malloc((m * 2 + 4) * 4);
   int* v = (int*)malloc((m + 2) * 4);
   constexpr float INF = 1e12f;
   for (int y = 0; y < h; y++)
     for (int x = 0; x < w; x++) {
-      float a = maskBuf[(h - 1 - y) * w + x] / 255.f, e = .5f - a;
+      float a = mask[(h - 1 - y) * w + x] / 255.f, e = .5f - a;
       int i = y * w + x;
       out[i] = a >= .999f ? 0 : a <= .001f ? INF : e > 0 ? e * e : 0;
       in[i] = a >= .999f ? INF : a <= .001f ? 0 : e < 0 ? e * e : 0;
@@ -116,6 +116,9 @@ EXPORT(relief) int relief(float bevel, int soft, float unit) {
       px[i * 4 + 3] = bevel > 0 ? in[i] / bevel : 0;
       if (unit > 0) px[i * 4] = -px[i * 4] / unit;
     }
+  free(in), free(out), free(tmp), free(v);
+}
+static int reliefTex(int w, int h, float* px) {
   int t = glCreateTexture();
   glActiveTexture(0);
   glBindTexture(GL_TEXTURE_2D, t);
@@ -124,7 +127,13 @@ EXPORT(relief) int relief(float bevel, int soft, float unit) {
   glTexParam(GL_TEXTURE_MAG_FILTER, GL_LINEAR);
   glTexParam(GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
   glTexParam(GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-  free(in), free(out), free(tmp), free(px), free(v), free(maskBuf);
+  return t;
+}
+EXPORT(relief) int relief(float bevel, int soft, float unit) {
+  float* px = (float*)malloc(maskW * maskH * 16);
+  reliefFill(maskBuf, maskW, maskH, bevel, soft, unit, px);
+  int t = reliefTex(maskW, maskH, px);
+  free(px), free(maskBuf);
   maskBuf = nullptr;
   return t;
 }

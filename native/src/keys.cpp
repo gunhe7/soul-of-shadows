@@ -12,7 +12,7 @@ void soon(function<void()> f) { now.push_back(std::move(f)); }
 void fromAfar(function<void()> f) { { std::lock_guard<std::mutex> l(gate); far.push_back(std::move(f)); } if (wake) wake(); }
 void drain() {
   { std::lock_guard<std::mutex> l(gate); for (auto &f : far) now.push_back(std::move(f)); far.clear(); }
-  for (int n = 0; n < 1000 && !now.empty(); n++) { const auto list = std::move(now); now.clear(); for (const auto &f : list) f(); }
+  for (int n = 0; n < 1000 && !now.empty(); n++) { const auto list = std::move(now); now.clear(); for (const auto &f : list) safely(f); }
 }
 } // namespace Jobs
 Later<void> wait(double ms) { Later<void> p; Ui::after(ms, [p] { p.ok(); }); return p; }
@@ -31,7 +31,7 @@ string josa(const string &w, const char *a, const char *b) {
 
 // ------------------------------------------------ 요소
 Json Menus;
-ElP button(string_view cls, string_view html, function<void()> f) { ElP b = el("button", cls, html); b->click([f = std::move(f)](Event &) { f(); }); return b; }
+ElP button(string_view cls, string_view html, function<void()> f) { ElP b = el("button", cls, html); if (f) b->click([f = std::move(f)](Event &) { f(); }); return b; }
 void setHtml(El *n, const string &t) { if (n->raw != t) n->html(t), n->raw = t; }
 int indexOf(const El *n) { int i = 0; for (const ElP &k : n->parent->kids) { if (k.get() == n) return i; i += !k->isText(); } return -1; }
 void again(El *n, string_view cls) { n->drop(cls), Ui::settle(), n->add(cls); }

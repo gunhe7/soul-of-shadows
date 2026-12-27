@@ -13,7 +13,12 @@ static void stale(El &e, string_view name) {
   if (Rules::hasNames.contains(string(name)) && doc.html) later(*doc.html);
 }
 void El::touch() { later(*this); }
-void El::stir() { for (El *q : doc.stirred) if (q == this) return; doc.stirred.push_back(this); }
+void El::loosen() {
+  const auto drop = [](El &e) { e.memo.clear(), e.state = -1, e.due = false, e.intrEra = 0; };
+  for (const ElP &k : kids) if (k->anon) drop(*k->anon);
+  for (El *q = this; q; q = q->parent) { drop(*q); if (q->anon) drop(*q->anon); if (!q->isText() && q->now && q->f().pos >= Pos::absolute) break; }
+}
+void El::stir() { loosen(); for (El *q : doc.stirred) if (q == this) return; doc.stirred.push_back(this); }
 void El::paint() { if (shown) stain(ink); }
 static void wake(El &e) { // 새로 들어오거나 나간 자식의 이름이 :has 에 걸리는지
   if (Rules::hasNames.empty()) return;
@@ -39,14 +44,14 @@ El &El::attr(string_view k, string_view v) {
   if (k == "checked") { checked = true; return *this; }
   if (k == "value") { value = v, fresh = true, stir(); return *this; }
   if (k == "style") { inl.clear(); for (auto &[p, q] : Rules::pairs(v)) inl.emplace_back(p, q); later(*this); return *this; }
-  for (auto &[a, w] : attrs) if (a == k) { if (w != v) w = v, stale(*this, "[" + string(k)); return *this; }
-  attrs.emplace_back(k, v), stale(*this, "[" + string(k));
+  for (auto &[a, w] : attrs) if (a == k) { if (w != v) w = v, loosen(), stale(*this, "[" + string(k)); return *this; }
+  attrs.emplace_back(k, v), loosen(), stale(*this, "[" + string(k));
   return *this;
 }
 El &El::dropAttr(string_view k) {
   if (k == "hidden") return hide(false);
   if (k == "disabled") return able(true);
-  for (size_t i = 0; i < attrs.size(); i++) if (attrs[i].first == k) { attrs.erase(attrs.begin() + i), stale(*this, "[" + string(k)); break; }
+  for (size_t i = 0; i < attrs.size(); i++) if (attrs[i].first == k) { attrs.erase(attrs.begin() + i), loosen(), stale(*this, "[" + string(k)); break; }
   return *this;
 }
 El &El::hide(bool yes) { if (hidden != yes) hidden = yes, stale(*this, "[hidden"); return *this; }
@@ -74,7 +79,7 @@ string El::words() const { if (isText()) return data; string s; for (const ElP &
 static void gone(El &e) {
   if (doc.focus == &e) doc.focus = nullptr, e.focus = e.ring = false;
   std::erase(doc.stirred, &e);
-  e.shown = e.hover = e.active = false, e.mine = e.ink = {};
+  e.shown = e.hover = e.active = false, e.mine = e.ink = {}, e.memo.clear(), e.state = -1, e.due = false, e.intrEra = 0;
   if (e.anon) std::erase(doc.stirred, e.anon.get());
   for (const ElP &q : {e.before, e.after}) if (q) gone(*q);
   for (const ElP &k : e.kids) gone(*k);

@@ -301,7 +301,7 @@ void fontOf(Style &s, string_view v, const Ctx &c) {
 using Put = void (*)(Style &, string_view, const Ctx &);
 #define P [](Style & s, string_view v, const Ctx &c)
 template <class F> void four(string_view v, F put) { const auto w = words(v); if (w.empty()) return; put(0, w[0]), put(1, w[w.size() > 1 ? 1 : 0]), put(2, w[w.size() > 2 ? 2 : 0]), put(3, w[w.size() > 3 ? 3 : w.size() > 1 ? 1 : 0]); }
-float thin(double w) { return (float)(w > 0 && w < 1 ? 1 : floor(w)); } // 테두리는 점에 맞춘다
+float thin(double w) { const double k = doc.ratio; return (float)(w > 0 && w * k < 1 ? 1 / k : floor(w * k + 1e-6) / k); } // 테두리는 화면의 점에 맞춘다
 void line(Style &s, int i, string_view v, const Ctx &c) { // border-top 같은 한 변
   float n = 3;
   bool solid = false;
@@ -792,7 +792,7 @@ void sheet(string_view text) {
 void restyle(El &e) { e.touch(); }
 void size(double w, double h) {
   if (doc.w == w && doc.h == h && !doc.mediaDirty) return;
-  doc.w = w, doc.h = h, doc.mediaDirty = false;
+  doc.w = w, doc.h = h, doc.mediaDirty = false, doc.era++;
   for (Cond &c : conds) c.yes = media(c.say);
   if (doc.html) doc.html->touch(), doc.html->stir(), stain({0, 0, w, h});
 }

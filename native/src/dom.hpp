@@ -166,7 +166,12 @@ struct El : std::enable_shared_from_this<El> {
   vector<Piece> line;
   vector<Rect> boxes; // 줄 안의 요소가 차지한 자리
   bool shown = false, boxed = false; // 화면에 자리가 있는지, 상자인지(줄 안의 요소가 아닌지)
-  int gen = 0, intrGen = 0;
+  int gen = 0, intrEra = 0;
+  /** 지난번에 놓은 결과. 속이 그대로이고 놓는 크기도 같으면 다시 재지 않는다 */
+  struct Memo { double in[4], edge[8], h, base, sy; };
+  vector<Memo> memo;
+  int memoEra = 0, turn = 0, state = -1, want = 0; // state: 지금 속이 놓인 모습이 memo 의 몇째인지
+  bool due = false; // 크기만 외워 둔 것을 썼고, 속은 아직 want 대로 놓지 않았다
   double intrLo = 0, intrHi = 0, cqw = 0, cqh = 0;
   Rect ink; // 그려지는 모든 것이 드는 자리 (화면 좌표)
   Rect mine; // 그 가운데 자기 것만. 자리를 다시 잡은 뒤 달라진 것만 다시 그리려고 둔다
@@ -207,6 +212,7 @@ struct El : std::enable_shared_from_this<El> {
   El &click(Hear f) { return hear("click", std::move(f)); }
   void touch(); // 스타일을 다시 계산해야 한다
   void stir(); // 자리를 다시 잡아야 한다
+  void loosen(); // 외워 둔 자리를 버린다 (위로도. 띄운 상자는 바깥에 영향을 주지 않으므로 거기까지만)
   void paint(); // 다시 그려야 한다
   /** 화면에서의 자리 (getBoundingClientRect) */
   Rect rect();
@@ -223,7 +229,7 @@ struct Doc {
   vector<El *> stirred; // 자리를 다시 잡을 곳
   vector<Rect> stains; // 다시 그릴 곳
   vector<ElP> panes; // OpenGL 이 그리는 그림판들. 뒤에 있는 것부터
-  int gen = 1, news = 1; // news: 스타일이나 자리가 바뀔 때마다 하나씩 는다
+  int gen = 1, era = 1, news = 1; // news: 스타일이나 자리가 바뀔 때마다 하나씩 는다
   int pickA = 0, pickB = 0; // 글 칸에서 고른 곳 (바이트). 같으면 글자 막대만
   bool blink = true; // 글자 막대가 보이는 때
 };
@@ -247,6 +253,7 @@ bool fire(El *e, Event &ev); // 위로 번진다. 막혔으면 거짓
 bool matches(const El &e, string_view sel);
 void restyle(El &e); // 하위까지
 void layout();
+extern bool proof;
 void stain(const Rect &r);
 Rect inkOf(El &e);
 Rect unite(const Rect &a, const Rect &b);

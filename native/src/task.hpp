@@ -21,6 +21,9 @@ void soon(std::function<void()> f);    // 지금 하는 일이 끝나는 대로
 void fromAfar(std::function<void()> f); // 다른 가닥에서 부른다
 void drain();
 extern void (*wake)(); // 쉬고 있는 게임을 깨운다
+inline void (*slip)(const char *what) = nullptr; // 잘못된 일을 적어 두는 곳
+/** 한 가지 일이 잘못돼도 게임은 이어진다 (브라우저도 그렇다). 까닭은 적어 둔다 */
+template <class F> void safely(F &&f) { try { f(); } catch (const std::exception &e) { if (slip) slip(e.what()); } }
 } // namespace Jobs
 
 struct None {};

@@ -2,6 +2,8 @@
 // (1) 메뉴에 놓인 것의 자리와 글자를 읽어 흑백 그림으로 넘기고 (2) 언제 다시 그릴지를 정한다
 #include "game.hpp"
 #include "kit.hpp"
+#include <chrono>
+#include <future>
 namespace {
 namespace Kit {
 #include "../../tools/desk/forge.cpp"
@@ -67,10 +69,20 @@ struct Pad {
 using Sketch = function<void(Pad &)>;
 struct Kept { int tex; bool used; };
 std::unordered_map<string, Kept> cache;
+// 카드를 찍을 때는 화면이 멈추지 않도록 나눠서 한다: 거리장은 다른 가닥이 재고, 한 장면에는 until 까지만 일한다
+struct Brew { int w, h; std::future<vector<float>> px; };
+std::unordered_map<string, Brew> brews;
+double until = 0;     // 0 이면 그 자리에서 다 만든다
+bool lacking = false; // 아직 덜 된 것이 있다
 /** sketch 가 그린 흰 그림을 거리장으로. w, h = 화면의 점, k = 배율. 같은 글자는 다시 만들지 않는다 */
 int relief(const string &key, double w, double h, double k, double bevel, int soft, const Sketch &sketch, double unit = 0) {
   const string id = cat(key, "|", jround(w), "x", jround(h), "@", fixed(k, 2), "|", bevel, "|", soft);
   if (const auto f = cache.find(id); f != cache.end()) { f->second.used = true; return f->second.tex; }
+  if (until > 0) {
+    const auto b = brews.find(id);
+    if (nowMs() > until || (b != brews.end() && b->second.px.wait_for(std::chrono::seconds(0)) != std::future_status::ready)) { lacking = true; return 0; }
+    if (b != brews.end()) { const int tex = Kit::reliefTex(b->second.w, b->second.h, b->second.px.get().data()); brews.erase(b), cache[id] = {tex, true}; return tex; }
+  }
   static Ref<ID2D1DeviceContext> c = Draw::context();
   static Ref<ID2D1SolidColorBrush> white;
   static Ref<ID2D1StrokeStyle> pen;
@@ -81,9 +93,11 @@ int relief(const string &key, double w, double h, double k, double bevel, int so
   Pad pad{c.get(), white.get(), Matrix3x2F::Scale((float)(W / w), (float)(H / h)), pen.get()};
   pad.set(), sketch(pad), c->EndDraw(), c->SetTarget(nullptr);
   const vector<u8> px = Draw::read(b.get(), W, H);
-  u8 *m = Kit::mask(W, H);
-  for (size_t i = 0; i < (size_t)W * H; i++) m[i] = px[i * 4 + 3];
-  const int tex = Kit::relief((float)(bevel * k), soft, (float)(unit * k));
+  vector<u8> m((size_t)W * H);
+  for (size_t i = 0; i < m.size(); i++) m[i] = px[i * 4 + 3];
+  const auto fill = [m = std::move(m), W, H, bevel = (float)(bevel * k), soft, unit = (float)(unit * k)] { vector<float> to((size_t)W * H * 4); Kit::reliefFill(m.data(), W, H, bevel, soft, unit, to.data()); return to; };
+  if (until > 0) { brews[id] = {W, H, std::async(std::launch::async, fill)}, lacking = true; return 0; }
+  const int tex = Kit::reliefTex(W, H, fill().data());
   cache[id] = {tex, true};
   return tex;
 }
@@ -273,7 +287,7 @@ Rect wider(const Rect &r, double l, double t, double rt, double b) { return {r.x
 /** 다시 놓아야 하는지를 가늠하는 글: 보이는 것들의 자리와 글 */
 string signOf(El &host) {
   string s;
-  for (El *e : host.all(".lb-side, .lb-top, .lb-panel, .lb-play, .lb-tab, .logo-en, .tagline, .v-btn, .v-round, .section-title, .rk-name, .mode-card")) if (e->shown) {
+  for (El *e : host.all(".lb-side, .lb-top, .lb-panel, .lb-play, .lb-tab, .logo-en, .tagline, .v-play, .v-btn, .v-round, .section-title, .rk-name, .mode-card")) if (e->shown) {
     const Rect r = e->rect();
     s += cat(jround(r.x * 4), ",", jround(r.y * 4), ",", jround(r.w * 4), ",", jround(r.h * 4), e->has("on") ? "!" : ";");
     if (e->has("v-round")) { for (El *q : e->all("path")) s += q->attr("d"); } else if (!e->has("lb-side") && !e->has("lb-top")) s += e->words();
@@ -330,6 +344,16 @@ void layout() {
   }
   for (El *e : among(host, ".logo-en")) { const Rect r = e->rect(); logo(r.x + r.w / 2, r.y + r.h * 0.84, r.w, lag()); }
   for (El *e : among(host, ".tagline")) { Text t = say(0.08, 0.05, ivory); t.o.shadow = 1, t.o.at.delay = lag(), text(e, t); }
+  // 경쟁전 시작: 큰 단추. 양 끝에 보석이 물려 있다
+  for (El *e : among(host, ".v-play")) {
+    const Rect r = e->rect();
+    const double d = lag();
+    Ids id{plate(r, {.u = r.h > 60 ? 1 : 0.8, .fill = enamel, .beads = 1, .cx = r.w * 0.07, .cy = r.h / 2, .glow = {0.17, 0.09, 0.03, 14}, .shadow = 0.85, .seed = 0.4, .pad = 46, .at = {0, d}})};
+    Text t = say(0.1, 0.044);
+    t.o.slope = 0.9, t.o.detail = 0.5, t.o.k = 3, t.o.at.delay = d + 0.05, also(id, text(e, t));
+    for (const double x : {r.x, r.x + r.w}) id.push_back(plate({x - 12, r.y + r.h / 2 - 12, 24, 24}, {.u = 0.36, .fill = enamel, .cx = 12, .cy = 12, .glow = {0.42, 0.17, 0.03, 9}, .tint = {1, 0.3f, 0.04f}, .hot = {1, 0.85f, 0.5f}, .seed = 0.7, .at = {0, d + 0.1}}));
+    all(e, id);
+  }
   for (El *e : among(host, ".v-btn")) {
     const Rect r = e->rect();
     Ids id{plate(r, {.u = r.h > 50 ? 0.68 : 0.58, .fill = enamel, .cx = 12, .cy = 12, .shadow = 0.8, .tint = {0.05f, 0.02f, 0.2f}, .seed = 0.55})};
@@ -496,20 +520,24 @@ void frame(double now) {
 /** 카드 앞면을 그림 한 장으로 찍는다. 다른 장면이 그려지는 동안에는 기다린다 */
 Later<void *> face(ElP card, string type) {
   ready();
-  co_await wait(0); // 한 장 찍을 때마다 화면에 숨 쉴 틈을 준다
   const auto there = [&] { Ui::settle(); return card->shown && card->w > 0; };
-  for (int i = 0; mode != Mode::none && there() && i < 200; i++) co_await wait(100);
-  if (mode != Mode::none || !there()) co_return nullptr;
   static vector<Ref<ID2D1Bitmap1>> made;
   std::unordered_set<string> own;
   for (const auto &[id, c] : cache) own.insert(id);
-  const Rect r = card->rect();
-  constexpr double pad = 26;
-  K = std::min(2.0, std::max(1.5, Ui::doc.ratio)), center.reset(), O = {r.x - pad, r.y - pad, r.w + pad * 2, r.h + pad * 2};
-  const int w = (int)jround(O.w * K), h = (int)jround(O.h * K);
-  Kit::begin(Kit::S_FLAT, (float)O.w, (float)O.h, 0);
-  plate(r, {.u = 0.92, .cx = 14, .cy = 14, .shadow = 0.9, .edge = 1, .pad = 24});
-  cardFront(*card, type, r, 0.92, r.w < 300, 14, Kit::G_FIX);
+  int w = 0, h = 0;
+  for (int busy = 0;;) { // 쓸 조각이 다 될 때까지, 장면마다 조금씩
+    co_await wait(mode == Mode::none ? 0 : 100);
+    if (!there() || (mode != Mode::none && ++busy > 200)) { brews.clear(); co_return nullptr; }
+    if (mode != Mode::none) continue;
+    const Rect r = card->rect();
+    constexpr double pad = 26;
+    K = std::min(2.0, std::max(1.5, Ui::doc.ratio)), center.reset(), O = {r.x - pad, r.y - pad, r.w + pad * 2, r.h + pad * 2};
+    w = (int)jround(O.w * K), h = (int)jround(O.h * K);
+    Kit::begin(Kit::S_FLAT, (float)O.w, (float)O.h, 0), lacking = false, until = nowMs() + 3;
+    plate(r, {.u = 0.92, .cx = 14, .cy = 14, .shadow = 0.9, .edge = 1, .pad = 24});
+    cardFront(*card, type, r, 0.92, r.w < 300, 14, Kit::G_FIX), until = 0;
+    if (!lacking) break;
+  }
   const Tex t = makeTex(w, h, GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE);
   const GLuint f = makeFbo({t.id});
   Kit::screen = f, glBlendEquation(GL_FUNC_ADD), Kit::frame(4, w, h), glDisable(GL_BLEND);
@@ -517,7 +545,7 @@ Later<void *> face(ElP card, string type) {
   glBindFramebuffer(GL_FRAMEBUFFER, f), glPixelStorei(GL_PACK_ALIGNMENT, 1), glReadPixels(0, 0, w, h, GL_BGRA, GL_UNSIGNED_BYTE, px.data()), glBindFramebuffer(GL_FRAMEBUFFER, 0);
   for (int y = 0; y < h; y++) memcpy(&up[(size_t)y * w * 4], &px[(size_t)(h - 1 - y) * w * 4], (size_t)w * 4);
   glDeleteFramebuffers(1, &f), glDeleteTextures(1, &t.id);
-  std::erase_if(cache, [&](auto &q) { if (own.contains(q.first) || q.first.starts_with("keep:")) return false; Kit::drop(q.second.tex); return true; }); // 이 카드만 쓴 글자는 바로 버린다
+  std::erase_if(cache, [&](auto &q) { if (own.contains(q.first) || q.first.starts_with("keep:") || q.first.starts_with("vines")) return false; Kit::drop(q.second.tex); return true; }); // 이 카드만 쓴 글자는 바로 버린다
   made.push_back(Draw::canvas(w, h, up.data()));
   co_return made.back().get();
 }

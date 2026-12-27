@@ -1,5 +1,6 @@
 // 메뉴에 손대기 (input.hpp). 웹의 pointer, click, focus 사건과 같은 차례로 알린다
 #include "input.hpp"
+#include "task.hpp"
 #include "draw.hpp"
 #include "order.hpp"
 
@@ -113,7 +114,7 @@ El *pick(double x, double y) { settle(); return stackAt(*doc.html, {x, y}); }
 
 // ------------------------------------------------ 알리기
 static bool hears(const string &type, bool first, Event &ev) {
-  for (size_t i = 0; i < ears.size() && !ev.halted; i++) if (ears[i].first == first && ears[i].type == type) { const Hear f = ears[i].f; f(ev); }
+  for (size_t i = 0; i < ears.size() && !ev.halted; i++) if (ears[i].first == first && ears[i].type == type) { const Hear f = ears[i].f; Jobs::safely([&] { f(ev); }); }
   return !ev.halted;
 }
 int listen(string_view type, Hear f, bool first) { ears.push_back({nextId, string(type), std::move(f), first}); return nextId++; }
@@ -126,7 +127,7 @@ bool fire(El *e, Event &ev) {
   if (ev.type == "click") for (const ElP &q : path) if (q->disabled) return false;
   for (const ElP &q : path) {
     ev.at = q.get();
-    for (size_t i = 0; i < q->ears.size() && !ev.halted; i++) if (q->ears[i].first == ev.type) { const Hear f = q->ears[i].second; f(ev); }
+    for (size_t i = 0; i < q->ears.size() && !ev.halted; i++) if (q->ears[i].first == ev.type) { const Hear f = q->ears[i].second; Jobs::safely([&] { f(ev); }); }
     if (ev.stopped || ev.halted) return !ev.prevented;
   }
   ev.at = nullptr, hears(ev.type, false, ev);
@@ -137,7 +138,7 @@ void tell(El &e, const char *type, double x, double y) {
   Event ev;
   ev.type = type, ev.target = ev.at = &e, ev.x = x, ev.y = y;
   const ElP hold = e.shared_from_this();
-  for (size_t i = 0; i < e.ears.size(); i++) if (e.ears[i].first == type) { const Hear f = e.ears[i].second; f(ev); }
+  for (size_t i = 0; i < e.ears.size(); i++) if (e.ears[i].first == type) { const Hear f = e.ears[i].second; Jobs::safely([&] { f(ev); }); }
 }
 
 // ------------------------------------------------ 마우스
@@ -415,11 +416,11 @@ void pulse(double now) {
     if (best < 0) break;
     const auto f = timers[best].f;
     if (timers[best].gap > 0) timers[best].at = std::max(timers[best].at + timers[best].gap, now + 1); else timers.erase(timers.begin() + best);
-    f();
+    Jobs::safely(f);
   }
   const auto list = std::move(nexts);
   nexts.clear();
-  for (const auto &f : list) f();
+  for (const auto &f : list) Jobs::safely(f);
   for (size_t i = 0; i < glides.size();) {
     const ElP e = glides[i].e.lock();
     const double to = glides[i].to;

@@ -1,5 +1,5 @@
 // 온라인을 시험한다: 가짜 기록 서버와 가짜 이름표 서버를 켜고, C++ 게임 두 개를 화면 밖에서 켜 서로 만나게 한다. 인터넷에는 닿지 않는다
-//   node native/test/net.mjs [친구 | 경쟁전 | 빠른] [--shots 폴더]
+//   node native/test/net.mjs [친구 | 경쟁전 | 증인 | 반칙 | 빠른] [--shots 폴더]
 // 기록 서버의 규칙은 SHADOWS 의 것(옆 폴더의 four-shadows)을 그대로 읽어 쓴다
 import fs from 'node:fs';
 import path from 'node:path';
@@ -18,8 +18,8 @@ const ok = (what, yes, more = '') => { if (!yes) bad++; console.log(`${yes ? '  
 const until = async (f, ms = 30000) => { for (const t = Date.now(); Date.now() - t < ms; await wait(100)) { const v = f(); if (v) return v; } return null; };
 
 /** 게임 하나를 켠다. lines = 시킬 일 (test/drive.cpp). 창의 크기는 작게 한다 */
-function play(name, lines, { save = null, keep = false, secs = 100 } = {}) {
-  const dir = path.join(BUILD, 'net', `${now}-${name}`), data = path.join(dir, 'data'), log = path.join(dir, 'log.txt');
+function play(name, lines, { save = null, keep = false, secs = 100, env = {} } = {}) {
+  const dir = path.join(BUILD, 'net', `${process.env.TAG || ''}${now}-${name}`), data = path.join(dir, 'data'), log = path.join(dir, 'log.txt');
   fs.mkdirSync(data, { recursive: true });
   if (!keep) {
     fs.copyFileSync(path.join(BUILD, 'play.exe'), path.join(dir, 'play.exe'));
@@ -29,7 +29,7 @@ function play(name, lines, { save = null, keep = false, secs = 100 } = {}) {
   if (!keep) for (const f of fs.readdirSync(data)) fs.unlinkSync(path.join(data, f));
   if (save) fs.writeFileSync(path.join(data, 'save.json'), JSON.stringify(save));
   fs.writeFileSync(path.join(dir, 'do.txt'), ['until #home', 'until #load.gone', 'wait 0.5', ...lines].map((l) => l.replace(/^shot (\S+)$/, (_, n) => `shot ${path.join(dir, `${n}.bgra`)}`)).join('\n') + '\n');
-  const p = spawn(path.join(dir, 'play.exe'), [], { cwd: dir, env: { ...process.env, SOUL_DRIVE: path.join(dir, 'do.txt'), SOUL_DRIVE_LOG: log, SOUL_SIZE: '1280x720', SOUL_STRICT: '1', ...(real ? {} : { SOUL_WIRE: '1' }), SOUL_CLOUD: cloud.cloud.hosts.db, SOUL_PEER: names.url } });
+  const p = spawn(path.join(dir, 'play.exe'), [], { cwd: dir, env: { ...process.env, ...env, SOUL_DRIVE: path.join(dir, 'do.txt'), SOUL_DRIVE_LOG: log, SOUL_SIZE: '1280x720', SOUL_STRICT: '1', ...(real ? {} : { SOUL_WIRE: '1' }), SOUL_CLOUD: cloud.cloud.hosts.db, SOUL_PEER: names.url } });
   kids.add(p);
   const timer = setTimeout(() => { console.log(`${name}: 시간이 다 되어 끕니다`), p.kill(); }, secs * 1000);
   const done = new Promise((r) => p.on('close', (code) => { clearTimeout(timer), kids.delete(p), r(code); }));
@@ -81,6 +81,27 @@ const TESTS = {
     const a = play('A', [...go, ...keys, 'quit'], { save: { name: '하늘' } }), b = play('B', ['wait 1.5', ...go, ...keys, 'quit'], { save: { name: '바다' } });
     const codes = await Promise.all([a.done, b.done]);
     ok('엉뚱한 말을 받아도 멈추지 않는다', codes.every((c) => !c) && [a, b].every((g) => /끝\s*$/.test(g.log()) || said(g, '판').length >= 6), `${codes} / ${said(a, '판').length} ${said(b, '판').length}`);
+    return [a, b];
+  },
+  /** 정직한 방장: 끝까지 싸운 판을 참가자가 되짚어 보면 맞다. 도중에 끊겼다 이어져도 그렇다. 다시 겨루는 판도 */
+  async 증인() {
+    const keys = ['W', 'D', 'S', 'A', 'W', 'D'].flatMap((k) => [`down Key${k}`, 'wait 1.3', 'tap KeyQ', 'press 0', 'wait 0.7', 'release 0', `up Key${k}`]), fight = ['until #prep', 'wait 0.5', 'click #prep .btn.gold', 'wait 7', 'at 900 300', ...keys, 'stat', 'text #toast'];
+    const go = ['click [data-do=play]', 'until #modes', 'wait 0.4', 'click #modes .mode-card:nth-child(2)', 'until body[data-screen=match]', ...fight, 'until .pill.gold', 'witness', 'click .pill.gold', 'wait 2', ...fight, 'until .pill.gold', 'witness', 'wait 1', 'quit'];
+    const env = { SOUL_TIME: '16' }, a = play('A', go, { save: { name: '하늘' }, env, secs: 130 }), b = play('B', ['wait 1.2', ...go], { save: { name: '바다' }, env, secs: 130 });
+    await until(() => said(a, '판').length, 60000), names.cut(); // 줄을 모두 끊는다
+    const codes = await Promise.all([a.done, b.done]), all = [a, b].map((g) => said(g, '증인'));
+    ok('끊겼다 이어진 판도, 다시 겨룬 판도 맞다고 한다', codes.every((c) => !c) && all.every((l) => l.length === 2) && all.flat().filter((s) => s === '맞음').length === 2 && all.flat().filter((s) => s === '방장').length === 2, all.join(' | '));
+    return [a, b];
+  },
+  /** 반칙하는 방장: 참가자가 알아채고, 경쟁전은 무효가 된다 */
+  async 반칙() {
+    const go = ['click [data-do=rank]', 'until [data-ranked]', 'click [data-ranked]', 'until body[data-screen=match]', 'until #prep', 'wait 1', 'click #prep .btn.gold', 'wait 12', 'stat', 'cheat', 'until .pill.gold', 'witness', 'wait 2.5', 'text #banner p', 'shot void', 'wait 1', 'quit'];
+    const a = play('A', go, { save: { name: '하늘', unit: 1 } }), b = play('B', ['wait 0.7', ...go], { save: { name: '바다', unit: 2 } });
+    await Promise.all([a.done, b.done]);
+    const guest = [a, b].find((g) => said(g, '증인')[0] !== '방장'), m = doc('matches/'), players = doc('players/').filter((p) => p.placed);
+    ok('참가자가 알아챈다', /다름|끝남/.test(said(guest, '증인')[0] || ''), said(guest, '증인')[0]);
+    ok('참가자에게 까닭을 알린다', /규칙과 달라 이번 경쟁전은 무효/.test(said(guest, '#banner p')[0] || ''), said(guest, '#banner p')[0]);
+    ok('아무도 이기거나 지지 않는다', m.length === 1 && players.every((p) => !p.wins && !p.losses), JSON.stringify([m[0] && { ca: m[0].ca, cb: m[0].cb, end: m[0].end }, players.map((p) => [p.name, p.wins, p.losses])]));
     return [a, b];
   },
   /** 빠른 대전: 기다리는 사람과 이어진다 */

@@ -151,6 +151,8 @@ static void monkey(std::mt19937 &r) {
 }
 static void step(double now) {
   frames++;
+  static const char *brief = getenv("SOUL_TIME"); // 대전의 제한 시간(초)을 줄인다
+  if (brief) D.rule.TIME = atof(brief);
   if (slowTo) slow(now);
   while (next_ < todo.size()) {
     if (now < idle) return;
@@ -197,6 +199,17 @@ static void step(double now) {
     else if (op == "gl") say("GL 오류 %x\n", glGetError());
     else if (op == "rich" && App::match && App::match->sim) App::match->sim->side[App::match->p].gold += atof(a.c_str()); // 금화를 준다
     else if (op == "orb" && App::match && App::match->sim) { int k = 0, l = 1; sscanf(a.c_str(), "%d %d", &k, &l), App::match->sim->side[App::match->p].bag.push_back({k, l}); } // 구슬을 준다
+    else if (op == "cheat" && App::match && App::match->tape) { // 방장이면 금화를 늘리고 상대의 본대를 무너뜨린다. 참가자에게는 아무 일도 없다
+      Sim &q = *App::match->sim;
+      q.side[0].gold += 5000, say("반칙함\n");
+      for (Ent &e : q.towers) if (e.p == 1 && !e.core) e.alive = false, e.hp = 0;
+      for (Ent &e : q.towers) if (e.p == 1 && e.core) q.hurt(e, 1e9, nullptr, "test", {});
+    }
+    else if (op == "witness" && App::match) { // 참가자면 이 판을 되짚어 본다
+      const auto &k = App::match->keeper;
+      const string why = k ? k->check() : "";
+      say("증인: %s\n", !k ? "방장" : why.empty() ? "맞음" : why.c_str());
+    }
     else if (op == "fate" && App::match && App::match->sim) App::match->sim->fate.at = 0.2; // 운명의 원판을 곧 돌린다
     else if (op == "end" && App::match && App::match->sim) { // 0 = 이긴다, 1 = 진다
       Sim &q = *App::match->sim;
@@ -246,13 +259,27 @@ static LONG WINAPI died(EXCEPTION_POINTERS *x) {
   }
   ExitProcess(9);
 }
+/** SOUL_SHADERS 폴더에 게임이 만드는 셰이더를 모두 적는다. 다른 그래픽카드의 번역기로 살펴보려는 것 (native/test/strict.mjs) */
+static string shaderDir;
+static PFNGLSHADERSOURCEPROC realSource;
+static void APIENTRY keepShader(GLuint s, GLsizei n, const GLchar *const *p, const GLint *l) {
+  static int k = 0;
+  GLint type = 0;
+  glGetShaderiv(s, GL_SHADER_TYPE, &type);
+  std::ofstream o(cat(shaderDir, "/", 1000 + k++, type == GL_VERTEX_SHADER ? ".vert" : ".frag"), std::ios::binary);
+  for (GLsizei i = 0; i < n; i++) o.write(p[i], l && l[i] >= 0 ? l[i] : (std::streamsize)strlen(p[i]));
+  realSource(s, n, p, l);
+}
+/** 게임이 그리기 함수를 찾은 다음에 끼어든다 */
+static void onGl() { if (const char *d = getenv("SOUL_SHADERS")) shaderDir = d, realSource = glShaderSource, glShaderSource = keepShader; }
 static const bool on = [] {
+  if (const char *a = getenv("SOUL_APART")) Panel::apart = atoi(a); // 다른 컴퓨터 흉내: 1 메뉴의 판을 함께 쓸 수 없다, 2 되는 듯하다가 안 된다
   Ui::proof = getenv("SOUL_LAYOUT") != nullptr;
   const char *f = getenv("SOUL_DRIVE"), *l = getenv("SOUL_DRIVE_LOG");
   if (!f) return false;
   log_ = fopen(l ? l : "drive.log", getenv("SOUL_NEWS") ? "ab" : "wb"); // 다시 켜져도 이어서 적는다
   std::ifstream s(f);
   for (string t; std::getline(s, t);) { while (!t.empty() && (u8)t.back() <= 32) t.pop_back(); if (!t.empty() && t[0] != '#') todo.push_back(t); }
-  SetUnhandledExceptionFilter(died), afterFrame = step;
+  SetUnhandledExceptionFilter(died), afterFrame = step, Window::loaded = onGl;
   return true;
 }();

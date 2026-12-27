@@ -207,24 +207,31 @@ static void row(const string &mode, const string &foe, bool win, const std::opti
 }
 static void tally(int w, int l) { const Json &r = Store::get("record"); Json n = Json::object(); n.set("w", r["w"].i() + w), n.set("l", r["l"].i() + l), Store::set("record", n); }
 /** 무효가 된 경쟁전은 전적에서도 뺀다 */
-static void unrow(bool win) {
+static void unrow(const string &mode, bool win) {
   Json log = Store::get("log");
-  for (size_t i = 0; i < log.arr.size(); i++) if (log.arr[i]["m"].str == "ranked") { log.arr.erase(log.arr.begin() + i), Store::set("log", log), tally(win ? -1 : 0, win ? 0 : -1); return; }
+  for (size_t i = 0; i < log.arr.size(); i++) if (log.arr[i]["m"].str == mode) { log.arr.erase(log.arr.begin() + i), Store::set("log", log), tally(win ? -1 : 0, win ? 0 : -1); return; }
 }
-static Later<void> report(bool ranked, bool win, bool left) {
-  if (ranked && Ladder::on()) {
+static Later<void> report(string mode, bool win, bool left, std::optional<Later<string>> check) {
+  const std::weak_ptr<Match> at = match;
+  const auto tell = [at](const string &text) { // 결과 화면이 아직이면 그때 보인다
+    say(text, "warn");
+    if (const auto m = at.lock(); m && m == match) if (m->voided = text; m->over) m->finale();
+  };
+  const string why = check ? co_await *check : "", odd = "상대 컴퓨터의 계산이 게임 규칙과 달라 ";
+  if (!why.empty() && Jobs::slip) Jobs::slip(("대전 기록이 규칙과 다름: " + why).c_str());
+  if (mode == "ranked" && Ladder::on()) { // 상대가 규칙을 어겨 이긴 판은 졌다고 인정하지 않는다. 두 사람의 말이 달라 서버가 무효로 한다
     string bad;
-    try { if (co_await Ladder::finish(win, left) == "void") unrow(win), bad = "두 사람의 결과가 서로 달라 이번 경쟁전은 무효로 했습니다"; } catch (const Fail &e) { bad = "경쟁전 결과를 아직 서버에 적지 못했습니다. " + Ladder::errorText(e); }
+    try { if (co_await Ladder::finish(win || !why.empty(), left) == "void") unrow(mode, win), tell(why.empty() ? "두 사람의 결과가 서로 달라 이번 경쟁전은 무효로 했습니다" : odd + "이번 경쟁전은 무효로 했습니다"); } catch (const Fail &e) { bad = "경쟁전 결과를 아직 서버에 적지 못했습니다. " + Ladder::errorText(e); }
     if (!bad.empty()) say(bad, "warn");
     record();
-  }
+  } else if (!why.empty()) unrow(mode, win), record(), tell(odd + "이 판은 전적에 넣지 않았습니다");
   try { co_await Ladder::saveLog(); } catch (const Fail &) { /* 못 올렸으면 다음 판이 끝날 때 함께 올린다 */ }
 }
 /** 끝난 한 판을 전적에 적는다. 경쟁전이면 점수도 옮기고 바뀐 내용을 돌려준다. 화면은 서버를 기다리지 않는다 */
-std::optional<Rank::Change> settle(const string &mode, const Rank::Card &foe, bool win, bool left) {
+std::optional<Rank::Change> settle(const string &mode, const Rank::Card &foe, bool win, bool left, std::optional<Later<string>> check) {
   std::optional<Rank::Change> c;
   if (mode == "ranked") c = Rank::record(win, &foe, left);
-  tally(win, !win), row(mode, foe.name, win, c), report(mode == "ranked", win, left), record();
+  tally(win, !win), row(mode, foe.name, win, c), report(mode, win, left, check), record();
   return c;
 }
 /** 상대나 내가 도중에 나간 경쟁전. old = 지난번에 창을 닫고 나간 판 */
@@ -244,7 +251,7 @@ struct Seek { string mode, text; double since; std::shared_ptr<Net::Search> q; b
 using SeekP = std::shared_ptr<Seek>;
 static SeekP seek; // 상대를 찾는 중이거나 찾지 못한 것
 /** 상대와 이어질 연결 하나. mode = 'match'(빠른 대전) | 'ranked'(경쟁전) | 'online'(친구). 대전이 시작되기 전에 온 대전의 말은 모아 둔다 */
-struct Pair { string mode, role; LinkP link; Json hi; std::optional<Rank::Card> foe; std::optional<Ladder::Known> sure; std::optional<bool> agreed; vector<Json> inbox; bool met = false, gone = false, begun = false; SeekP seek; function<void()> none; };
+struct Pair { string mode, role; LinkP link; Json hi; std::optional<Rank::Card> foe; std::optional<Ladder::Known> sure; std::optional<bool> agreed; vector<Json> inbox; Witness::Oath oath; bool met = false, gone = false, begun = false; SeekP seek; function<void()> none; };
 using PairP = std::shared_ptr<Pair>;
 static PairP pair; // 상대와 이어져 시작을 준비하는 중인 연결
 struct Sent { string uid; LinkP link; int timer = 0; };
@@ -255,6 +262,8 @@ bool busy() { return pair || (match && !match->over && (match->link || match->mo
 static Json word(const char *k) { Json j = Json::object(); j.set("k", k); return j; }
 
 static void offer();
+/** 고친 파일로는 온라인 대전을 할 수 없다 */
+static bool genuine();
 // -- 상대 찾기: 찾는 동안은 위쪽에 작은 표시만 띄워 다른 화면을 보거나 연습할 수 있다 --
 static void tock() {
   offer();
@@ -325,7 +334,7 @@ Later<void> begin(string kind, Start s) { return open(std::move(kind), std::move
 static Later<void> introduce(PairP P), lost(PairP P, string why), join(PairP P, string id);
 static void start(const PairP &P) {
   Start s;
-  s.mode = P->mode, s.link = P->link, s.foe = P->foe;
+  s.mode = P->mode, s.link = P->link, s.foe = P->foe, s.oath = P->oath;
   if (P->mode == "ranked" && !Ladder::on()) Rank::open(*P->foe);
   s.names[P->role == "guest"] = myName(), s.names[P->role != "guest"] = P->foe->name;
   open(P->foe->bot ? "solo" : P->role, s, P);
@@ -338,11 +347,12 @@ static Ears wires(const PairP &P) {
     if (k == "hi") { if (P->hi.kind == Json::Null) P->hi = m; if (P->link && !P->met) P->met = true, introduce(P); }
     else if (k == "match") join(P, m["id"].str);
     else if (k == "agree") { if (!P->agreed) P->agreed = m["ok"].kind == Json::Bool && m["ok"]; }
+    else if (k == "salt" && !P->begun) { if (P->oath.salt.empty() && Witness::sound(m["s"].str)) P->oath.salt = m["s"].str; }
     else if (k == "go") { if (P->role == "guest" && pair == P && P->foe) start(P); }
     else if (P->begun) { if (match && match->link == P->link) match->got(m); }
     else P->inbox.push_back(m);
   };
-  e.lost = [tell] { tell("연결이 끊겨 다시 잇는 중입니다"); }, e.back = [tell] { tell("다시 이어졌습니다"); };
+  e.lost = [P, tell] { if (match && match->keeper && match->link == P->link) match->keeper->lost(); tell("연결이 끊겨 다시 잇는 중입니다"); }, e.back = [tell] { tell("다시 이어졌습니다"); };
   e.closed = [P](const string &why) {
     P->gone = true;
     if (match && P->link && match->link == P->link) { Match::left(match, why); return; }
@@ -355,6 +365,7 @@ static void use(const PairP &P, const string &role, const LinkP &link) {
   const Rank::Card c = Rank::card();
   Json j = word("hi");
   j.set("name", myName()), j.set("u", hall.sel), j.set("points", c.points ? Json(*c.points) : Json()), j.set("rating", *c.rating), j.set("uid", P->mode == "ranked" && Ladder::on() ? Json(Ladder::uid()) : Json());
+  if (role == "host") P->oath.key = Witness::secret(), j.set("seal", Witness::sealOf(P->oath.key)); // 대전의 주사위와 기록을 잠글 열쇠 (witness.hpp)
   link->send(j);
   Ui::after(12000, [P, link] { if (P->met) return; link->close(); if (P->none) P->none(); });
   if (P->hi.kind != Json::Null && !P->met) P->met = true, introduce(P);
@@ -413,6 +424,11 @@ static Later<void> join(PairP P, string id) {
 }
 /** 상대를 만났다: 두 사람을 나란히 보여 준 뒤 시작한다 */
 static Later<void> introduce(PairP P) {
+  if (P->role == "guest" && P->link) { // 봉인을 받은 다음에 소금을 건넨다
+    P->oath = {"", Witness::secret(), P->hi["seal"].str};
+    Json j = word("salt");
+    j.set("s", P->oath.salt), P->link->send(j);
+  }
   while (!going.empty()) co_await wait(100); // 마침 연습을 시작하던 참이었다
   if (P->gone) { if (P->none) P->none(); co_return; }
   if (pair || (P->seek && seek != P->seek)) { if (P->link) P->link->close(); co_return; }
@@ -431,7 +447,12 @@ static Later<void> introduce(PairP P) {
   if (P->mode == "ranked" && Ladder::on()) ok = co_await (P->foe->bot ? agreeBot(P) : agree(P));
   co_await shown;
   if (pair != P || !ok) co_return;
-  if (P->link) P->link->send(word("go"));
+  if (P->link) {
+    for (int i = 0; i < 100 && pair == P && P->oath.salt.empty(); i++) co_await wait(50);
+    if (pair != P) co_return;
+    if (P->oath.salt.empty()) { P->link->close(), lost(P, "left"); co_return; }
+    P->link->send(word("go"));
+  }
   start(P);
 }
 /** 시작하기 전에 연결이 끝났다. 서버에 이미 연 경쟁전이면 나간 쪽이 패배다 */
@@ -483,7 +504,7 @@ static Later<void> search(SeekP x) {
   x->q.reset(), use(P, r->role, r->link);
 }
 void find(const string &mode) {
-  if (busy()) return;
+  if (busy() || !genuine()) return;
   if (seek && seek->mode == mode && !seek->bad) return say(cat("이미 ", modeName(mode), " 상대를 찾고 있습니다"));
   unseek(), withdraw();
   seek = std::make_shared<Seek>(Seek{mode, "매칭중", epoch()}), pill();
@@ -493,6 +514,7 @@ void find(const string &mode) {
 // -- 친구와 대전 --
 struct Room { ElP make, go, code, msg, join; };
 static Later<void> makeRoom(std::shared_ptr<Room> R) {
+  if (!genuine()) co_return;
   R->make->able(false), R->go->able(false), R->msg->say("방을 여는 중입니다");
   const auto P = std::make_shared<Pair>();
   P->mode = "online";
@@ -507,6 +529,7 @@ static Later<void> makeRoom(std::shared_ptr<Room> R) {
   R->code->html(cat("<p>이 코드를 친구에게 보내세요</p><div class=\"code\">", (*room)->code, "</div>")), R->msg->say("친구를 기다리는 중입니다. 이 창을 닫으면 방도 닫힙니다");
 }
 static Later<void> enterRoom(std::shared_ptr<Room> R) {
+  if (!genuine()) co_return;
   const string c = Net::cleanCode(R->join->find("input")->value);
   if (c.size() < 5) { R->msg->say("코드는 다섯 자리입니다"); co_return; }
   R->make->able(false), R->go->able(false), R->msg->say("들어가는 중입니다");
@@ -533,7 +556,7 @@ static Later<void> answer(string uid, bool ok) {
   Json j = Json::object();
   j.set("t", "answer");
   if (code.empty()) { if (ok) say("상대가 신청을 거두었습니다", "warn"); co_return; }
-  if (!ok || busy() || !going.empty()) { j.set("why", ok ? "busy" : "no"), Friends::say(uid, j); co_return; }
+  if (!ok || busy() || !going.empty() || !genuine()) { j.set("why", ok ? "busy" : "no"), Friends::say(uid, j); co_return; }
   unseek(), withdraw(), shut(); // 상대를 찾던 중이었으면 그만둔다
   j.set("why", "yes"), Friends::say(uid, j);
   say("친구의 방으로 들어가는 중입니다");
@@ -545,7 +568,7 @@ static Later<void> answer(string uid, bool ok) {
 }
 static Later<void> invite(string uid) {
   const auto f = Friends::get(uid);
-  if (!f || !f->ok || busy() || !going.empty()) co_return;
+  if (!f || !f->ok || busy() || !going.empty() || !genuine()) co_return;
   if (calls.contains(uid)) { Social::uninvited(uid), answer(uid, true); co_return; } // 그 친구도 나에게 신청해 두었다
   if (f->state.empty()) { say(f->name + " 님이 접속해 있지 않습니다", "warn"); co_return; }
   if (f->state == "match") { say(f->name + " 님은 지금 대전 중입니다", "warn"); co_return; }
@@ -680,10 +703,19 @@ static std::optional<Care::News> news; // 아직 알리지 않은 것
 static string later;                   // 나중에 하겠다고 한 버전
 static std::shared_ptr<Web::Flow> taking; // 받는 중
 static bool settled = false;           // 처음 켤 때의 준비가 모두 끝났다
+static std::optional<Care::News> mend; // 가진 파일이 원래 것과 달라 다시 받아야 하는 것
+static void offer();
+static bool genuine() {
+  if (!mend) return true;
+  Modal::close(), news = mend, offer(), say("게임 파일이 원래 것과 달라 온라인 대전을 할 수 없습니다", "warn");
+  return false;
+}
 static string mb(double n) { return cat(std::max(1.0, jround(n / 1048576)), "MB"); }
 static Later<void> askNews() {
   if (taking) co_return;
-  if (auto n = co_await Care::ask(where); n && n->version != later) news = std::move(n);
+  auto n = co_await Care::ask(where);
+  if (n && n->altered) mend = n;
+  if (n && (n->altered || n->version != later)) news = std::move(n);
 }
 void updates(const std::wstring &folder) { where = folder, askNews(), Ui::every(30 * 60000, [] { askNews(); }); }
 using NewsP = std::shared_ptr<Care::News>;
@@ -693,7 +725,7 @@ static void choices(const NewsP &n, El *foot, const string &told = "") {
   foot->clear();
   if (!told.empty()) foot->append(el("p", "bad", told));
   const ElP r = el("div", "row");
-  r->append(button("btn gold", told.empty() ? "업데이트" : "다시 받기", [n, to = foot->weak_from_this()] { Sound::click(), Ui::soon([n, to] { if (const auto f = to.lock()) take(n, f); }); }));
+  r->append(button("btn gold", told.empty() && !n->altered ? "업데이트" : "다시 받기", [n, to = foot->weak_from_this()] { Sound::click(), Ui::soon([n, to] { if (const auto f = to.lock()) take(n, f); }); }));
   r->append(button("btn stone", "나중에", [] { Sound::click(), Modal::close(); }));
   if (n->size) r->append(el("span", "", mb(n->size)));
   foot->append(r);
@@ -715,7 +747,7 @@ static Later<void> take(NewsP n, ElP foot) {
   Ui::cancel(timer);
   if (taking != flow) co_return; // 그만두었다
   if (!ok) { taking.reset(), choices(n, foot.get(), "받지 못했습니다. 인터넷 연결을 확인하고 다시 누르세요."); co_return; }
-  show(), stop->hide(true), setText(text.get(), "새 버전으로 다시 켭니다");
+  show(), stop->hide(true), setText(text.get(), n->altered ? "원래 파일로 다시 켭니다" : "새 버전으로 다시 켭니다");
   co_await wait(900);
   if (taking == flow) Install::again();
 }
@@ -726,9 +758,9 @@ static void offer() {
   news.reset();
   string list;
   for (const string &t : n->notes) list += cat("<li>", esc(t), "</li>");
-  const ElP b = el("div", "fresh", cat("<p class=\"ver\"><span>", Care::VERSION, "</span><i></i><b>", esc(n->version), "</b></p>", list.empty() ? "" : cat("<ul>", list, "</ul>"))), foot = el("div");
+  const ElP b = n->altered ? el("div", "fresh", "<ul><li>고친 파일로는 온라인 대전을 할 수 없습니다</li><li>원래 파일을 다시 받으면 고쳐집니다. 이름과 전적은 그대로입니다</li></ul>") : el("div", "fresh", cat("<p class=\"ver\"><span>", Care::VERSION, "</span><i></i><b>", esc(n->version), "</b></p>", list.empty() ? "" : cat("<ul>", list, "</ul>"))), foot = el("div");
   choices(n, foot.get()), b->append(foot);
-  Modal::open("새 버전이 나왔습니다", b, {.slim = true, .onClose = [v = n->version] { later = v; if (taking) taking->stop = true, taking.reset(); }});
+  Modal::open(n->altered ? "게임 파일이 바뀌어 있습니다" : "새 버전이 나왔습니다", b, {.slim = true, .onClose = [v = n->altered ? later : n->version] { later = v; if (taking) taking->stop = true, taking.reset(); }});
 }
 
 static void act(const string &what) {

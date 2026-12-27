@@ -146,6 +146,7 @@ std::shared_ptr<Match> Match::open(const string &kind, Start s) {
   const auto m = std::make_shared<Match>();
   m->kind = kind, m->level = s.level, m->mode = s.mode, m->link = s.link, m->names[0] = s.names[0], m->names[1] = s.names[1], m->p = kind == "guest";
   if (s.foe) m->foe = *s.foe; else m->foe.name = s.names[1 - m->p];
+  m->oath = s.oath;
   steps = {{0, 0, 0}}, firing = 0;
   m->newSim();
   mouse.pin = false;
@@ -155,33 +156,43 @@ std::shared_ptr<Match> Match::open(const string &kind, Start s) {
 /** 새 판. 참가자의 것은 규칙을 돌리지 않고, 내 유닛의 움직임을 앞질러 셈하는 데만 쓴다 */
 void Match::newSim() {
   View::reset(p, true);
-  sim = std::make_unique<Sim>(Json::array({names[0], names[1]}), [] { return dice(); });
+  const Json both = Json::array({names[0], names[1]});
+  game++, shots = asked = 0, pulse = {}, tape.reset(), keeper.reset(), voided.clear();
+  if (kind == "host") {
+    tape = std::make_unique<Witness::Tape>(oath, both), sim = tape->sim();
+    next = {Witness::secret()}; // 다시 겨룰 때의 약속도 미리 해 둔다
+    Json j = Json::object();
+    j.set("k", "next"), j.set("seal", Witness::sealOf(next.key)), link->send(j);
+  } else sim = std::make_unique<Sim>(both, [] { return dice(); });
+  if (kind == "guest") keeper = std::make_unique<Witness::Keeper>(oath), clearActs();
   over = ready = noted = alone = false, snaps.clear(), stat = Json(), change.reset();
   if (kind == "guest") return v.reset();
   if (kind == "solo") bot = std::make_unique<Bot>(1, level, [] { return dice(); }), bot->join(*sim);
   v = std::make_shared<Seen>(Seen::of(sim->view(0)));
 }
 void Match::arrange(const Json &m) {
-  if (kind != "guest") return sim->arrange(0, m);
+  if (kind != "guest") return sim->arrange(0, tape ? tape->act(0, "a", -1, m) : m);
   Json j = Json::object();
-  j.set("k", "arr"), j.set("m", m), link->send(j);
+  j.set("k", "arr"), j.set("g", game), j.set("q", asked++), j.set("m", m), link->send(j), keeper->sent("a", m);
 }
 
 // -- 계산하는 쪽 --
 void Match::run(double dt, const vector<Json> &list) {
-  sim->control(0, list);
+  if (tape) { if (!list.empty()) sim->control(0, tape->act(0, "c", -1, Json::array(list)).arr); dt = tape->beat(dt); }
+  else sim->control(0, list);
   if (bot && (botT -= dt) <= 0) {
     botT = 0.1;
     const Bot::Thought r = bot->think(sim->view(1), 0.1);
     if (r.arrange) sim->arrange(1, r.arrange);
     sim->control(1, r.acts);
   }
-  const int n = std::max(1, (int)ceil(dt / 0.02));
-  for (int i = 0; i < n; i++) sim->step(dt / n);
+  Witness::advance(*sim, dt);
   auto news = sim->drain();
   if (link) {
-    if (!news[1].empty()) { Json j = Json::object(); j.set("k", "e"), j.set("e", Json::array(std::move(news[1]))), link->send(j); }
-    if ((sendT -= dt) <= 0) { sendT = 0.033; Json j = Json::object(); j.set("k", "v"), j.set("v", sim->view(1)), link->fast(j); }
+    const auto word = [&](const char *k) { Json j = Json::object(); j.set("k", k), j.set("g", game); return j; };
+    if (tape) if (const string d = tape->page(*sim); !d.empty()) { Json j = word("log"); j.set("d", d), link->send(j); }
+    if (!news[1].empty()) { Json j = word("e"); j.set("e", Json::array(std::move(news[1]))); if (tape && !tape->shut && sim->phase == "over") j.set("open", tape->open(*sim)); link->send(j); }
+    if (pulse(dt)) { Json j = word("v"); j.set("n", shots++), j.set("v", sim->view(1)), link->fast(j); }
   }
   v = std::make_shared<Seen>(Seen::of(sim->view(0)));
   hear(news[0]);
@@ -191,7 +202,7 @@ template <class L> static void glide(L &now, const L &old, double t) {
   for (auto &m : now) for (const auto &o : old) if (o.id == m.id) { if (hypotv(m.x - o.x, m.z - o.z) <= 3) m.x = mix(o.x, m.x, t), m.z = mix(o.z, m.z, t); break; }
 }
 void Match::follow(const vector<Json> &list) {
-  if (!list.empty() && link) { Json j = Json::object(); j.set("k", "a"), j.set("a", Json::array(list)), link->send(j); }
+  if (!list.empty() && link) { Json j = Json::object(), a = Json::array(list); if (a.arr.size() > 12) a.arr.resize(12); j.set("k", "a"), j.set("g", game), j.set("q", asked++), j.set("a", a), link->send(j), keeper->sent("c", a); }
   const double now = nowMs(), at = now - 80;
   while (snaps.size() > 2 && snaps[1].at <= at) snaps.pop_front();
   if (snaps.empty()) return;
@@ -228,10 +239,18 @@ void Match::follow(const vector<Json> &list) {
 }
 void Match::got(const Json &m) {
   const string &k = m["k"].str;
+  const bool now = m["g"].i() == game; // 지난 판의 말이 늦게 올 수 있다
   if (kind == "host") {
-    if (k == "a" && m["a"].kind == Json::Arr) { vector<Json> l = m["a"].arr; if (l.size() > 12) l.resize(12); sim->control(1, l); }
-    else if (k == "arr" && m["m"]) sim->arrange(1, m["m"]);
-  } else if (k == "v") {
+    if (k == "a" && now && m["a"].kind == Json::Arr) { vector<Json> l = m["a"].arr; if (l.size() > 12) l.resize(12); sim->control(1, tape->act(1, "c", m["q"].i(-1), Json::array(l)).arr); }
+    else if (k == "arr" && now && m["m"]) sim->arrange(1, tape->act(1, "a", m["q"].i(-1), m["m"]));
+    else if (k == "salt" && next.salt.empty() && Witness::sound(m["s"].str)) next.salt = m["s"].str;
+  } else if (k == "next") {
+    next = {"", Witness::secret(), m["seal"].str};
+    Json j = Json::object();
+    j.set("k", "salt"), j.set("s", next.salt), link->send(j);
+  } else if (k == "log") { if (now) keeper->page(m["d"].str); }
+  else if (k == "v") {
+    if (now) keeper->saw(m["n"].i(), m["v"]);
     const string &ph = m["v"]["ph"].str;
     if (v || (ph != "over" && ph != "end")) { // 다시 겨룰 때, 늦게 온 지난 판의 모습은 버린다
       const auto s = std::make_shared<Seen>(Seen::of(m["v"]));
@@ -241,6 +260,7 @@ void Match::got(const Json &m) {
       if (!v) v = s;
     }
   } else if (k == "e") {
+    if (now) { keeper->heard(m["e"]); if (m.has("open")) keeper->open(m["open"]); }
     vector<Json> l = m["e"].arr;
     std::erase_if(l, [](Json &e) { return !fair(e); });
     if (l.size() > 400) l.resize(400);
@@ -291,7 +311,10 @@ void Match::scene(const char *name) {
 /** 이 판을 전적에 한 번만 적는다. left = 도중에 끝난 판 */
 void Match::write(bool win, bool left) {
   if (noted) return;
-  noted = true, won = win, change = settle(mode, foe, win, left);
+  noted = true, won = win;
+  std::optional<Later<string>> check; // 졌으면 방장이 규칙대로 셈했는지 되짚어 보고 나서 결과를 적는다
+  if (keeper && !win && !left) check = keeper->judge();
+  change = settle(mode, foe, win, left, check);
 }
 void Match::onEnd(int win) { over = true, write(win == p), finale(); }
 /** 마지막 결과. 경쟁전은 진행도가 움직이는 것을 보여 주고, 같은 사람과 이어서 하지 않는다 */
@@ -300,11 +323,11 @@ void Match::finale() {
   const Json &rec = Store::get("record");
   HUD::End e;
   e.lose = !won, e.stat = stat, e.names[0] = names[0], e.names[1] = names[1];
-  if (ranked && change) e.extra = Ranked::result(*change);
+  if (ranked && change && voided.empty()) e.extra = Ranked::result(*change);
   if (ranked) e.acts.push_back({"새 상대 찾기", [] { home(), find("ranked"); }, "gold"});
   else if (!alone) e.acts.push_back({"다시 겨루기", [w = weak_from_this()] { if (const auto q = w.lock()) q->askAgain(); }, "gold"});
   e.acts.push_back({"홈으로", [] { home(); }, ""});
-  HUD::banner(won ? "승리" : "패배", ranked ? "" : cat("지금까지 ", rec["w"].i(), "승 ", rec["l"].i(), "패"), e);
+  HUD::banner(won ? "승리" : "패배", !voided.empty() ? voided : ranked ? "" : cat("지금까지 ", rec["w"].i(), "승 ", rec["l"].i(), "패"), e);
 }
 /** 상대와 연결이 끝났다. 승패가 난 뒤면 결과는 그대로 두고, 경쟁전 도중이면 나간 쪽이 패배다 */
 Later<void> Match::left(std::shared_ptr<Match> m, string why) {
@@ -331,6 +354,7 @@ void Match::askAgain() {
 void Match::rematch() {
   if (kind != "solo" && !(again[0] && again[1])) { if (again[1 - p]) HUD::toast("상대가 다시 겨루자고 합니다"); return; }
   again[0] = again[1] = false;
+  oath = std::move(next), next = {};
   veil(), newSim();
 }
 /** 처음 몇 판 동안의 도움말 */

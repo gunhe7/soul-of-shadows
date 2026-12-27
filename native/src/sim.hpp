@@ -1,5 +1,5 @@
 // 대전 규칙 (js/sim.js, rift.js, post.js, skills.js 를 옮긴 것). 화면과 소리를 전혀 모르는 순수한 계산이다.
-// 소식(events)과 화면 자료(view)는 웹 게임과 똑같은 모양의 JSON 이라, 웹 게임을 하는 사람과 한 판에서 만날 수 있다.
+// 소식(events)과 화면 자료(view)는 JSON 이라 그대로 상대에게 보낸다. 끝난 대전을 처음부터 똑같이 되짚을 수 있어야 하므로 (witness.hpp) 시계나 다른 주사위를 쓰지 않는다.
 #pragma once
 #include <deque>
 #include <optional>

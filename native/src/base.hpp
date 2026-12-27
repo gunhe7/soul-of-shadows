@@ -25,6 +25,61 @@ using u16 = uint16_t;
 using u32 = uint32_t;
 
 constexpr double PI = 3.141592653589793, TAU = PI * 2;
+
+// 윈도우의 atan2 와 asin 은 윈도우의 판과 CPU 에 따라 끝자리가 다를 수 있다. 두 컴퓨터가 같은 대전을 되짚어 견주려면 똑같아야 하므로 스스로 셈한다 (sin, cos, exp 는 이미 프로그램에 들어 있다)
+// 아래 세 함수의 식과 수: FDLIBM. Copyright (C) 1993 by Sun Microsystems, Inc. All rights reserved. Developed at SunSoft, a Sun Microsystems, Inc. business.
+// Permission to use, copy, modify, and distribute this software is freely granted, provided that this notice is preserved.
+namespace Exact {
+inline u32 high(double x) { uint64_t b; std::memcpy(&b, &x, 8); return (u32)(b >> 32); }
+inline u32 low(double x) { uint64_t b; std::memcpy(&b, &x, 8); return (u32)b; }
+inline double chop(double x) { uint64_t b; std::memcpy(&b, &x, 8), b &= 0xFFFFFFFF00000000ull; std::memcpy(&x, &b, 8); return x; }
+inline double atan(double x) {
+  constexpr double hi[] = {4.63647609000806093515e-01, 7.85398163397448278999e-01, 9.82793723247329054082e-01, 1.57079632679489655800e+00}, lo[] = {2.26987774529616870924e-17, 3.06161699786838301793e-17, 1.39033110312309984516e-17, 6.12323399573676603587e-17};
+  constexpr double T[] = {3.33333333333329318027e-01, -1.99999999998764832476e-01, 1.42857142725034663711e-01, -1.11111104054623557880e-01, 9.09088713343650656196e-02, -7.69187620504482999495e-02, 6.66107313738753120669e-02, -5.83357013379057348645e-02, 4.97687799461593236017e-02, -3.65315727442169155270e-02, 1.62858201153657823623e-02};
+  const u32 h = high(x), i = h & 0x7fffffff;
+  if (x != x) return x;
+  if (i >= 0x44100000) return h >> 31 ? -hi[3] - lo[3] : hi[3] + lo[3];
+  int k = -1;
+  if (i < 0x3fdc0000) { if (i < 0x3e200000) return x; }
+  else {
+    x = std::fabs(x);
+    if (i < 0x3ff30000) { if (i < 0x3fe60000) k = 0, x = (2.0 * x - 1) / (2.0 + x); else k = 1, x = (x - 1) / (x + 1); }
+    else if (i < 0x40038000) k = 2, x = (x - 1.5) / (1 + 1.5 * x);
+    else k = 3, x = -1.0 / x;
+  }
+  const double z = x * x, w = z * z, s1 = z * (T[0] + w * (T[2] + w * (T[4] + w * (T[6] + w * (T[8] + w * T[10]))))), s2 = w * (T[1] + w * (T[3] + w * (T[5] + w * (T[7] + w * T[9]))));
+  if (k < 0) return x - x * (s1 + s2);
+  const double r = hi[k] - ((x * (s1 + s2) - lo[k]) - x);
+  return h >> 31 ? -r : r;
+}
+inline double atan2(double y, double x) {
+  constexpr double pi = 3.1415926535897931160E+00, tail = 1.2246467991473531772E-16;
+  if (x != x || y != y) return x + y;
+  const u32 hx = high(x), hy = high(y), ix = hx & 0x7fffffff, iy = hy & 0x7fffffff;
+  if (x == 1) return Exact::atan(y);
+  const int m = (int)(hy >> 31) | (int)(hx >> 30 & 2);
+  if (y == 0) return m < 2 ? y : m == 2 ? pi : -pi;
+  if (x == 0) return hy >> 31 ? -pi / 2 : pi / 2;
+  if (ix == 0x7ff00000 && !low(x)) { if (iy == 0x7ff00000 && !low(y)) return m == 0 ? pi / 4 : m == 1 ? -pi / 4 : m == 2 ? 3 * pi / 4 : -3 * pi / 4; return m == 0 ? 0.0 : m == 1 ? -0.0 : m == 2 ? pi : -pi; }
+  if (iy == 0x7ff00000 && !low(y)) return hy >> 31 ? -pi / 2 : pi / 2;
+  const int k = ((int)iy - (int)ix) >> 20;
+  const double z = k > 60 ? pi / 2 + 0.5 * tail : hx >> 31 && k < -60 ? 0 : Exact::atan(std::fabs(y / x));
+  return m == 0 ? z : m == 1 ? -z : m == 2 ? pi - (z - tail) : (z - tail) - pi;
+}
+inline double asin(double x) {
+  constexpr double hi = 1.57079632679489655800e+00, lo = 6.12323399573676603587e-17, q = 7.85398163397448278999e-01;
+  constexpr double P[] = {1.66666666666666657415e-01, -3.25565818622400915405e-01, 2.01212532134862925881e-01, -4.00555345006794114027e-02, 7.91534994289814532176e-04, 3.47933107596021167570e-05}, Q[] = {-2.40339491173441421878e+00, 2.02094576023350569471e+00, -6.88283971605453293030e-01, 7.70381505559019352791e-02};
+  const u32 h = high(x), i = h & 0x7fffffff;
+  if (i >= 0x3ff00000) return i == 0x3ff00000 && !low(x) ? x * hi + x * lo : (x - x) / (x - x);
+  const auto ratio = [&](double t) { return t * (P[0] + t * (P[1] + t * (P[2] + t * (P[3] + t * (P[4] + t * P[5]))))) / (1 + t * (Q[0] + t * (Q[1] + t * (Q[2] + t * Q[3])))); };
+  if (i < 0x3fe00000) return i < 0x3e400000 ? x : x + x * ratio(x * x);
+  const double t = (1 - std::fabs(x)) * 0.5, s = std::sqrt(t), r = ratio(t);
+  double o;
+  if (i >= 0x3FEF3333) o = hi - (2.0 * (s + s * r) - lo);
+  else { const double w = chop(s), c = (t - w * w) / (s + w); o = q - ((2.0 * s * r - (lo - 2.0 * c)) - (q - 2.0 * w)); }
+  return h >> 31 ? -o : o;
+}
+} // namespace Exact
 // 규칙이 쓰는 셈. 마지막 자리가 크롬과 다를 수 있어, 견주는 시험(TRACE)에서는 두 쪽 모두 같은 눈금으로 끊는다
 #ifdef TRACE
 inline double grid(double v) { return std::floor(v * 67108864.0 + 0.5) / 67108864.0; }
@@ -33,8 +88,8 @@ inline double grid(double v) { return v; }
 #endif
 inline double msin(double a) { return grid(std::sin(a)); }
 inline double mcos(double a) { return grid(std::cos(a)); }
-inline double masin(double a) { return grid(std::asin(a)); }
-inline double matan2(double a, double b) { return grid(std::atan2(a, b)); }
+inline double masin(double a) { return grid(Exact::asin(a)); }
+inline double matan2(double a, double b) { return grid(Exact::atan2(a, b)); }
 inline double mexp(double a) { return grid(std::exp(a)); }
 inline double clampd(double x, double a = 0, double b = 1) { return x < a ? a : x > b ? b : x; }
 inline double mix(double a, double b, double t) { return a + (b - a) * t; }

@@ -77,9 +77,11 @@ private:
   void *link = nullptr;
   bool lent = false;
   Ref<ID3D11Texture2D> copy;
+  void alone(), dress();
 };
 namespace Panel {
 void init(const Pack &pack);
+extern int apart; // 시험할 때: 1 이면 판을 함께 쓸 수 없는 컴퓨터, 2 면 되는 듯하다가 안 되는 컴퓨터
 /** 뒤에 비치는 장면을 흐리게 화면으로 옮긴다. s = 흐린 정도(점), lift = 화면의 아래쪽에 비워 둘 줄 */
 void haze(GLuint from, int w, int h, double s, int lift);
 /** 그림 한 장을 화면 가득 얹는다 (투명도를 미리 곱한 것) */

@@ -9,7 +9,7 @@ extern const char *VERSION;
 Json old(const std::wstring &folder);
 /** 새 버전. files 는 지금 가진 것과 달라 받아야 하는 것뿐이고, size 는 그 크기의 합 */
 struct File { std::wstring to; string url, hash; };
-struct News { string version; vector<string> notes; double size = 0; vector<File> files; };
+struct News { string version; vector<string> notes; double size = 0; vector<File> files; bool altered = false; }; // altered = 새 버전이 아니라, 가진 파일이 원래 것과 다르다
 /** 새 버전이 나와 있는지 묻는다. 없거나 인터넷이 없으면 값이 없다 */
 Later<std::optional<News>> ask(std::wstring folder);
 /** 새 버전을 받아 둔다. 도중에 그만두었거나 받지 못했으면 false */

@@ -12,7 +12,7 @@ void main(){
 }
 `;
 GLSL.HERO_CUT = `
-bool gone(vec3 L, vec4 A, vec4 B){ if(B.y<=0.) return false; float dn=noise3(L*vec3(9.,7.,9.)+A.w*31.)*.75+L.y*.12; return dn<B.y*1.1; }
+bool gone(vec3 L, vec4 A, vec4 B){ if(B.y<=0.) return false; float dn=grain3(L*vec3(9.,7.,9.)+A.w*31.)*.75+L.y*.12; return dn<B.y*1.1; }
 `;
 GLSL.HERO_DEPTH_FS = GLSL.NOISE + GLSL.HERO_CUT + `
 in vec3 vP,vN,vL; in vec2 vUv,vE; flat in int vM; flat in vec4 vA,vB,vC; void main(){ if(vB.w>.5||vM==9||gone(vL,vA,vB)) discard; }
@@ -25,7 +25,7 @@ void main(){ if(vB.w>0.){ float q=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec
 GLSL.HERO_FS = GLSL.NOISE + GLSL.LIGHT + GLSL.BUMP + GLSL.HERO_CUT + `
 in vec3 vP,vN,vL; in vec2 vUv,vE; flat in int vM; flat in vec4 vA,vB,vC; out vec4 o; uniform float uMirror,uFill;
 float seg(vec2 p,vec2 a,vec2 b){ vec2 q=p-a,d=b-a; return length(q-d*clamp(dot(q,d)/dot(d,d),0.,1.)); }
-float vox(vec3 p){ return noise3(p)*.62+noise3(p*2.17+3.1)*.38; }
+float vox(vec3 p){ return grain3(p)*.62+grain3(p*2.17+3.1)*.38; }
 float arcd(vec2 p,vec2 c,float r){ return abs(length(p-c)-r); }
 /** 천에 흐르는 룬: 가운데 줄기에서 갈라지는 가지와 고리. q 는 미터 */
 float runes(vec2 q){ q.x=abs(q.x); float y=mod(q.y,.21)-.105, d=abs(q.x)+.004;
@@ -63,7 +63,7 @@ void main(){
   else if(m==6){ // 수정 날: 날 끝이 가장 밝다
     float d=1.-clamp(vUv.x,0.,1.), ed=pow(d,3.), n=fbm3(vL.yz*9.+vL.x*5.); s.alb=mix(vec3(.10,.13,.26),vec3(.38,.46,.72),.4+.4*n); if(red) s.alb=s.alb.brg*vec3(1.2,.55,.6); s.metal=.35; s.rough=.10+.10*n; ex=glowC*(.26+.30*n+1.15*ed)+hot*ed*.55+hot*fr*.5; ex*=1.+1.1*vC.y; }
   else if(m==9){ // 별을 담은 구슬
-    float n=noise3(vL*21.+vec3(0.,uTime*.5,uTime*.3)), n2=noise3(vL*44.-uTime*.4); s.alb=glowC*.05; s.rough=.06; ex=glowC*(.35+1.0*smoothstep(.35,.85,n)+.9*fr)+hot*(pow(n2,5.)*1.6+pow(1.-nv,5.)*1.1); ex*=1.+.9*vC.y; }
+    float n=grain3(vL*21.+vec3(0.,uTime*.5,uTime*.3)), n2=grain3(vL*44.-uTime*.4); s.alb=glowC*.05; s.rough=.06; ex=glowC*(.35+1.0*smoothstep(.35,.85,n)+.9*fr)+hot*(pow(n2,5.)*1.6+pow(1.-nv,5.)*1.1); ex*=1.+.9*vC.y; }
   else if(m==12){ // 깎인 바위: 모서리가 닳아 밝고, 틈으로 보랏빛이 샌다
     float n=vox(vL*7.), n2=vox(vL*23.+3.), w=1.-smoothstep(.0,1.7,e+(n2-.5)*1.6), k=(1.-smoothstep(.0,.030,abs(vox(vL*3.1+7.)-.5)))*smoothstep(.45,.7,n);
     s.alb=mix(vec3(.034,.027,.060),vec3(.125,.098,.205),n*.8+.25*n2); s.alb=mix(s.alb,vec3(.33,.27,.52),w*.62); s.rough=.62-.18*w; s.spec=.7; N=bump(N,vP,n2*.012,1.); ex=glowC*k*.5+hue*.10*fr; }
@@ -86,7 +86,7 @@ void main(){
   c=mix(c,(red?vec3(.16,.022,.05):vec3(.075,.030,.20)),smoothstep(.42,.0,(vP.y-vC.z))*.45); // 발치의 어스름
   float f2=pow(1.-nv,1.8); if(m!=4) c+=vec3(1.,.70,.28)*f2*real*.42;
   c+=(vec3(1.)+hot)*vB.x*.9*(.35+.65*pow(1.-nv,1.2));
-  if(dz>0.){ float dn=noise3(vL*vec3(9.,7.,9.)+vA.w*31.)*.75+vL.y*.12, ed=1.-smoothstep(.0,.085,dn-dz*1.1); c+=mix(vec3(1.6,.35,.06),hot*2.,.55)*ed*2.4; }
+  if(dz>0.){ float dn=grain3(vL*vec3(9.,7.,9.)+vA.w*31.)*.75+vL.y*.12, ed=1.-smoothstep(.0,.085,dn-dz*1.1); c+=mix(vec3(1.6,.35,.06),hot*2.,.55)*ed*2.4; }
   o=vec4(clamp(c,0.,40.),1.); if(!(c.r+c.g+c.b<1e5)) o=vec4(0.,0.,0.,1.);
 }
 `;

@@ -7,6 +7,7 @@
 #include "render.hpp"
 #include "web.hpp"
 #include "window.hpp"
+#include "../build/seal.hpp"
 #include <commctrl.h>
 #include <deque>
 #include <dwmapi.h>
@@ -409,6 +410,8 @@ static void testing() {
 static int run() {
   static Pack pack; // 다른 가닥들도 본다
   if (!pack.open(folder + L"game.pak")) throw std::runtime_error("게임 파일(game.pak)이 없습니다.");
+  std::future<bool> whole; // 꾸러미가 원래 것인지 다른 가닥에서 본다
+  if (!afterFrame || getenv("SOUL_SEAL")) whole = std::async(std::launch::async, [] { return Web::sha256({(const char *)pack.file.data(), pack.file.size()}) == SEAL_PAK; });
   // 오래 걸리는 것은 여러 가닥에서 한꺼번에: 소리, D3D 장치, 모형을 푸는 일
   Sound::init(pack), Draw::ahead(), pack.ahead([](const string &n) { return !n.starts_with("img/") && !n.starts_with("snd/"); });
   const bool first = GetFileAttributesW((folder + L"data\\save.json").c_str()) == INVALID_FILE_ATTRIBUTES;
@@ -427,7 +430,7 @@ static int run() {
   if (afterFrame) testing(), shown = true;
   else place(m["full"].n(1) != 0); // 창은 시작 로고를 그릴 수 있을 때 보인다 (Install::show)
   Ui::Text::open(pack);
-  if (!Draw::open(pack)) throw std::runtime_error("메뉴를 그릴 장치를 열지 못했습니다.");
+  if (!Draw::open(pack, (const char *)glGetString(GL_VENDOR))) throw std::runtime_error("메뉴를 그릴 장치를 열지 못했습니다.");
   Panel::init(pack), R::init(pack);
   D.load(pack.json("data.json")), A.load(pack.json("art.json")), Menus = pack.json("ui.json");
   for (const char *f : {"style", "guide", "social", "rank", "cursor"}) { const auto d = pack.get(cat("css/", f, ".css")); Ui::sheet({(const char *)d.data(), d.size()}); }
@@ -442,6 +445,7 @@ static int run() {
   if (!afterFrame || trial) App::updates(folder);
   double due = 0;
   for (MSG msg;;) {
+    if (whole.valid() && whole.wait_for(std::chrono::seconds(0)) == std::future_status::ready && !whole.get()) throw std::runtime_error("게임 파일(game.pak)이 원래 것과 다릅니다.");
     while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) { if (msg.message == WM_QUIT) return Install::wide ? 0 : 0; TranslateMessage(&msg), DispatchMessageW(&msg); }
     const bool low = IsIconic(Window::hwnd);
     Sound::hidden(low);
@@ -502,10 +506,12 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR line, int) {
   Jobs::slip = slipped, AddVectoredExceptionHandler(1, thrown), SetUnhandledExceptionFilter(fell);
   int out = 0;
   try { out = run(); } catch (const std::exception &e) {
-    slipped(e.what());
+    slipped((shown && App::ready ? string(e.what()) : e.what() + (" [" + Window::card + "]")).c_str());
+    const bool paint = strstr(e.what(), "셰이더") || strstr(e.what(), "그래픽 드라이버");
+    const bool altered = strstr(e.what(), "원래 것과 다릅니다");
     std::wstring s(MultiByteToWideChar(CP_UTF8, 0, e.what(), -1, nullptr, 0), 0);
     MultiByteToWideChar(CP_UTF8, 0, e.what(), -1, s.data(), (int)s.size());
-    if (!afterFrame) MessageBoxW(Window::hwnd, ((shown && App::ready ? L"게임에 문제가 생겨 닫습니다. 다시 열어 주세요.\n\n" : L"게임을 열지 못했습니다. 다시 설치하면 고쳐질 수 있습니다.\n\n") + s).c_str(), TITLE, MB_ICONERROR), out = 1;
+    if (!afterFrame) MessageBoxW(Window::hwnd, ((altered ? L"게임을 열 수 없습니다. 홈페이지에서 설치 파일을 다시 받아 설치하면 고쳐집니다.\n\n" : shown && App::ready ? L"게임에 문제가 생겨 닫습니다. 다시 열어 주세요.\n\n" : paint ? L"이 컴퓨터의 그래픽 드라이버로 게임을 열지 못했습니다. 그래픽 드라이버를 새로 설치하면 고쳐질 수 있습니다.\n\n" : L"게임을 열지 못했습니다. 다시 설치하면 고쳐질 수 있습니다.\n\n") + s).c_str(), TITLE, MB_ICONERROR), out = 1;
   }
   Sound::close(), Net::rtcClose(), Web::close();
   if (afresh) { if (!Care::swap(folder, one)) Care::start(folder, one); ExitProcess(0); } // 바꾸지 못했으면 있던 것으로 다시 켠다

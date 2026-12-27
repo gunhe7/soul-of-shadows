@@ -57,7 +57,8 @@ int wmain(int n, wchar_t **a) {
   const auto take = [&](bool stop = false) { asked = 0; const auto flow = std::make_shared<Web::Flow>(); flow->stop = stop; const auto r = Care::take(at, *news, flow); wait([&] { return r.done(); }); return *r.s->v; };
   const string from = Care::from;
 
-  is(!ask(app(Care::VERSION, from, 'a')), "같은 버전이면 알리지 않는다");
+  is(ask(app(Care::VERSION, from, 'a')) && news->altered, "같은 버전인데 가진 파일이 다르면 고친 파일이라고 알린다");
+  is(!ask(app(Care::VERSION, from, 'a')), "그것은 켤 때 한 번만 본다");
   is(!ask(app("1.9.9", from, 'a')), "낮은 버전이면 알리지 않는다");
   is(!ask("<html>404</html>"), "목록이 이상하면 알리지 않는다");
   is(!ask(app("9.0.0", "https://example.com/", 'a')), "우리 주소가 아니면 알리지 않는다");

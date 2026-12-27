@@ -1,3 +1,4 @@
+#include <mutex>
 #include "map.hpp"
 
 static double sq(double x) { return x * x; }
@@ -48,12 +49,13 @@ double wallAt(double x0, double z0, double x1, double z1, double pad) {
 int Ground::NX, Ground::NZ;
 vector<u8> Ground::block;
 Ground::Ground() {
-  if (block.empty()) {
+  static std::once_flag once; // 끝난 대전을 다른 가닥에서 되짚는 동안 새 대전이 열릴 수 있다
+  std::call_once(once, [] {
     NX = (int)std::ceil((D.hw * 2) / S), NZ = (int)std::ceil((D.hd * 2) / S);
     vector<u8> b(NX * NZ);
     for (int c = 0; c < NX * NZ; c++) b[c] = shut(cx(c % NX), cz(c / NX));
     block = std::move(b);
-  }
+  });
   from.resize(NX * NZ), que.resize(NX * NZ);
 }
 bool Ground::on(double x, double z, double m) {

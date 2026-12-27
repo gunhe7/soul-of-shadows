@@ -1,11 +1,12 @@
-// 온라인 대전의 연결 (js/net.js). 방장의 컴퓨터가 규칙을 돌리고, 참가자에게는 그 사람이 봐도 되는 것만 보낸다. 웹 게임을 하는 사람과도 만난다
+// 온라인 대전의 연결 (js/net.js). 방장의 컴퓨터가 규칙을 돌리고, 참가자에게는 그 사람이 봐도 되는 것만 보낸다
 #include <set>
+#include "../build/seal.hpp"
 #include "play.hpp"
 #include "web.hpp"
 #include "peer.hpp"
 
 namespace Net {
-const string PREFIX = "soul-of-shadows-v7-"; // 끝 숫자: 주고받는 방식이나 규칙이 달라지면 올린다 (js/net.js 와 같아야 만난다)
+const string PREFIX = "soul-of-shadows-" SEAL_RULES "-"; // 규칙의 지문 (tools/build.mjs). 규칙이나 주고받는 방식이 다른 판끼리는 만나지 않는다
 constexpr double PING_MS = 2000, DEAD_MS = 8000; // 살아 있다는 신호. 이만큼 아무 소식이 없으면 끊긴 것으로 보고 다시 잇기 시작한다
 constexpr size_t PIECE = 4000; // 한 번에 보내는 글자 수 (자바스크립트가 세는 대로)
 bool on() { return names.has_value(); }
@@ -29,7 +30,7 @@ struct Lasting : Link, std::enable_shared_from_this<Lasting> {
   ConnP conn;
   bool ready = false; // 서로 받은 곳을 맞췄다 (이때부터 바로 보낸다)
   bool back = false;  // 한 번이라도 이어진 적이 있다: 다음부터는 '다시 이은 것'
-  bool closed = false;
+  bool closed = false, chasing = false;
   double lost = 0, heard = epoch(), beat = epoch(), trip = 0; // lost = 끊긴 시각
   int seq = 0, got = 0, timer = 0; // 내가 매긴 마지막 번호, 끝까지 받은 상대의 마지막 번호
   struct Said { int n; string text; };
@@ -65,7 +66,7 @@ struct Lasting : Link, std::enable_shared_from_this<Lasting> {
     if (lost) return;
     lost = epoch();
     if (ears.lost) ears.lost();
-    if (!host) chase(me);
+    if (!host && !chasing) chase(me);
   }
   void hear(const ConnP &c, const Json &m) {
     if (closed || c != conn || !m) return;
@@ -112,20 +113,25 @@ struct Lasting : Link, std::enable_shared_from_this<Lasting> {
   }
   /** 참가자: 방장을 다시 찾아간다 */
   static Later<void> chase(std::shared_ptr<Lasting> q) {
-    while (q->lost && !q->conn && !q->closed) {
-      if (q->peer->open) {
+    q->chasing = true;
+    while (q->lost && !q->closed) {
+      if (!q->conn && q->peer->open) {
         const ConnP c = q->peer->connect(q->other);
         const Later<bool> ok;
-        if (c) c->opened.on([ok] { ok.ok(true); }), c->error.on([ok](const Fail &) { ok.ok(false); });
+        // 열리는 그 자리에서 바로 잇는다. 상대의 첫 말(sync)이 곧바로 뒤따라오므로 다음 차례까지 미루면 놓친다
+        if (c) c->opened.on([ok, w = std::weak_ptr<Lasting>(q), cw = std::weak_ptr<Conn>(c)] { const auto l = w.lock(); const auto k = cw.lock(); if (!ok.done() && l && k && !l->closed && !l->conn) l->adopt(k); ok.ok(true); }), c->error.on([ok](const Fail &) { ok.ok(false); });
         else ok.ok(false);
         Ui::after(5000, [ok] { ok.ok(false); });
-        const bool in = co_await ok;
-        if (q->closed) co_return;
-        if (in && c->open) { q->adopt(c); co_return; }
-        if (c) c->close();
+        co_await ok;
+        if (q->closed) break;
+        if (c && q->conn != c) c->close();
+        for (int i = 0; i < 40 && c && q->lost && q->conn == c && !q->closed; i++) co_await wait(100); // 첫 말을 기다린다. 오지 않으면 처음부터 다시 잇는다
+        if (c && q->lost && q->conn == c && !q->closed) q->conn.reset(), c->close();
       }
+      if (!q->lost || q->closed) break;
       co_await wait(700);
     }
+    q->chasing = false;
   }
   void tick() {
     const double now = epoch();

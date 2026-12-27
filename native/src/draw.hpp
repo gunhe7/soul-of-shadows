@@ -30,7 +30,7 @@ extern Ref<ID2D1Device> dev;
 /** 그리기 장치를 연다. 글꼴(Text::open)보다 뒤에 부른다 */
 /** 장치를 다른 가닥에서 만들기 시작한다 (0.3초쯤 걸린다). open 이 기다렸다 쓴다 */
 void ahead();
-bool open(const Pack &pack);
+bool open(const Pack &pack, const char *maker = nullptr); // maker = 장면을 그리는 그래픽카드의 회사
 Pic *pic(const string &name);
 bool sizeOf(const string &name, int &w, int &h); // 풀지 않고 크기만
 /** 꾸러미의 그림을 점으로 푼다 (커서와 아이콘에 쓴다) */

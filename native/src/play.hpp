@@ -3,10 +3,11 @@
 #include <deque>
 #include "net.hpp"
 #include "sim.hpp"
+#include "witness.hpp"
 
 namespace App {
 /** 대전을 여는 데 드는 것 */
-struct Start { string level = "보통", mode; LinkP link; string names[2]; std::optional<Rank::Card> foe; };
+struct Start { string level = "보통", mode; LinkP link; string names[2]; std::optional<Rank::Card> foe; Witness::Oath oath; };
 
 /** kind: 'solo' 컴퓨터, 'host' 방장, 'guest' 참가자 */
 struct Match : std::enable_shared_from_this<Match> {
@@ -21,8 +22,15 @@ struct Match : std::enable_shared_from_this<Match> {
   std::deque<Snap> snaps;
   vector<Json> early; // 첫 모습보다 먼저 온 소식
   bool again[2]{}, paused = false, over = false, ready = false, noted = false, alone = false, won = false, teach = false;
-  double sendT = 0, botT = 0, inkT = 1;
+  double botT = 0, inkT = 1;
   int held = 0;
+  // 사람과 겨루는 대전의 증인 (witness.hpp)
+  Witness::Oath oath, next; // 이번 판과 다음 판의 약속
+  string voided; // 이 판을 무효로 한 까닭. 결과 화면에 적는다
+  std::unique_ptr<Witness::Tape> tape;
+  std::unique_ptr<Witness::Keeper> keeper;
+  Witness::Pulse pulse;
+  int game = 0, shots = 0, asked = 0; // 몇 번째 판인지, 보낸 모습의 수, 보낸 조작의 수
   string inkPh;
   std::unordered_set<string> told;
   Json stat;
@@ -30,6 +38,7 @@ struct Match : std::enable_shared_from_this<Match> {
 
   static std::shared_ptr<Match> open(const string &kind, Start s);
   void got(const Json &m);
+  void finale();
   void write(bool win, bool left = false);
   void scene(const char *name);
   static Later<void> left(std::shared_ptr<Match> m, string why);
@@ -49,7 +58,6 @@ private:
   void onPrep();
   void onOver(const Json &e);
   void onEnd(int win);
-  void finale();
   void askAgain();
   void rematch();
   void hints();

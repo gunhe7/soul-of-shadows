@@ -22,9 +22,29 @@ static HRESULT device() {
 }
 static std::future<HRESULT> coming;
 void ahead() { coming = std::async(std::launch::async, device); }
-bool open(const Pack &pack) {
+/** 장면을 그리는 카드와 같은 회사의 것으로 바꾼다. 서로 다른 카드에 놓이면 메뉴를 장면마다 베껴 와야 한다 */
+static void beside(std::string_view maker) {
+  const auto has = [&](const char *n) { return maker.find(n) != std::string_view::npos; };
+  const UINT want = has("NVIDIA") ? 0x10DE : has("ATI") || has("AMD") ? 0x1002 : has("Intel") ? 0x8086 : 0;
+  Ref<IDXGIDevice> dx;
+  Ref<IDXGIAdapter> a;
+  Ref<IDXGIFactory> f;
+  DXGI_ADAPTER_DESC d{};
+  if (!want || FAILED(d3d->QueryInterface(__uuidof(IDXGIDevice), (void **)dx.out())) || FAILED(dx->GetAdapter(a.out())) || FAILED(a->GetDesc(&d)) || d.VendorId == want || FAILED(a->GetParent(__uuidof(IDXGIFactory), (void **)f.out()))) return;
+  for (UINT i = 0;; i++) {
+    Ref<IDXGIAdapter> b;
+    if (f->EnumAdapters(i, b.out()) != S_OK) return;
+    if (FAILED(b->GetDesc(&d)) || d.VendorId != want) continue;
+    const D3D_FEATURE_LEVEL level[] = {D3D_FEATURE_LEVEL_11_1, D3D_FEATURE_LEVEL_11_0, D3D_FEATURE_LEVEL_10_1, D3D_FEATURE_LEVEL_10_0};
+    Ref<ID3D11Device> dev2;
+    Ref<ID3D11DeviceContext> ctx2;
+    if (SUCCEEDED(D3D11CreateDevice(b.get(), D3D_DRIVER_TYPE_UNKNOWN, nullptr, D3D11_CREATE_DEVICE_BGRA_SUPPORT, level, 4, D3D11_SDK_VERSION, dev2.out(), nullptr, ctx2.out()))) { d3d = dev2, d3dc = ctx2; return; }
+  }
+}
+bool open(const Pack &pack, const char *maker) {
   from = &pack;
   if (FAILED(coming.valid() ? coming.get() : device())) return false;
+  if (maker) beside(maker);
   D2D1_FACTORY_OPTIONS o{};
   if (FAILED(D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, __uuidof(ID2D1Factory1), &o, (void **)d2d.out()))) return false;
   Ref<IDXGIDevice> dx;

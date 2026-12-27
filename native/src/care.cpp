@@ -204,7 +204,9 @@ Later<std::optional<News>> ask(wstring folder) {
   const Json j = Json::parse(body);
   News n;
   n.version = j["version"].str;
-  if (parts(n.version) <= parts(VERSION)) co_return std::nullopt;
+  if (parts(n.version) < parts(VERSION)) co_return std::nullopt;
+  static bool seen = false; // 가진 파일은 켤 때 한 번만 본다
+  if ((n.altered = parts(n.version) == parts(VERSION)) && std::exchange(seen, true)) co_return std::nullopt;
   for (const Json &t : j["notes"].arr) if (n.notes.size() < 8 && !t.str.empty()) n.notes.push_back(t.str);
   for (const Json &f : j["files"].arr) {
     const string name = f["name"].str, url = f["url"].str, hash = f["sha256"].str;

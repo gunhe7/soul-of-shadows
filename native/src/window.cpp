@@ -11,6 +11,8 @@ HWND hwnd = nullptr;
 HDC dc = nullptr;
 HGLRC gl = nullptr;
 int lift = 0;
+void (*loaded)() = nullptr;
+string card;
 static PFNWGLSWAPINTERVALEXTPROC swapInterval = nullptr;
 
 static HGLRC basic(HDC d) {
@@ -50,7 +52,9 @@ void open(const wchar_t *title, int w, int h, bool show, WNDPROC proc) {
   gl = create(dc, nullptr, ask);
   if (!gl) throw std::runtime_error("그래픽 드라이버가 OpenGL 4.3을 지원하지 않습니다.");
   wglMakeCurrent(dc, gl), wglDeleteContext(tc), ReleaseDC(tmp, td), DestroyWindow(tmp);
+  for (const GLenum k : {GL_VENDOR, GL_RENDERER, GL_VERSION}) if (const auto t = (const char *)glGetString(k)) card += (card.empty() ? "" : " | ") + string(t);
   glLoadAll();
+  if (loaded) loaded();
   swapInterval = (PFNWGLSWAPINTERVALEXTPROC)(void *)wglGetProcAddress("wglSwapIntervalEXT");
 }
 void present() { SwapBuffers(dc); }

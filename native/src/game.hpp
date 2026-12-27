@@ -250,7 +250,7 @@ void say(string_view text, string_view kind = "");
 void shut();
 void veil();
 void enterHall();
-std::optional<Rank::Change> settle(const string &mode, const Rank::Card &foe, bool win, bool left = false);
+std::optional<Rank::Change> settle(const string &mode, const Rank::Card &foe, bool win, bool left = false, std::optional<Later<string>> check = {}); // check = 상대의 셈을 되짚어 본 결과. 빈 글이면 맞다
 void forfeit(bool win, const std::optional<Rank::Change> &c, bool old = false);
 void setGfx();
 Later<void> boot();

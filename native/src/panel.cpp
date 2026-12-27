@@ -32,7 +32,7 @@ void Glass::size(int nw, int nh) {
   if (nw == w && nh == h && tx) return;
   if (link) { theirs({}), unlockObjects(shared, 1, &link), partObject(shared, link), link = nullptr; }
   if (tex) all.erase(tex), glDeleteTextures(1, &tex);
-  w = nw, h = nh, lent = false;
+  w = nw, h = nh, lent = false, copy = nullptr;
   D3D11_TEXTURE2D_DESC d{};
   d.Width = w, d.Height = h, d.MipLevels = d.ArraySize = 1, d.Format = DXGI_FORMAT_B8G8R8A8_UNORM, d.SampleDesc.Count = 1, d.Usage = D3D11_USAGE_DEFAULT, d.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
   Draw::d3d->CreateTexture2D(&d, nullptr, tx.out());
@@ -41,11 +41,20 @@ void Glass::size(int nw, int nh) {
   Draw::context()->CreateBitmapFromDxgiSurface(face.get(), D2D1::BitmapProperties1(D2D1_BITMAP_OPTIONS_TARGET, D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED), 96, 96), bmp.out());
   glGenTextures(1, &tex), glBindTexture(GL_TEXTURE_2D, tex), all[tex] = this;
   if (shared) link = joinObject(shared, tx.get(), tex, GL_TEXTURE_2D, drawn ? WGL_ACCESS_READ_WRITE_NV : WGL_ACCESS_READ_ONLY_NV);
-  if (!link) { // 함께 쓸 수 없으면 바뀐 곳만 베껴 온다
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_BGRA, GL_UNSIGNED_BYTE, nullptr);
-    d.Usage = D3D11_USAGE_STAGING, d.BindFlags = 0, d.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
-    Draw::d3d->CreateTexture2D(&d, nullptr, copy.out());
-  } else theirs({});
+  if (link) theirs({});
+  if (link) dress(); else if (!copy) alone();
+}
+/** 함께 쓸 수 없으면 바뀐 곳만 베껴 온다 */
+void Glass::alone() {
+  if (link) all.erase(tex), partObject(shared, link), link = nullptr, glDeleteTextures(1, &tex), glGenTextures(1, &tex), all[tex] = this;
+  lent = false;
+  glBindTexture(GL_TEXTURE_2D, tex), glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_BGRA, GL_UNSIGNED_BYTE, nullptr);
+  D3D11_TEXTURE2D_DESC d{};
+  tx->GetDesc(&d), d.Usage = D3D11_USAGE_STAGING, d.BindFlags = 0, d.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+  Draw::d3d->CreateTexture2D(&d, nullptr, copy.out()), dress();
+}
+void Glass::dress() {
+  glBindTexture(GL_TEXTURE_2D, tex);
   glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR), glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR), glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE), glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
   if (drawn) { if (fbo) glDeleteFramebuffers(1, &fbo); fbo = makeFbo({tex}), glBindFramebuffer(GL_FRAMEBUFFER, 0); }
 }
@@ -57,9 +66,14 @@ void Glass::mine() {
   Draw::d3dc->UpdateSubresource(tx.get(), 0, nullptr, px.data(), w * 4, 0);
 }
 void Glass::theirs(const vector<Ui::Rect> &at) {
-  if (link) { if (!lent) lent = lockObjects(shared, 1, &link); return; }
+  vector<Ui::Rect> list = at;
+  if (link) {
+    if (lent) return;
+    if (Panel::apart < 2 && lockObjects(shared, 1, &link)) { lent = true; return; }
+    alone(), list = {{0, 0, (double)w, (double)h}};
+  }
   if (drawn) return;
-  for (const Ui::Rect &r : at) {
+  for (const Ui::Rect &r : list) {
     const int x = std::clamp((int)floor(r.x), 0, w), y = std::clamp((int)floor(r.y), 0, h), x1 = std::clamp((int)ceil(r.x + r.w), 0, w), y1 = std::clamp((int)ceil(r.y + r.h), 0, h);
     if (x1 <= x || y1 <= y) continue;
     const D3D11_BOX b{(UINT)x, (UINT)y, 0, (UINT)x1, (UINT)y1, 1};
@@ -75,10 +89,11 @@ Glass *Glass::of(GLuint tex) { const auto i = all.find(tex); return i == all.end
 Glass::~Glass() { if (link) { if (lent) unlockObjects(shared, 1, &link); partObject(shared, link); } if (tex) glDeleteTextures(1, &tex); }
 
 namespace Panel {
+int apart = 0;
 void init(const Pack &) {
   openDevice = (PFNWGLDXOPENDEVICENVPROC)(void *)wglGetProcAddress("wglDXOpenDeviceNV"), joinObject = (PFNWGLDXREGISTEROBJECTNVPROC)(void *)wglGetProcAddress("wglDXRegisterObjectNV"), partObject = (PFNWGLDXUNREGISTEROBJECTNVPROC)(void *)wglGetProcAddress("wglDXUnregisterObjectNV");
   lockObjects = (PFNWGLDXLOCKOBJECTSNVPROC)(void *)wglGetProcAddress("wglDXLockObjectsNV"), unlockObjects = (PFNWGLDXUNLOCKOBJECTSNVPROC)(void *)wglGetProcAddress("wglDXUnlockObjectsNV");
-  if (openDevice && joinObject && partObject && lockObjects && unlockObjects) shared = openDevice(Draw::d3d.get());
+  if (apart != 1 && openDevice && joinObject && partObject && lockObjects && unlockObjects) shared = openDevice(Draw::d3d.get());
   glGenVertexArrays(1, &empty);
   plain = make("#version 430 core\nuniform sampler2D t; uniform float k; in vec2 uv; out vec4 o; void main() { o = texture(t, vec2(uv.x, 1.0 - uv.y)) * k; }");
   over = make("#version 430 core\nuniform sampler2D t; uniform float k; in vec2 uv; out vec4 o; void main() { o = texture(t, uv) * k; }");

@@ -1,0 +1,7 @@
+{
+  "version": "2.0.0",
+  "files": [
+    { "name": "Soul of Shadows.exe", "url": "https://github.com/gunhe7/soul-of-shadows/releases/download/v2.0.0/SoulOfShadows.exe", "sha256": "b2b07886729cdecbbb2d9c03671cbe2dfbfa470c6613dbda8ca4f2d1f80a98e3" },
+    { "name": "game.pak", "url": "https://github.com/gunhe7/soul-of-shadows/releases/download/v2.0.0/game.pak", "sha256": "26c105df348ab0f9620b03a147cb1d1e5d2fe6556cf59b02df6a6801162bda95" }
+  ]
+}

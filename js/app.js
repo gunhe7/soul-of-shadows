@@ -35,7 +35,7 @@ const Install = (() => {
     const b = document.createElement('div'), say = (html) => { const p = document.createElement('p'); (p.innerHTML = html), b.append(p); };
     if (host) return b.append(button('끝내기', 'red', () => (dispatchEvent(new Event('pagehide')), host.postMessage('quit')))), Modal.open('게임을 끝낼까요?', b, { slim: true });
     if (windows) {
-      say('받은 파일을 열면 설치되고 바탕화면에 아이콘이 생깁니다.'), say('파란 <b>PC 보호</b> 창이 뜨면 <b>추가 정보</b>, <b>실행</b>을 차례로 누르세요.'), b.append(button('내려받기 (20MB)', 'gold', () => location.assign(SETUP)));
+      say('받은 파일을 열면 설치되고 바탕화면에 아이콘이 생깁니다.'), say('파란 <b>PC 보호</b> 창이 뜨면 <b>추가 정보</b>, <b>실행</b>을 차례로 누르세요.'), b.append(button('내려받기 (60MB)', 'gold', () => location.assign(SETUP)));
       return Modal.open('컴퓨터에 설치', b, { slim: true });
     }
     if (ask) return void prompt();

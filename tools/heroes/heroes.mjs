@@ -1,4 +1,4 @@
-// 다섯 유닛을 조각해 js/heroes.js 로 굽는다.  쓰는 법: node tools/heroes/heroes.mjs [이름]
+// 2.1.1 까지 쓰던 다섯 유닛을 조각한다. 지금의 js/heroes.js 는 Blender 에서 만든 모델이라 덮어쓰지 않는다.  쓰는 법: node tools/heroes/heroes.mjs [이름]
 import fs from 'node:fs';
 import { execFile } from 'node:child_process';
 import { Sculpt, M, B, BONES, rigid, byY, frame, span, curve, clamp, mix, smooth, wob, add, sub, mul, norm, sin, cos, abs, min, max, pow, sqrt, exp, PI, TAU } from './sculpt.mjs';
@@ -199,6 +199,7 @@ function build(k) {
 }
 if (mode === 'part') process.stdout.write(JSON.stringify(build(name)));
 else { // 다섯을 나란히 만들어 한 파일로 모은다. 이름을 주면 그것만 새로 만든다
+  if (fs.existsSync(file) && fs.readFileSync(file, 'utf8').slice(0, 200).includes('Blender')) throw new Error('js/heroes.js 는 Blender 에서 만든 모델입니다. 옛 모양으로 되돌리려면 먼저 그 파일을 치우세요');
   const old = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8').match(/HERO_DATA = (\{[^]*\});/)[1]) : {}, want = mode ? mode.split(',') : Object.keys(LIST);
   await Promise.all(want.map((k) => new Promise((ok, no) => execFile(process.execPath, [process.argv[1], 'part', k], { maxBuffer: 1e8 }, (e, out, err) => (e ? no(new Error(err || e)) : (console.log(err.trim()), (old[k] = JSON.parse(out)), ok()))))));
   fs.writeFileSync(file, `// 다섯 유닛의 모양. tools/heroes/heroes.mjs 가 만든다 (손으로 고치지 않는다).\n// 정점 하나 20바이트: 자리 3, 재질, 가려짐, 법선 3, 금테까지의 거리, 무늬 자리 2, 뼈 둘과 섞는 정도\n'use strict';\nconst HERO_DATA = ${JSON.stringify(Object.fromEntries(Object.keys(LIST).map((k) => [k, old[k]])))};\n`);

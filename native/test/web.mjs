@@ -45,7 +45,7 @@ addEventListener('DOMContentLoaded', async () => {
 });
 setInterval(async () => { if (!window.goNow && (await (await fetch('/go')).text()) === '1') window.goNow = true; }, 200);
 </script>`;
-const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css', png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', svg: 'image/svg+xml', woff2: 'font/woff2', webmanifest: 'application/manifest+json' };
+const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css', png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', svg: 'image/svg+xml', woff2: 'font/woff2' };
 const told = [];
 let go = false;
 const server = createServer((q, r) => {
@@ -53,7 +53,7 @@ const server = createServer((q, r) => {
   if (p === '/tell') { let s = ''; q.on('data', (b) => (s += b)), q.on('end', () => { told.push(s), process.env.SHOW && console.log(`[크롬] ${s}`), r.end(); }); return; }
   if (p === '/go') return void r.end(go ? '1' : '0');
   const f = path.join(ROOT, p === '/' ? 'index.html' : p);
-  if (p === '/sw.js' || !f.startsWith(path.resolve(ROOT)) || !fs.existsSync(f) || !fs.statSync(f).isFile()) return void ((r.statusCode = 404), r.end());
+  if (!f.startsWith(path.resolve(ROOT)) || !fs.existsSync(f) || !fs.statSync(f).isFile()) return void ((r.statusCode = 404), r.end());
   r.setHeader('content-type', TYPES[path.extname(f).slice(1)] || 'application/octet-stream');
   if (p === '/') return void r.end(fs.readFileSync(f, 'utf8').replace(/<script/, script.replace(/\$/g, '$$$$') + '<script'));
   fs.createReadStream(f).pipe(r);

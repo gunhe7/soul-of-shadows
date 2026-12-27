@@ -1,0 +1,14 @@
+{
+  "version": "2.1.0",
+  "setup": 63488512,
+  "notes": [
+    "새 버전이 나오면 게임 안에서 바로 업데이트할 수 있습니다",
+    "설정에서 게임이 꺼지던 문제를 고쳤습니다",
+    "구슬 도감을 열 때 멈칫하던 문제를 고쳤습니다",
+    "마우스 커서와 경쟁전 시작 단추가 제대로 보입니다"
+  ],
+  "files": [
+    { "name": "Soul of Shadows.exe", "url": "https://github.com/gunhe7/soul-of-shadows/releases/download/v2.1.0/SoulOfShadows.exe", "size": 4808704, "sha256": "a214e6103c6a0157f266ee44b701e6bea2b2778664bd6adbdfd34af5fb04abf7" },
+    { "name": "game.pak", "url": "https://github.com/gunhe7/soul-of-shadows/releases/download/v2.1.0/game.pak", "size": 56984637, "sha256": "a3468949edf65a4518e6cbf22615e194616f474c60ef80b25be96f6d1f4c6349" }
+  ]
+}

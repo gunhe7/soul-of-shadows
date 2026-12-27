@@ -1,7 +1,6 @@
 // 옛 프로그램의 기록 가져오기, 새 버전 받기, 지우기
 #include "care.hpp"
 #include <map>
-#include "web.hpp"
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
@@ -11,7 +10,7 @@
 
 namespace Care {
 using std::wstring;
-const char *VERSION = "2.0.1"; // 내보낼 때마다 올린다 (tools/app/build.ps1 이 여기서 읽는다)
+const char *VERSION = "2.1.0"; // 내보낼 때마다 올린다 (tools/app/build.ps1 이 여기서 읽는다)
 constexpr const wchar_t *TITLE = L"Soul of Shadows", *EXE = L"Soul of Shadows.exe", *PAK = L"game.pak", *KEY = L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\SoulOfShadows";
 static bool exists(const wstring &p) { return GetFileAttributesW(p.c_str()) != INVALID_FILE_ATTRIBUTES; }
 static vector<wstring> files(const wstring &dir, const wchar_t *what) {
@@ -163,47 +162,67 @@ Json old(const wstring &folder) {
   return out;
 }
 
-// ------------------------------------------------ 새 버전. 목록(app.json)의 버전이 높으면 바뀐 파일만 next 폴더에 받아 두고, 다음에 켤 때 바꿔 끼운다
-constexpr const char *SITE = "https://gunhe7.github.io/soul-of-shadows/app.json", *FROM = "https://github.com/gunhe7/soul-of-shadows/releases/download/";
+// ------------------------------------------------ 새 버전. 목록(app.json)의 버전이 높으면 게임이 창을 띄운다. 누르면 바뀐 파일만 next 폴더에 받고, 게임을 끝내며 바꿔 끼운 다음 새것을 켠다
+static string site = "https://gunhe7.github.io/soul-of-shadows/app.json", from = "https://github.com/gunhe7/soul-of-shadows/releases/download/";
+void trial(const string &s) { site = s + "app.json", from = s; }
+bool start(const wstring &folder, void *one) {
+  if (one) CloseHandle((HANDLE)one);
+  STARTUPINFOW s{sizeof s};
+  PROCESS_INFORMATION p{};
+  const wstring mine = folder + EXE;
+  wstring line = L"\"" + mine + L"\"";
+  if (!CreateProcessW(mine.c_str(), line.data(), nullptr, nullptr, FALSE, 0, nullptr, folder.c_str(), &s, &p)) return false;
+  AllowSetForegroundWindow(p.dwProcessId), CloseHandle(p.hThread), CloseHandle(p.hProcess);
+  return true;
+}
+/** 다른 프로그램(백신 따위)이 잠깐 쥐고 있을 수 있어 조금 기다려 가며 옮긴다 */
+static bool put(const wstring &a, const wstring &b) {
+  for (int i = 0; i < 20; i++) { if (MoveFileExW(a.c_str(), b.c_str(), MOVEFILE_REPLACE_EXISTING)) return true; Sleep(100); }
+  return false;
+}
 bool swap(const wstring &folder, void *one) {
   const wstring next = folder + L"next\\", mine = folder + EXE, was = folder + L"old.exe";
   DeleteFileW(was.c_str());
   if (!exists(next + L"ready")) return false;
-  if (exists(next + PAK) && !MoveFileExW((next + PAK).c_str(), (folder + PAK).c_str(), MOVEFILE_REPLACE_EXISTING)) return false;
-  bool fresh = false;
-  if (exists(next + EXE)) { // 켜져 있는 프로그램은 지울 수 없지만 이름은 바꿀 수 있다
-    if (!MoveFileExW(mine.c_str(), was.c_str(), MOVEFILE_REPLACE_EXISTING)) return false;
-    fresh = MoveFileExW((next + EXE).c_str(), mine.c_str(), 0);
-    if (!fresh) { MoveFileExW(was.c_str(), mine.c_str(), 0); return false; }
+  const bool fresh = exists(next + EXE);
+  if (fresh) { // 켜져 있는 프로그램은 지울 수 없지만 이름은 바꿀 수 있다
+    if (!put(mine, was)) return false;
+    if (!put(next + EXE, mine)) { put(was, mine); return false; }
+  }
+  if (exists(next + PAK) && !put(next + PAK, folder + PAK)) { // 하나라도 못 바꾸면 모두 되돌린다. 다음에 켤 때 다시 한다
+    if (fresh) put(mine, next + EXE), put(was, mine);
+    return false;
   }
   wipe(folder + L"next");
-  if (!fresh) return false;
-  if (one) CloseHandle((HANDLE)one);
-  STARTUPINFOW s{sizeof s};
-  PROCESS_INFORMATION p{};
-  wstring line = L"\"" + mine + L"\"";
-  if (CreateProcessW(mine.c_str(), line.data(), nullptr, nullptr, FALSE, 0, nullptr, folder.c_str(), &s, &p)) CloseHandle(p.hThread), CloseHandle(p.hProcess);
-  return true;
+  if (fresh) start(folder, one);
+  return fresh;
 }
 static vector<int> parts(const string &v) { vector<int> n; for (const char *p = v.c_str(); *p;) { char *e; n.push_back((int)strtol(p, &e, 10)); p = e == p ? p + 1 : *e ? e + 1 : e; } return n; }
-static Later<void> check(wstring folder, std::function<void()> done) {
+Later<std::optional<News>> ask(wstring folder) {
   string body;
-  try { const Web::Reply r = co_await Web::fetch(SITE); if (r.status == 200) body = r.body; } catch (const Fail &) { /* 인터넷이 없으면 가진 것으로 한다 */ }
+  try { const Web::Reply r = co_await Web::fetch(site); if (r.status == 200) body = r.body; } catch (const Fail &) { /* 인터넷이 없으면 가진 것으로 한다 */ }
   const Json j = Json::parse(body);
-  if (parts(j["version"].str) <= parts(VERSION)) co_return;
-  const wstring next = folder + L"next\\";
-  wipe(folder + L"next"), CreateDirectoryW(next.c_str(), nullptr);
-  bool all = j["files"].size() > 0;
+  News n;
+  n.version = j["version"].str;
+  if (parts(n.version) <= parts(VERSION)) co_return std::nullopt;
+  for (const Json &t : j["notes"].arr) if (n.notes.size() < 8 && !t.str.empty()) n.notes.push_back(t.str);
   for (const Json &f : j["files"].arr) {
     const string name = f["name"].str, url = f["url"].str, hash = f["sha256"].str;
     const wchar_t *to = name == "game.pak" ? PAK : name == "Soul of Shadows.exe" ? EXE : nullptr;
-    if (!to || !url.starts_with(FROM) || hash.size() != 64) { all = false; break; } // 우리 것이 아니면 받지 않는다
-    if (!co_await Web::save(url, next + to, hash, folder + to)) { all = false; break; }
+    if (!to || !url.starts_with(from) || hash.size() != 64) co_return std::nullopt; // 우리 것이 아니면 받지 않는다
+    if (co_await Web::hash(folder + to) != hash) n.files.push_back({to, url, hash}), n.size += f["size"].n();
   }
-  if (!all) { wipe(folder + L"next"); co_return; }
-  if (FILE *f = _wfopen((next + L"ready").c_str(), L"wb")) fclose(f), done();
+  if (n.files.empty()) co_return std::nullopt;
+  co_return n;
 }
-void look(const wstring &folder, std::function<void()> done) { check(folder, std::move(done)); }
+Later<bool> take(wstring folder, News n, std::shared_ptr<Web::Flow> flow) {
+  const wstring next = folder + L"next\\", ready = next + L"ready";
+  CreateDirectoryW(next.c_str(), nullptr), DeleteFileW(ready.c_str());
+  for (const wchar_t *f : {EXE, PAK}) { bool want = false; for (const File &q : n.files) want |= q.to == f; if (!want) DeleteFileW((next + f).c_str()); } // 지난번에 받다 만 다른 버전의 것
+  for (const File &f : n.files) if (!co_await Web::save(f.url, next + f.to, f.hash, flow) || flow->stop) co_return false;
+  FILE *f = _wfopen(ready.c_str(), L"wb");
+  co_return f && fclose(f) == 0;
+}
 
 // ------------------------------------------------ 지우기. 설치할 때 넣은 것만 지운다
 static wstring value(const wchar_t *name) { wchar_t b[1024]; DWORD n = sizeof b; return RegGetValueW(HKEY_CURRENT_USER, KEY, name, RRF_RT_REG_SZ, nullptr, b, &n) == ERROR_SUCCESS ? b : L""; }

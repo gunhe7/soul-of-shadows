@@ -260,6 +260,12 @@ input[type=text], .field { flex: 1; min-width: 0; padding: calc(8 * var(--u)) ca
 .row label { min-width: calc(110 * var(--u)); } .row input[type=range] { flex: 1; accent-color: #c99a4a; }
 .code { font: 700 calc(54 * var(--u)) var(--num); letter-spacing: .2em; text-indent: .2em; text-align: center; color: #ffe2a0; user-select: text; -webkit-user-select: text; }
 
+/* 새 버전이 나왔을 때의 창 */
+.fresh .ver { display: flex; align-items: center; gap: calc(14 * var(--u)); margin: 0 0 calc(12 * var(--u)); font: 700 calc(24 * var(--u)) var(--num); color: #9a8cb8; } .fresh .ver i { width: calc(30 * var(--u)); height: 1px; background: rgba(217, 178, 106, .6); } .fresh .ver b { color: #ffe2a0; }
+.fresh ul { margin: 0 0 calc(20 * var(--u)); padding: 0; list-style: none; } .fresh li { position: relative; padding: calc(3 * var(--u)) 0 calc(3 * var(--u)) calc(18 * var(--u)); color: #dccff0; } .fresh li::before { content: ''; position: absolute; left: calc(3 * var(--u)); top: calc(13 * var(--u)); width: calc(6 * var(--u)); height: calc(6 * var(--u)); background: #c99a4a; transform: rotate(45deg); }
+.fresh .row { margin: 0; } .fresh .row span { margin-left: auto; font: 700 calc(16 * var(--u)) var(--num); color: #b8a8d6; } .box .fresh .bad { color: #ff9aa2; }
+.fresh .pipe { height: calc(10 * var(--u)); margin: calc(4 * var(--u)) 0 calc(18 * var(--u)); border: 1px solid rgba(217, 178, 106, .5); background: #0b0716; } .fresh .pipe i { display: block; width: 0; height: 100%; background: linear-gradient(180deg, #f1d28e, #b9842f); }
+
 /* 시작 의식: 위아래에 검은 띠가 내려오고 조작판은 감춘다 */
 #hud { transition: opacity .6s; } body:is(.rite, .fin) #hud, body:is(.rite, .fin) #over { opacity: 0; }
 body::before, body::after { content: ''; position: fixed; z-index: 3; left: 0; right: 0; height: 9vh; background: #04020a; pointer-events: none; transition: transform .6s; } body::before { top: 0; transform: translateY(-101%); } body::after { bottom: 0; transform: translateY(101%); } body:is(.rite, .fin)::before, body:is(.rite, .fin)::after { transform: none; }

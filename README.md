@@ -2,13 +2,11 @@
 
 보드게임 SHADOWS와 세계관만 공유하는 별도의 게임입니다. 위에서 내려다보는 5대5 전략 액션이고, 플레이어는 그림자 사이를 옮겨 다니는 영혼입니다.
 
-**바로 하기: https://gunhe7.github.io/soul-of-shadows/**
+**내려받기: [SoulOfShadows-Setup.exe](https://github.com/gunhe7/soul-of-shadows/releases/latest/download/SoulOfShadows-Setup.exe)** (윈도우 10, 11)
 
-**컴퓨터에 설치하기: [SoulOfShadows-Setup.exe](https://github.com/gunhe7/soul-of-shadows/releases/latest/download/SoulOfShadows-Setup.exe)** (윈도우 10, 11)
+받은 파일을 열면 설치되고, 그다음부터는 바탕화면의 아이콘으로 엽니다. 컴퓨터 대전은 인터넷 없이도 할 수 있습니다. 서명하지 않은 프로그램이라 처음 열 때 윈도우의 PC 보호 창이 뜰 수 있습니다. 추가 정보, 실행을 차례로 누르면 됩니다. 지울 때는 윈도우 설정의 설치된 앱에서 지웁니다.
 
-받은 파일을 열면 설치되고, 그다음부터는 바탕화면의 아이콘으로 엽니다. C++로 새로 만든 프로그램이라 브라우저 없이 돌아가고, 웹에서 하는 사람과도 겨룰 수 있습니다. 컴퓨터 대전은 인터넷 없이도 할 수 있습니다. 새 버전이 나오면 켜 둔 동안 받아 두었다가 다음에 켤 때 바꿉니다. 서명하지 않은 프로그램이라 처음 열 때 윈도우의 PC 보호 창이 뜰 수 있습니다. 추가 정보, 실행을 차례로 누르면 됩니다. 지울 때는 윈도우 설정의 설치된 앱에서 지웁니다.
-
-저장소를 내려받아 `index.html`을 열어도 됩니다. 빌드할 것은 없습니다. 그래픽카드가 있는 컴퓨터의 크롬이나 엣지를 권합니다. 처음 열 때는 화면을 준비하는 데 십여 초가 걸리고, 다음부터는 금방 열립니다.
+새 버전이 나오면 게임의 홈에 업데이트 창이 뜹니다. 업데이트를 누르면 바뀐 파일만 받아 새 버전으로 다시 켜집니다. 나중에를 누르면 다음에 켤 때 다시 묻습니다. 이름, 설정, 전적은 그대로 남습니다.
 
 ## 규칙
 
@@ -79,17 +77,17 @@
 
 규칙은 SHADOWS의 경쟁전과 같습니다. 배치 경기 다섯 판으로 첫 티어가 정해지고, 이기고 지는 데 따라 점수와 티어가 오르내립니다. 1분 동안 상대가 없으면 컴퓨터가 대신 나옵니다. 도중에 나가면 진 것으로 적힙니다.
 
-점수는 서버에 두고, SHADOWS의 점수와는 따로 셉니다. 다른 컴퓨터에서도 복구 코드를 넣으면 티어가 이어집니다. 파일로 열거나 인터넷이 없으면 경쟁전은 할 수 없습니다.
+점수는 서버에 두고, SHADOWS의 점수와는 따로 셉니다. 다른 컴퓨터에서도 복구 코드를 넣으면 티어가 이어집니다. 인터넷이 없으면 경쟁전은 할 수 없습니다.
 
 ## 친구
 
-공개 주소에서 하면 사람마다 고유 코드가 하나씩 생깁니다. 홈 오른쪽의 친구 추가에서 서로의 코드로 요청을 보내고 수락하면 친구가 됩니다. 친구 목록에는 지금 이 게임을 켜 둔 친구와 하는 일이 보이고, 거기서 바로 대전을 신청할 수 있습니다.
+사람마다 고유 코드가 하나씩 생깁니다. 홈 오른쪽의 친구 추가에서 서로의 코드로 요청을 보내고 수락하면 친구가 됩니다. 친구 목록에는 지금 이 게임을 켜 둔 친구와 하는 일이 보이고, 거기서 바로 대전을 신청할 수 있습니다.
 
-계정과 친구 목록은 [SHADOWS](https://github.com/gunhe7/seven-shadows)와 같은 서버에 둡니다. 그래서 같은 브라우저에서는 두 게임의 고유 코드와 친구가 같고, 이름도 함께 씁니다. 서버에는 이름, 고유 코드, 친구 관계만 적고 이메일 같은 개인정보는 받지 않습니다. SHADOWS의 점수와 전적은 건드리지 않습니다. 접속 여부와 대전 신청은 친구끼리 직접 이은 연결로 주고받습니다. 최근 전적은 자기 브라우저에만 남고, 경쟁전의 점수만 서버에 적힙니다.
-
-파일로 열면 서버 없이 돌아가고, 친구와는 방 번호로 만납니다.
+계정과 친구 목록은 [SHADOWS](https://github.com/gunhe7/seven-shadows)와 같은 서버에 둡니다. SHADOWS의 복구 코드를 설정에 넣으면 두 게임의 고유 코드와 친구가 같아집니다. 서버에는 이름, 고유 코드, 친구 관계만 적고 이메일 같은 개인정보는 받지 않습니다. SHADOWS의 점수와 전적은 건드리지 않습니다. 접속 여부와 대전 신청은 친구끼리 직접 이은 연결로 주고받습니다. 최근 전적은 자기 컴퓨터에만 남고, 경쟁전의 점수만 서버에 적힙니다.
 
 ## 파일
+
+게임은 `native/`의 C++ 프로그램입니다. `js/`, `css/`, `assets/`, `index.html`은 그 프로그램의 원본입니다. 모양과 글, 소리를 여기서 구워 꾸러미에 담고, 규칙이 같은지 견줍니다.
 
 | 파일 | 하는 일 |
 | --- | --- |
@@ -107,9 +105,9 @@
 | `js/main.js`, `js/keys.js`, `js/net.js` | 진행, 입력과 키 설정, 온라인 |
 | `js/cloud.js`, `js/friends.js`, `js/social.js` | 계정과 고유 코드, 친구의 접속과 신청, 친구 화면 |
 | `js/rank.js`, `js/ladder.js`, `js/ranked.js` | 경쟁전의 점수 계산, 서버에 적기, 화면 |
-| `js/app.js`, `sw.js`, `manifest.webmanifest` | 앱 설치와 인터넷 없이 열기 |
 | `native/` | 윈도우 프로그램. 아래의 "윈도우 프로그램"에 적었습니다 |
 | `tools/app/` | 윈도우 설치 파일을 만드는 도구 |
+| `docs/` | 홈페이지. 내려받기 화면과, 켜져 있는 게임이 새 버전을 알아보는 목록 `app.json` |
 | `tools/`의 나머지 | 유닛, 화면 부품, 상점, 구슬 그림, 효과음을 만드는 도구. 게임에는 들어가지 않습니다 |
 
 유닛이나 몬스터의 모양(`js/heroes.js`, `js/beasts.js`)을 고친 뒤에는 가벼운 모양도 다시 굽습니다.
@@ -124,25 +122,17 @@ node tools/heroes/lod.mjs
 node tools\desk\build.mjs '<zig.exe 경로>'
 ```
 
-## 올리기 전에
-
-코드나 그림을 고쳤으면 파일 이름표를 새로 적습니다. 그래야 이미 설치한 사람도 바뀐 파일을 받습니다.
-
-```powershell
-node tools/stamp.mjs
-```
-
 ## 윈도우 프로그램
 
-`native/`는 웹 게임을 C++로 옮긴 것입니다. 3D는 OpenGL, 글자와 메뉴는 Direct2D, 소리는 WASAPI로 내고, 온라인은 WebRTC를 직접 만들어 씁니다. 바깥 라이브러리는 없습니다. 규칙, 그림, 메뉴, 소리의 원본은 여전히 웹 게임입니다.
+3D는 OpenGL, 글자와 메뉴는 Direct2D, 소리는 WASAPI로 내고, 온라인은 WebRTC를 직접 만들어 씁니다. 바깥 라이브러리는 없습니다.
 
 | 폴더 | 하는 일 |
 | --- | --- |
 | `native/src` | 게임. `sim`, `rift`, `post`, `skills`, `ai`, `map`은 같은 이름의 js를 그대로 옮긴 규칙이고, `dom`, `css`, `flow`, `draw`는 `index.html`과 `css/`를 읽어 메뉴를 그리는 부분입니다 |
-| `native/tools` | `pack.mjs`는 크롬으로 웹 게임의 모양, 그림, 소리를 구워 `native/build/game.pak`에 담습니다. `build.mjs`는 Zig 0.17로 컴파일합니다 |
-| `native/test` | 규칙, 장면, 소리가 웹 게임과 같은지 견주고 온라인을 시험합니다 |
+| `native/tools` | `pack.mjs`는 원본의 모양, 그림, 소리를 구워 `native/build/game.pak`에 담습니다. 크롬은 이렇게 구울 때만 씁니다. `build.mjs`는 Zig 0.17로 컴파일합니다 |
+| `native/test` | 규칙, 장면, 소리가 원본과 같은지 견주고 온라인과 업데이트를 시험합니다 |
 
-웹 게임을 고쳤으면 다시 굽고 견줍니다. `js/`의 규칙이나 화면을 고쳤으면 같은 이름의 cpp도 고쳐야 합니다.
+원본을 고쳤으면 다시 굽고 견줍니다. `js/`의 규칙이나 화면을 고쳤으면 같은 이름의 cpp도 고쳐야 합니다.
 
 ```powershell
 node native/tools/pack.mjs
@@ -151,9 +141,10 @@ node native/test/rules.mjs
 node native/test/view.mjs
 node native/test/sound.mjs
 node native/test/net.mjs
+node native/test/update.mjs 받기
 ```
 
-설치 파일은 `dist\SoulOfShadows-Setup.exe` 하나로 만들어집니다. 버전은 `native/src/care.cpp`의 `VERSION`에 적습니다. 만들어진 `SoulOfShadows.exe`, `game.pak`, 설치 파일을 깃허브의 릴리스에 올리고 `app.json`을 저장소에 넣으면, 이미 설치한 프로그램도 새 버전을 받습니다.
+설치 파일은 `dist\SoulOfShadows-Setup.exe` 하나로 만들어집니다. 버전은 `native/src/care.cpp`의 `VERSION`에, 업데이트 창에 보일 바뀐 점은 `tools/app/news.txt`에 적습니다. 만들어진 `SoulOfShadows.exe`, `game.pak`, 설치 파일을 깃허브의 릴리스에 올린 다음 `dist\app.json`을 `docs/app.json`에 넣어 올리면, 켜져 있는 게임에 업데이트 창이 뜹니다.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools\app\build.ps1

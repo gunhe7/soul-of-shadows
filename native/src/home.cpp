@@ -1,5 +1,6 @@
 // 홈: 화면 옮기기, 설정, 전적, 상대 찾기, 친구의 신청, 첫 화면 (js/main.js 의 뒷부분)
 #include <ctime>
+#include "care.hpp"
 #include "play.hpp"
 #include "render.hpp"
 
@@ -253,8 +254,10 @@ bool paired() { return !!pair; }
 bool busy() { return pair || (match && !match->over && (match->link || match->mode == "ranked")) || (!going.empty() && going != "solo"); }
 static Json word(const char *k) { Json j = Json::object(); j.set("k", k); return j; }
 
+static void offer();
 // -- 상대 찾기: 찾는 동안은 위쪽에 작은 표시만 띄워 다른 화면을 보거나 연습할 수 있다 --
 static void tock() {
+  offer();
   if (!seek || seek->bad) return;
   const int s = (int)((epoch() - seek->since) / 1000);
   setText($("#pill time"), cat(s / 60, ":", s % 60 < 10 ? "0" : "", s % 60));
@@ -669,6 +672,65 @@ static ElP keycode() {
   });
   return b;
 }
+
+// ------------------------------------------------ 새 버전
+// 나오면 홈에서 창을 띄운다. '업데이트'를 누르면 바뀐 파일을 받아 새 버전으로 다시 켜고, '나중에'면 다음에 켤 때 다시 묻는다
+static std::wstring where;
+static std::optional<Care::News> news; // 아직 알리지 않은 것
+static string later;                   // 나중에 하겠다고 한 버전
+static std::shared_ptr<Web::Flow> taking; // 받는 중
+static bool settled = false;           // 처음 켤 때의 준비가 모두 끝났다
+static string mb(double n) { return cat(std::max(1.0, jround(n / 1048576)), "MB"); }
+static Later<void> askNews() {
+  if (taking) co_return;
+  if (auto n = co_await Care::ask(where); n && n->version != later) news = std::move(n);
+}
+void updates(const std::wstring &folder) { where = folder, askNews(), Ui::every(30 * 60000, [] { askNews(); }); }
+using NewsP = std::shared_ptr<Care::News>;
+static Later<void> take(NewsP n, ElP foot);
+/** 창의 아래쪽: 단추들. told = 지난번에 받지 못한 까닭 */
+static void choices(const NewsP &n, El *foot, const string &told = "") {
+  foot->clear();
+  if (!told.empty()) foot->append(el("p", "bad", told));
+  const ElP r = el("div", "row");
+  r->append(button("btn gold", told.empty() ? "업데이트" : "다시 받기", [n, to = foot->weak_from_this()] { Sound::click(), Ui::soon([n, to] { if (const auto f = to.lock()) take(n, f); }); }));
+  r->append(button("btn stone", "나중에", [] { Sound::click(), Modal::close(); }));
+  if (n->size) r->append(el("span", "", mb(n->size)));
+  foot->append(r);
+}
+static Later<void> take(NewsP n, ElP foot) {
+  if (taking) co_return;
+  const auto flow = taking = std::make_shared<Web::Flow>();
+  foot->clear();
+  const ElP pipe = el("div", "pipe", "<i></i>"), r = el("div", "row"), text = el("span", "", ""), stop = button("btn stone", "취소", [] { Sound::click(), Modal::close(); });
+  r->append(stop), r->append(text), foot->append(pipe), foot->append(r);
+  const auto show = [flow, n, bar = pipe->find("i"), t = text.get(), pipe, text] {
+    const double got = std::min((double)flow->got, n->size);
+    if (n->size) bar->style("width", cat(fixed(got / n->size * 100, 1), "%"));
+    setText(t, cat("받는 중 ", jround(got / 1048576), n->size ? " / " + mb(n->size) : "MB"));
+  };
+  show();
+  const int timer = Ui::every(100, show);
+  const bool ok = co_await Care::take(where, *n, flow);
+  Ui::cancel(timer);
+  if (taking != flow) co_return; // 그만두었다
+  if (!ok) { taking.reset(), choices(n, foot.get(), "받지 못했습니다. 인터넷 연결을 확인하고 다시 누르세요."); co_return; }
+  show(), stop->hide(true), setText(text.get(), "새 버전으로 다시 켭니다");
+  co_await wait(900);
+  if (taking == flow) Install::again();
+}
+/** 홈에서 아무것도 하고 있지 않을 때 창을 띄운다 */
+static void offer() {
+  if (!news || !settled || match || seek || busy() || !going.empty() || Modal::shown() || (Ui::doc.focus && Ui::doc.focus->tag == "input") || Ui::doc.body->attr("data-screen") != "home") return;
+  const NewsP n = std::make_shared<Care::News>(std::move(*news));
+  news.reset();
+  string list;
+  for (const string &t : n->notes) list += cat("<li>", esc(t), "</li>");
+  const ElP b = el("div", "fresh", cat("<p class=\"ver\"><span>", Care::VERSION, "</span><i></i><b>", esc(n->version), "</b></p>", list.empty() ? "" : cat("<ul>", list, "</ul>"))), foot = el("div");
+  choices(n, foot.get()), b->append(foot);
+  Modal::open("새 버전이 나왔습니다", b, {.slim = true, .onClose = [v = n->version] { later = v; if (taking) taking->stop = true, taking.reset(); }});
+}
+
 static void act(const string &what) {
   if (what == "play") view("play");
   else if (what == "rank") view("rank");
@@ -745,6 +807,8 @@ Later<void> boot() {
   $("#load")->add("gone");
   co_await wait(600);
   Desk::load($("#shop")), Friends::start(), climb(); // 상점의 3D 는 홈이 뜬 다음에 미리 준비해 둔다
+  if (const string was = Store::text("version"); was != Care::VERSION) { if (!was.empty()) say(cat(Care::VERSION, " 버전으로 업데이트했습니다"), "good"); Store::set("version", Care::VERSION); }
+  settled = true;
 }
 
 // ------------------------------------------------ 한 장면

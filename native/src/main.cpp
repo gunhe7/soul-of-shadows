@@ -21,9 +21,10 @@ vector<Ui::Rect> painted;                 // 이번 장면에 다시 그린 자�
 static void lap(int i) { static double was = 0; if (!afterFrame) return; const double t = nowMs(); if (i >= 0) laps[i] += t - was; was = t; }
 static const wchar_t *TITLE = L"Soul of Shadows";
 static std::wstring folder; // 프로그램이 있는 곳
+static const char *trial = nullptr;  // 새 버전 받기를 시험할 때: 진짜 주소 대신 볼 곳
 static double ratio = 1;
 static int W = 0, H = 0;
-static bool leaving = false, shown = false, sized = false;
+static bool leaving = false, shown = false, sized = false, afresh = false;
 
 // ------------------------------------------------ 창의 모습
 static RECT room{}; // 창으로 볼 때의 자리
@@ -51,6 +52,7 @@ bool wide = false, focused = true;
 void full(bool on) { if (on != wide) place(on), remember(); }
 void link(const string &url) { if (!afterFrame && url.starts_with("https://")) ShellExecuteW(nullptr, L"open", std::wstring(url.begin(), url.end()).c_str(), nullptr, nullptr, SW_SHOWNORMAL); }
 void quit() { if (leaving) return; leaving = true, App::leave(), Ui::after(200, [] { DestroyWindow(Window::hwnd); }); } // 상대에게 나간다는 말이 갈 틈을 준다
+void again() { if (!leaving) afresh = true, quit(); }
 void open() { Modal::open("게임을 끝낼까요?", button("btn red", "끝내기", quit), {.slim = true}); }
 
 // 에임 감도를 바꿨을 때: 윈도우 커서를 가운데에 붙잡아 두고, 움직인 만큼에 감도를 곱해 게임의 커서를 옮긴다
@@ -427,15 +429,10 @@ static int run() {
   Ui::doc.html->style("background", "transparent"), Ui::doc.body->style("background", "transparent"); // 메뉴의 판 뒤에는 장면이 보인다
   Ui::doc.mediaDirty = true;
   Jobs::wake = [] { PostMessageW(Window::hwnd, WM_NULL, 0, 0); };
-  if (El *b = $(".v-install")) { // 내려받기 단추 자리에 끝내기 단추를 놓는다
-    b->attr("title", "게임 끝내기");
-    const auto p = b->all("path");
-    for (size_t i = 0; i < p.size() && i < 2; i++) p[i]->attr("d", i ? "M7.4 6.6a7.6 7.6 0 1 0 9.2 0" : "M12 3.8v7.6");
-  }
   resize(), View::init(&words, App::scene);
   Window::vsync(1), findBeat();
   App::boot();
-  if (!afterFrame) Ui::after(20000, [] { Care::look(folder, [] { App::say("새 버전을 받아 두었습니다. 다음에 켤 때 바뀝니다", "good"); }); });
+  if (!afterFrame || trial) App::updates(folder);
   double due = 0;
   for (MSG msg;;) {
     while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) { if (msg.message == WM_QUIT) return Install::wide ? 0 : 0; TranslateMessage(&msg), DispatchMessageW(&msg); }
@@ -491,7 +488,8 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR line, int) {
   wchar_t me[MAX_PATH * 4];
   GetModuleFileNameW(nullptr, me, (DWORD)std::size(me));
   folder = me, folder.resize(folder.find_last_of(L'\\') + 1);
-  if (!afterFrame && Care::swap(folder, one)) return 0;
+  if (afterFrame && (trial = getenv("SOUL_NEWS"))) Care::trial(trial);
+  if ((!afterFrame || trial) && Care::swap(folder, one)) return 0;
   SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
   CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED), CreateDirectoryW((folder + L"data").c_str(), nullptr);
   Jobs::slip = slipped, AddVectoredExceptionHandler(1, thrown), SetUnhandledExceptionFilter(fell);
@@ -503,6 +501,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR line, int) {
     if (!afterFrame) MessageBoxW(Window::hwnd, ((shown && App::ready ? L"게임에 문제가 생겨 닫습니다. 다시 열어 주세요.\n\n" : L"게임을 열지 못했습니다. 다시 설치하면 고쳐질 수 있습니다.\n\n") + s).c_str(), TITLE, MB_ICONERROR), out = 1;
   }
   Sound::close(), Net::rtcClose(), Web::close();
+  if (afresh) { if (!Care::swap(folder, one)) Care::start(folder, one); ExitProcess(0); } // 바꾸지 못했으면 있던 것으로 다시 켠다
   if (one) CloseHandle(one);
   ExitProcess(out); // 남은 것은 윈도우가 거둔다
 }

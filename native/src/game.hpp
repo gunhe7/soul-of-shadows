@@ -209,6 +209,7 @@ extern bool wide; // 전체 화면인지
 void full(bool on);
 void open(); // 끝낼지 묻는다
 void quit();
+void again(); // 끝내면서 받아 둔 새 버전으로 바꿔 다시 켠다
 void link(const string &url); // 웹 주소를 브라우저로 연다
 extern bool focused;
 /** 에임 감도를 바꿨을 때 커서를 붙잡는다 */
@@ -262,4 +263,5 @@ void scene(const char *name); // 마지막 장면의 박자
 void leave();         // 창이 닫힌다
 void behind();        // 창이 가려져 있는 동안
 extern bool ready;    // 첫 화면이 떴는지
+void updates(const std::wstring &folder); // 새 버전이 나오면 홈에서 창을 띄운다. folder = 프로그램이 있는 곳
 } // namespace App

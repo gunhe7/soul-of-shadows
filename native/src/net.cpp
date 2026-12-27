@@ -349,5 +349,5 @@ string errorText(const Fail &e) {
 /** 내 인터넷이 살아 있는지: 게임이 올라와 있는 곳에 닿는지 본다 */
 Later<bool> App::online() {
   if (!Net::names) co_return false;
-  try { const Web::Reply r = co_await Web::fetch(Net::names->http.starts_with("https") ? "https://gunhe7.github.io/soul-of-shadows/manifest.webmanifest" : Net::names->http + "/", {}, {}, 5000); co_return r.status == 200; } catch (const Fail &) { co_return false; }
+  try { const Web::Reply r = co_await Web::fetch(Net::names->http.starts_with("https") ? "https://gunhe7.github.io/soul-of-shadows/app.json" : Net::names->http + "/", {}, {}, 5000); co_return r.status == 200; } catch (const Fail &) { co_return false; }
 }

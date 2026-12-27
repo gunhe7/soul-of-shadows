@@ -7,8 +7,9 @@ $here = $PSScriptRoot; $root = Split-Path (Split-Path $here); $out = Join-Path $
 $utf = New-Object Text.UTF8Encoding($false)
 $version = [regex]::Match([IO.File]::ReadAllText((Join-Path $root 'native\src\care.cpp')), 'VERSION = "([\d.]+)"').Groups[1].Value
 if (!$version) { throw '버전을 읽지 못했습니다' }
-node (Join-Path $root 'tools\stamp.mjs') --check
-if ($LASTEXITCODE) { throw '먼저 node tools/stamp.mjs 를 돌리세요' }
+$news = @([IO.File]::ReadAllLines((Join-Path $here 'news.txt'), $utf) | Where-Object { $_.Trim() }) # 첫 줄은 버전, 그다음은 업데이트 창에 보일 바뀐 점 한 줄씩
+if ($news[0] -ne $version) { throw "tools\app\news.txt 의 첫 줄이 $version 이 아닙니다. 바뀐 점을 새로 적으세요" }
+$news = @($news | Select-Object -Skip 1)
 New-Item -ItemType Directory -Force $tmp, $made | Out-Null
 Add-Type -AssemblyName System.Drawing
 
@@ -54,10 +55,12 @@ $parts = @("/resource:$exe,app.exe", "/resource:$pak,game.pak", "/resource:$pape
 & $csc '/nologo' '/target:winexe' '/platform:x64' '/optimize+' '/codepage:65001' "/win32icon:$ico" "/win32manifest:$(Join-Path $here 'app.manifest')" '/r:System.Windows.Forms.dll' '/r:System.Drawing.dll' '/r:Microsoft.CSharp.dll' "/out:$setup" $parts $info (Join-Path $here 'setup.cs')
 if ($LASTEXITCODE) { throw '설치 파일을 만들지 못했습니다' }
 
-# 켜져 있는 게임이 보는 목록. 파일은 깃허브의 릴리스(v버전)에 올린다
+# 게임과 내려받기 화면(docs)이 보는 목록. 파일은 깃허브의 릴리스(v버전)에 올리고, 이 목록은 docs\app.json 에 넣어 공개한다
 $from = "https://github.com/gunhe7/soul-of-shadows/releases/download/v$version"
 $hash = { param($f) (Get-FileHash $f -Algorithm SHA256).Hash.ToLower() }
-$list = "{`n  `"version`": `"$version`",`n  `"files`": [`n    { `"name`": `"Soul of Shadows.exe`", `"url`": `"$from/SoulOfShadows.exe`", `"sha256`": `"$(& $hash $exe)`" },`n    { `"name`": `"game.pak`", `"url`": `"$from/game.pak`", `"sha256`": `"$(& $hash $pak)`" }`n  ]`n}`n"
+$file = { param($name, $f) "    { `"name`": `"$name`", `"url`": `"$from/$(Split-Path $f -Leaf)`", `"size`": $((Get-Item $f).Length), `"sha256`": `"$(& $hash $f)`" }" }
+$notes = ($news | ForEach-Object { '    "' + $_.Replace('\', '\\').Replace('"', '\"') + '"' }) -join ",`n"
+$list = "{`n  `"version`": `"$version`",`n  `"setup`": $((Get-Item $setup).Length),`n  `"notes`": [`n$notes`n  ],`n  `"files`": [`n$(& $file 'Soul of Shadows.exe' $exe),`n$(& $file 'game.pak' $pak)`n  ]`n}`n"
 [IO.File]::WriteAllText((Join-Path $out 'app.json'), $list, $utf)
 Remove-Item -Recurse -Force $tmp
 '{0}  {1:N1}MB  {2}' -f $setup, ((Get-Item $setup).Length / 1MB), (& $hash $setup)

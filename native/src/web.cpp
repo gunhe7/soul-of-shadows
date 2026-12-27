@@ -104,14 +104,18 @@ static string hashOf(const std::wstring &path) {
   fclose(f);
   return h.hex();
 }
-Later<bool> save(string url, std::wstring to, string sha256, std::wstring have) {
+Later<string> hash(std::wstring path) {
+  const Later<string> out;
+  if (!work([=](HINTERNET) { Jobs::fromAfar([out, h = hashOf(path)] { out.ok(h); }); })) out.ok("");
+  return out;
+}
+Later<bool> save(string url, std::wstring to, string sha256, std::shared_ptr<Flow> flow) {
   const Later<bool> out;
   const auto done = [out](bool ok) { Jobs::fromAfar([=] { out.ok(ok); }); };
   Url u;
-  if (!split(url, u) || !u.safe || !work([=](HINTERNET root) {
-    SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN); // 게임이 먼저다
-    if (hashOf(have) == sha256) return done(true);
-    const Handle c(WinHttpConnect(root, u.host.c_str(), u.port, 0)), r(c.h ? WinHttpOpenRequest(c.h, L"GET", u.path.c_str(), nullptr, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE) : nullptr);
+  if (!split(url, u) || !(u.safe || u.host == L"127.0.0.1") || !work([=](HINTERNET root) {
+    if (hashOf(to) == sha256) { WIN32_FILE_ATTRIBUTE_DATA a{}; GetFileAttributesExW(to.c_str(), GetFileExInfoStandard, &a), flow->got += a.nFileSizeLow; return done(true); }
+    const Handle c(WinHttpConnect(root, u.host.c_str(), u.port, 0)), r(c.h ? WinHttpOpenRequest(c.h, L"GET", u.path.c_str(), nullptr, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, u.safe ? WINHTTP_FLAG_SECURE : 0) : nullptr);
     DWORD status = 0, size = sizeof status;
     if (!r.h || !WinHttpSendRequest(r.h, WINHTTP_NO_ADDITIONAL_HEADERS, 0, nullptr, 0, 0, 0) || !WinHttpReceiveResponse(r.h, nullptr)) return done(false);
     WinHttpQueryHeaders(r.h, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_HEADER_NAME_BY_INDEX, &status, &size, WINHTTP_NO_HEADER_INDEX);
@@ -122,10 +126,11 @@ Later<bool> save(string url, std::wstring to, string sha256, std::wstring have) 
     bool good = true;
     for (size_t all = 0;;) {
       DWORD got = 0;
-      if (!WinHttpReadData(r.h, b.data(), (DWORD)b.size(), &got) || (all += got) > (size_t)1 << 30) { good = false; break; }
+      if (flow->stop || !WinHttpReadData(r.h, b.data(), (DWORD)b.size(), &got) || (all += got) > (size_t)1 << 30) { good = false; break; }
       if (!got) break;
       h.add(b.data(), got);
       if (fwrite(b.data(), 1, got, f) != got) { good = false; break; }
+      flow->got += got;
     }
     good = fclose(f) == 0 && good && h.hex() == sha256;
     if (!good) DeleteFileW(to.c_str());

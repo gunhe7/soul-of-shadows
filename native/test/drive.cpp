@@ -139,9 +139,10 @@ static void monkey(std::mt19937 &r) {
   const auto spot = [&](double &x, double &y) { if (can.empty() || roll(6) == 0) { x = roll((int)Ui::doc.w), y = roll((int)Ui::doc.h); return; } const Ui::Rect q = can[(size_t)roll((int)can.size())]->rect(); x = q.x + q.w * (0.1 + 0.8 * roll(100) / 100), y = q.y + q.h * (0.1 + 0.8 * roll(100) / 100); };
   double x, y;
   spot(x, y);
+  if (El *t = Ui::pick(x, y); t && t->up("button") && t->up("button")->words() == "끝내기") return; // 스스로 끄지 않게
   static const char *KEYS[] = {"KeyW", "KeyA", "KeyS", "KeyD", "KeyQ", "KeyR", "KeyE", "KeyF", "KeyM", "KeyB", "KeyG", "Digit1", "Digit2", "Digit3", "Digit4", "Digit5", "Space", "Tab", "Escape", "Enter", "ArrowUp", "ArrowLeft", "Backspace", "KeyP", "KeyT", "F1", "F2"};
   if (what < 70) { const int b = roll(12) ? 0 : 2; Ui::moved(x, y), Ui::pressed(b, x, y), Ui::released(b, x, y); }
-  else if (what < 80) { double X, Y; spot(X, Y), Ui::moved(x, y), Ui::pressed(0, x, y); for (int i = 1; i < 6; i++) Ui::moved(x + (X - x) * i / 5, y + (Y - y) * i / 5); Ui::released(0, X, Y); }
+  else if (what < 80) { double X, Y; spot(X, Y); if (El *t = Ui::pick(X, Y); t && t->up("button") && t->up("button")->words() == "끝내기") return; Ui::moved(x, y), Ui::pressed(0, x, y); for (int i = 1; i < 6; i++) Ui::moved(x + (X - x) * i / 5, y + (Y - y) * i / 5); Ui::released(0, X, Y); }
   else if (what < 94) { const string k = KEYS[(size_t)roll((int)std::size(KEYS))]; Ui::keyed(true, k, false, false, false, false); if (roll(4)) Ui::keyed(false, k, false, false, false, false); }
   else if (what < 97) Ui::moved(x, y), Ui::turned(roll(2) ? 100 : -100);
   else if (what < 98) Ui::typed(L"가a1");
@@ -184,6 +185,7 @@ static void step(double now) {
     else if (op == "text") { El *e = $(a); say("%s: %s\n", a.c_str(), e ? e->words().c_str() : "(없음)"); }
     else if (op == "pick") { double x = 0, y = 0; sscanf(a.c_str(), "%lf %lf", &x, &y); for (El *e = Ui::pick(x, y); e; e = e->parent) { string c; for (const string &q : e->cls) c += "." + q; say("%s%s%s < ", e->tag.c_str(), e->id.empty() ? "" : ("#" + e->id).c_str(), c.c_str()); } say("\n"); }
     else if (op == "check") check();
+    else if (op == "say") say("%s\n", a.c_str());
     else if (op == "leave") Install::quit();
     else if (op == "stat") { // 지금의 판
       const auto &m = App::match;
@@ -246,7 +248,7 @@ static const bool on = [] {
   Ui::proof = getenv("SOUL_LAYOUT") != nullptr;
   const char *f = getenv("SOUL_DRIVE"), *l = getenv("SOUL_DRIVE_LOG");
   if (!f) return false;
-  log_ = fopen(l ? l : "drive.log", "wb");
+  log_ = fopen(l ? l : "drive.log", getenv("SOUL_NEWS") ? "ab" : "wb"); // 다시 켜져도 이어서 적는다
   std::ifstream s(f);
   for (string t; std::getline(s, t);) { while (!t.empty() && (u8)t.back() <= 32) t.pop_back(); if (!t.empty() && t[0] != '#') todo.push_back(t); }
   SetUnhandledExceptionFilter(died), afterFrame = step;

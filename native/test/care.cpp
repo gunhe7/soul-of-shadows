@@ -14,8 +14,8 @@ static string list;
 static int asked = 0;
 namespace Web {
 static Later<Reply> fakeFetch(string) { const Later<Reply> r; r.ok({200, list}); return r; }
-static Later<bool> fakeSave(string url, std::wstring to, string hash, std::wstring) {
-  asked++;
+static Later<bool> fakeSave(string url, std::wstring to, string hash, std::shared_ptr<Flow> flow) {
+  asked++, flow->got += 10;
   const Later<bool> r;
   const string body = "새 파일 " + url;
   FILE *f = _wfopen(to.c_str(), L"wb");
@@ -38,7 +38,7 @@ static void is(bool ok, const char *what) { printf("  %s  %s\n", ok ? "맞음" :
 static void put(const std::wstring &p, const char *t) { if (FILE *f = _wfopen(p.c_str(), L"wb")) fputs(t, f), fclose(f); }
 static string text(const std::wstring &p) { const auto b = readFile(p); return {b.begin(), b.end()}; }
 static bool wait(const std::function<bool()> &f, int ms = 8000) { for (int t = 0; t < ms; t += 20) { Jobs::drain(); if (f()) return true; Sleep(20); } return false; }
-static string app(const char *version, const char *from, char mark) { const string h(64, mark); return string("{\"version\":\"") + version + "\",\"files\":[{\"name\":\"Soul of Shadows.exe\",\"url\":\"" + from + "v9/a.exe\",\"sha256\":\"" + h + "\"},{\"name\":\"game.pak\",\"url\":\"" + from + "v9/game.pak\",\"sha256\":\"" + h + "\"}]}"; }
+static string app(const char *version, string from, char mark, string pak = "") { const string h(64, mark); if (pak.empty()) pak = h; return string("{\"version\":\"") + version + "\",\"notes\":[\"하나\",\"둘\"],\"files\":[{\"name\":\"Soul of Shadows.exe\",\"url\":\"" + from + "v9/a.exe\",\"size\":7,\"sha256\":\"" + h + "\"},{\"name\":\"game.pak\",\"url\":\"" + from + "v9/game.pak\",\"size\":30,\"sha256\":\"" + pak + "\"}]}"; }
 
 int wmain(int n, wchar_t **a) {
   SetConsoleOutputCP(CP_UTF8), CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
@@ -52,19 +52,31 @@ int wmain(int n, wchar_t **a) {
   const std::wstring next = at + L"next\\", exe = at + Care::EXE;
   const auto fresh = [&] { CopyFileW(me, exe.c_str(), FALSE), put(at + L"game.pak", "옛 꾸러미"); };
   fresh();
-  bool done = false;
-  const auto look = [&](string l) { list = std::move(l), done = false, asked = 0, Care::look(at, [&] { done = true; }); wait([] { return false; }, 200); };
+  std::optional<Care::News> news;
+  const auto ask = [&](string l) { list = std::move(l), news.reset(); const auto r = Care::ask(at); wait([&] { return r.done(); }), news = *r.s->v; return news.has_value(); };
+  const auto take = [&](bool stop = false) { asked = 0; const auto flow = std::make_shared<Web::Flow>(); flow->stop = stop; const auto r = Care::take(at, *news, flow); wait([&] { return r.done(); }); return *r.s->v; };
+  const string from = Care::from;
 
-  look(app(Care::VERSION, Care::FROM, 'a')), is(!done && !asked, "같은 버전이면 받지 않는다");
-  look(app("1.9.9", Care::FROM, 'a')), is(!done && !asked, "낮은 버전이면 받지 않는다");
-  look("<html>404</html>"), is(!done && !asked, "목록이 이상하면 그대로 둔다");
-  look(app("9.0.0", "https://example.com/", 'a')), is(!done && !asked && !Care::exists(next), "우리 주소가 아니면 받지 않는다");
-  look(app("9.0.0", Care::FROM, 'f')), is(!done && !Care::exists(next), "해시가 틀리면 버린다");
+  is(!ask(app(Care::VERSION, from, 'a')), "같은 버전이면 알리지 않는다");
+  is(!ask(app("1.9.9", from, 'a')), "낮은 버전이면 알리지 않는다");
+  is(!ask("<html>404</html>"), "목록이 이상하면 알리지 않는다");
+  is(!ask(app("9.0.0", "https://example.com/", 'a')), "우리 주소가 아니면 알리지 않는다");
+  is(ask("{\"version\":\"9.0.0\",\"files\":[{\"name\":\"game.pak\",\"url\":\"" + from + "v9/game.pak\",\"sha256\":\"" + string(64, 'a') + "\"}]}") && news->notes.empty() && news->size == 0, "크기와 바뀐 점이 없는 목록도 읽는다");
+  is(ask(app("9.0.0", from, 'f')) && news->version == "9.0.0" && news->notes.size() == 2 && news->notes[1] == "둘" && news->size == 37 && news->files.size() == 2, "높은 버전이면 버전, 바뀐 점, 크기를 알린다");
+  is(!Care::exists(next), "묻기만 해서는 아무것도 받지 않는다");
+  is(!take() && !Care::exists(next + L"ready"), "해시가 틀리면 쓰지 않는다");
   is(!Care::swap(at, nullptr) && text(at + L"game.pak") == "옛 꾸러미", "받아 둔 것이 없으면 바꾸지 않는다");
-  look(app("10.0.0", Care::FROM, 'a')), is(done && asked == 2 && Care::exists(next + L"ready"), "높은 버전이면 받아 둔다");
+  is(ask(app("10.0.0", from, 'a')) && !take(true) && !Care::exists(next + L"ready"), "도중에 그만두면 쓰지 않는다");
+  is(ask(app("10.0.0", from, 'a', Web::sha256("옛 꾸러미"))) && news->files.size() == 1 && news->size == 7 && take() && asked == 1 && !Care::exists(next + L"game.pak"), "바뀐 파일만 받고, 받다 만 옛것은 치운다");
+  is(ask(app("10.0.0", from, 'a')) && take() && asked == 2 && Care::exists(next + L"ready"), "모두 받으면 바꿀 준비를 한다");
   DeleteFileW((next + L"ready").c_str()), is(!Care::swap(at, nullptr) && text(at + L"game.pak") == "옛 꾸러미", "받다가 꺼진 것은 쓰지 않는다");
   put(next + L"ready", "");
-  is(Care::swap(at, nullptr) && text(at + L"game.pak").starts_with("새 파일") && !Care::exists(at + L"next"), "다음에 켤 때 바꿔 끼운다");
+  { // 꾸러미를 다른 프로그램이 쥐고 있으면 하나도 바꾸지 않고, 놓아주면 다음에 바꾼다
+    const HANDLE h = CreateFileW((at + L"game.pak").c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+    is(!Care::swap(at, nullptr) && Care::exists(next + L"ready") && Care::exists(next + Care::EXE) && Care::exists(exe) && !Care::exists(at + L"old.exe"), "하나라도 못 바꾸면 모두 되돌린다");
+    CloseHandle(h);
+  }
+  is(Care::swap(at, nullptr) && text(at + L"game.pak").starts_with("새 파일") && !Care::exists(at + L"next"), "새 버전으로 바꿔 끼운다");
   is(wait([&] { return Care::exists(at + L"started.txt"); }), "바꾼 프로그램이 이어서 켜진다");
   is(wait([&] { Care::swap(at, nullptr); return !Care::exists(at + L"old.exe"); }), "옛 프로그램은 다음에 치운다");
 
@@ -90,15 +102,17 @@ int wmain(int n, wchar_t **a) {
   CloseHandle(p.hThread), CloseHandle(p.hProcess);
 
   // 실제로 받아 본다: 공개 주소의 작은 파일 하나
-  const string site = "https://gunhe7.github.io/soul-of-shadows/manifest.webmanifest";
+  const string site = "https://gunhe7.github.io/soul-of-shadows/app.json";
   string body, h;
   int got = -1;
   const Later<Web::Reply> r = Web::fetch(site);
   if (wait([&] { return r.done(); }, 9000) && !r.s->bad) body = r.s->v->body, h = Web::sha256(body);
   if (body.empty()) puts("  (인터넷이 없어 받기는 건너뜀)");
   else for (const string &want : {h, string(64, '0')}) {
-    const Later<bool> w = Web::save(site, at + L"받은 것", want, at + L"없는 파일");
-    wait([&] { return w.done(); }, 9000), got = w.done() && *w.s->v;
+    const auto flow = std::make_shared<Web::Flow>();
+    DeleteFileW((at + L"받은 것").c_str());
+    const Later<bool> w = Web::save(site, at + L"받은 것", want, flow);
+    wait([&] { return w.done(); }, 9000), got = w.done() && *w.s->v && flow->got == (int64_t)body.size();
     is(want == h ? got == 1 && text(at + L"받은 것") == body : got == 0 && !Care::exists(at + L"받은 것"), want == h ? "받은 파일의 해시가 맞는다" : "해시가 다르면 남기지 않는다");
   }
   Web::close();

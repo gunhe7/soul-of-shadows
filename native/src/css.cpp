@@ -665,7 +665,7 @@ void wear(El &e, const StyleP &was) {
 void dress(El &e, const Style &up, bool off);
 void pseudo(El &e, ElP &at, const char *name) {
   const StyleP s = compute(e, *e.now, name);
-  if (!s || s->f.noText || s->f.disp == Disp::none || e.f().disp == Disp::none) { if (at) at->paint(), at = nullptr, e.stir(); return; }
+  if (!s || s->f.noText || s->f.disp == Disp::none || e.f().disp == Disp::none) { if (at) at->paint(), std::erase(doc.stirred, at.get()), at = nullptr, e.stir(); return; }
   if (!at) at = std::make_shared<El>(string("::") + name), at->parent = &e, e.stir();
   if (at->kids.empty() ? !s->f.text.empty() : at->kids[0]->data != s->f.text) { at->paint(), at->kids.clear(); if (!s->f.text.empty()) { const ElP t = std::make_shared<El>("#text"); t->data = s->f.text, t->parent = at.get(), at->kids.push_back(t); } at->stir(); }
   const StyleP was = at->now;
@@ -701,7 +701,7 @@ void dress(El &e, const Style &up, bool off) {
     if (!k->isText()) { dress(*k, *e.now, off); continue; }
     k->base = k->now = e.now;
     const bool item = e.f().disp >= Disp::flex && e.f().disp <= Disp::inlineGrid && k->data.find_first_not_of(" \t\r\n") != string::npos;
-    if (!item) { k->anon = nullptr; continue; }
+    if (!item) { if (k->anon) std::erase(doc.stirred, k->anon.get()), k->anon = nullptr; continue; }
     if (!k->anon) k->anon = std::make_shared<El>("#anon");
     auto q = std::make_shared<Style>(inherit(*e.now));
     std::fill(q->f.bor, q->f.bor + 4, 0.f), q->f.disp = Disp::block, k->anon->parent = &e, k->anon->now = k->anon->base = q, k->now = q;

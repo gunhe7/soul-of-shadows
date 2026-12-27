@@ -985,7 +985,7 @@ void layout() {
   for (El *e : doc.stirred) {
     El *q = e;
     while (q->parent && !(!q->isText() && q->now && q->shown && floats(*q) && q->op)) q = q->parent;
-    if (std::find(tops.begin(), tops.end(), q) == tops.end()) tops.push_back(q);
+    if ((q->parent || q == doc.html.get()) && q->now && std::find(tops.begin(), tops.end(), q) == tops.end()) tops.push_back(q);
   }
   doc.stirred.clear();
   std::erase_if(tops, [&](El *q) { for (El *p = q->parent; p; p = p->parent) if (std::find(tops.begin(), tops.end(), p) != tops.end()) return true; return false; });

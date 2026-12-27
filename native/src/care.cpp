@@ -10,7 +10,7 @@
 
 namespace Care {
 using std::wstring;
-const char *VERSION = "2.1.1"; // 내보낼 때마다 올린다 (tools/app/build.ps1 이 여기서 읽는다)
+const char *VERSION = "2.1.2"; // 내보낼 때마다 올린다 (tools/app/build.ps1 이 여기서 읽는다)
 constexpr const wchar_t *TITLE = L"Soul of Shadows", *EXE = L"Soul of Shadows.exe", *PAK = L"game.pak", *KEY = L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\SoulOfShadows";
 static bool exists(const wstring &p) { return GetFileAttributesW(p.c_str()) != INVALID_FILE_ATTRIBUTES; }
 static vector<wstring> files(const wstring &dir, const wchar_t *what) {

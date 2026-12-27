@@ -208,6 +208,7 @@ static void step(double now) {
     else if (op == "ime") { std::wstring w(MultiByteToWideChar(CP_UTF8, 0, a.c_str(), -1, nullptr, 0), 0); MultiByteToWideChar(CP_UTF8, 0, a.c_str(), -1, w.data(), (int)w.size()), w.pop_back(), Ui::composed(w); } // 한글을 짓는 중
     else if (op == "dpi") _putenv_s("SOUL_DPI", a.c_str()); // 화면 배율을 흉내 낸다. 다음에 창의 크기를 바꿀 때부터
     else if (op == "warp" && App::match && App::match->sim) { for (int i = 0, n = (int)(atof(a.c_str()) * 30); i < n; i++) App::match->sim->step(1 / 30.0); App::match->sim->drain(); } // 시간을 건너뛴다
+    else if (op == "loose") { static ElP n; n = Ui::make("div", "row", "<b>가</b>"); if (a == "2") $("#home")->append(n), Ui::settle(), n->remove(); n->say("나"), n->style("width", "10px"); if (a == "3") n = nullptr; } // 화면에 없는 요소를 고친다: 1 붙인 적 없음, 2 떼어 냄, 3 고치고 바로 버림
     else if (op == "cap") App::gfx.cap = atoi(a.c_str());
     else if (op == "join" && App::match && App::match->sim) { // 상대 유닛이 가장 많이 모인 곳으로 간다. 죽지 않게 체력도 채운다
       Sim &q = *App::match->sim;

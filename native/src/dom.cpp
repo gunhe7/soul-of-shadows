@@ -18,7 +18,14 @@ void El::loosen() {
   for (const ElP &k : kids) if (k->anon) drop(*k->anon);
   for (El *q = this; q; q = q->parent) { drop(*q); if (q->anon) drop(*q->anon); if (!q->isText() && q->now && q->f().pos >= Pos::absolute) break; }
 }
-void El::stir() { loosen(); for (El *q : doc.stirred) if (q == this) return; doc.stirred.push_back(this); }
+void El::stir() {
+  loosen();
+  const El *root = this;
+  while (root->parent) root = root->parent;
+  if (root != doc.html.get()) return; // 화면에 붙지 않은 것은 놓을 자리가 없다. 붙일 때 그 부모가 자리를 다시 잡는다
+  for (El *q : doc.stirred) if (q == this) return;
+  doc.stirred.push_back(this);
+}
 void El::paint() { if (shown) stain(ink); }
 static void wake(El &e) { // 새로 들어오거나 나간 자식의 이름이 :has 에 걸리는지
   if (Rules::hasNames.empty()) return;

@@ -1,15 +1,15 @@
 {
-  "version": "2.2.0",
-  "setup": 129677824,
+  "version": "2.3.0",
+  "setup": 144322048,
   "notes": [
-    "경쟁전 화면과 배경을 새로 만들었습니다",
-    "플레이 카드와 난이도 카드의 그림을 새로 그렸습니다",
-    "캐릭터 선택창에 움직이는 3D 캐릭터가 나오고, 스킬 표시가 바뀌었습니다",
-    "대전 중 유닛 정보는 Tab 키를 누르는 동안에만 보입니다",
-    "설정 창과 메뉴의 모습을 새로 만들었습니다"
+    "캐릭터 다섯의 두건과 망토를 SHADOWS의 두꺼운 천과 금실 자수로 새로 만들었습니다",
+    "망토가 몸의 움직임에 따라 무겁게 흔들립니다",
+    "무기를 쥔 손을 자연스러운 모양으로 고쳤습니다",
+    "구슬 상점의 배경과 배치, 구슬 설명, 장착 칸을 새로 만들었습니다",
+    "캐릭터 프로필 그림을 새로 그렸습니다"
   ],
   "files": [
-    { "name": "Soul of Shadows.exe", "url": "https://github.com/gunhe7/soul-of-shadows/releases/download/v2.2.0/SoulOfShadows.exe", "size": 4972544, "sha256": "ca5cb2a506cd360fd421796f5210d10a2bce4c530d5267c557033872ba2807fb" },
-    { "name": "game.pak", "url": "https://github.com/gunhe7/soul-of-shadows/releases/download/v2.2.0/game.pak", "size": 122951843, "sha256": "dc9cc616f78adc63773636065f11b8fd3ae5388fa305f2295380c2bdadc1874d" }
+    { "name": "Soul of Shadows.exe", "url": "https://github.com/gunhe7/soul-of-shadows/releases/download/v2.3.0/SoulOfShadows.exe", "size": 4974592, "sha256": "a8480bf8926e920bc9cc2b734d59dd3dd59ab9212b3d41c36f537687cf54b7fe" },
+    { "name": "game.pak", "url": "https://github.com/gunhe7/soul-of-shadows/releases/download/v2.3.0/game.pak", "size": 137594174, "sha256": "4122a5ea496f0e5ad68da68e3cd2f47d8867aac00d7ea10b78ca9a2c380a73f1" }
   ]
 }

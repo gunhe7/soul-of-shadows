@@ -10,7 +10,8 @@ void put(vec3 p,vec3 n){ vL=p; vec4 g=uTurn*vec4(p,1.); vG=g.xyz; vW=mat3(uView)
 )"
 static const char WH_VS[] = WH_OUT R"(
 layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec2 aUv; layout(location=3) in vec3 aM;
-void main(){ vUv=aUv; vMat=aM; put(aP,aN); }
+uniform vec4 uHole[7],uHi[7];
+void main(){ vUv=aUv; vMat=aM; vec3 p=aP; int id=int(aM.y+.5); if(aM.x<.5&&id<7){ vec4 h=uHole[id]; float q=1.-max(h.z,min(uHi[id].a,1.)); vec2 d=normalize(p.xz-h.xy); p-=aN*.0115*q; p.xz-=d*.010*q; } put(p,aN); } // 빈 홈의 금테는 가늘어진다
 )";
 /** 구슬을 무는 발톱: 테에 달린 경첩에서 젖혀지고 솟는다. iA = 칸 가운데 xz, 방향, 젖힌 각 / iB = 길이, 칸 번호 */
 static const char WH_CLAW_VS[] = WH_OUT R"(
@@ -41,7 +42,7 @@ void main(){
     if(m==11){ float k=fract(vUv.x*132.); ao*=mix(.35,1.,sin(k*PI)); N=bump(N,vW,.008*sqrt(max(1.-pow(2.*k-1.,2.),0.)),1.); }
     vec3 f0=mix(vec3(.60,.32,.10),vec3(1.,.68,.32),clamp(n*1.7-.35,0.,1.)); c=metal(N,V,vW,f0,.15+.20*n2)*(.55+.6*ao)*ao*.74; c+=f0*sp*(.30+1.1*pow(1.-nv,2.));
     if(m==10) c+=(uGlow+.3)*uRing.z*.9;
-    if(id<7){ vec4 h=uHi[id]; c=mix(c,c*h.rgb*1.6,min(h.a,1.)*.5)+h.rgb*h.a*(.34+.9*pow(1.-nv,2.)); } }
+    if(id<7){ vec4 h=uHi[id]; c=mix(c,dot(c,vec3(.4,.5,.1))*vec3(.50,.40,.66),.88*(1.-max(uHole[id].z,min(h.a,1.)))); c=mix(c,c*h.rgb*1.6,min(h.a,1.)*.5)+h.rgb*h.a*(.34+.9*pow(1.-nv,2.)); } }
   else if(m==2){ // 룬이 도는 쇠 고리
     float k=vUv.x*84.; vec2 f=vec2(fract(k)-.5,vUv.y-.5); float h=hash12(vec2(floor(k),4.)), gd=h<.1?9.:glyph(vec2(f.x*1.25,-f.y*1.02),h), w=max(fwidth(k)*.55,.02), ru=1.-smoothstep(.050,.050+w,gd), hl=exp(-max(gd-.04,0.)*9.);
     float ed=min(vUv.y,1.-vUv.y); ao*=mix(.35,1.,smoothstep(0.,.22,ed)); vec3 f0=mix(vec3(.040,.032,.066),vec3(.105,.085,.160),n2); c=metal(bump(N,vW,-.006*ru+.0012*n2,1.),V,vW,f0,.34)*ao;
@@ -49,7 +50,7 @@ void main(){
     float br=.62+.26*sin(uTime*1.3+floor(k)*.9)+uRing.w; vec3 vi=vec3(.46,.20,1.30); c+=vi*(ru*1.25+hl*.16)*br+(uGlow*1.6+.5)*(ru*2.2+hl*.5)*(hd*1.7+tr)+sp*.12; }
   else if(m==3){ // 구슬이 앉는 그릇
     float k=vUv.y, pr=uHole[id].z; vec4 h=uHi[id]; float sh=mix(1.,.28,pr); vec3 alb=mix(vec3(.007,.005,.016),vec3(.030,.018,.066),n); N=normalize(N+(n2-.5)*.05);
-    c=alb*(.12+.9*max(dot(N,L),0.))*sh+hall(reflect(-V,N),.13+.10*n2)*(.032+.6*pow(1.-nv,4.))*sh*.8+vec3(.10,.045,.30)*pow(k,3.)*.42*mix(1.,.4,pr); c*=mix(.35,1.,smoothstep(1.04,.80,k)); c+=uCol[id].rgb*pr*exp(-(1.-k)*5.)*.8; c+=h.rgb*h.a*(.035+.62*pow(k,7.)); }
+    c=alb*(.12+.9*max(dot(N,L),0.))*sh+hall(reflect(-V,N),.13+.10*n2)*(.032+.6*pow(1.-nv,4.))*sh*.8+vec3(.10,.045,.30)*pow(k,3.)*.42*mix(1.,.4,pr); c*=mix(.35,1.,smoothstep(1.04,.80,k)); c+=uCol[id].rgb*pr*exp(-(1.-k)*5.)*.8; c+=h.rgb*h.a*(.018+.50*pow(k,11.)); }
   else if(m==4){ // 옆벽: 세로로 골을 판 쇠
     float k=fract(vUv.x*98.); N=bump(N,vW,.012*sin(k*PI),1.); c=metal(N,V,vW,vec3(.115,.080,.155),.34)*(.35+.65*sin(k*PI))*ao; }
   else if(m==12){ // 보유 구슬 받침의 윗면: 칠을 올린 흑단, 둘레의 금줄, 금으로 새긴 이름
@@ -64,7 +65,7 @@ void main(){
     float b=F(vUv*vec2(4.,1.)+7.); c=inlay(uSign,vec2(vUv.x*.775,.5+vUv.y*.5),vec3(.034,.018,.082)*(.5+.9*max(dot(N,L),0.))*(.7+.6*b)+hall(reflect(-V,N),.20)*.045,N,V,vec3(1,0,0),mat3(uView)*vec3(0.,-.697,.717),.07); }
   else if(m==15){ // 장착판의 윗면: 원판과 같은 흑요석, 보랏빛 결, 금실 상감
     for(int i=0;i<3;i++){ vec2 q=vL.xz-vec2(.42+float(i)*.53,0.); float d=length(q); if(d<.222) discard; ao*=mix(.30,1.,smoothstep(.240,.315,d)); ao*=1.-.55*uHole[i].z*smoothstep(.31,.12,length(q-vec2(.085,.055))); }
-    float fd=length(vL.xz-vec2(-1.50,.0)); ao*=mix(.35,1.,smoothstep(.27,.37,fd)); vec2 b=vec2(1.87,.335)-abs(vL.xz); float e=min(min(b.x,b.y),(b.x+b.y-.10)*.7071), px=fwidth(e)*1.1; ao*=mix(.45,1.,smoothstep(0.,.05,e));
+    float fd=length(vL.xz-vec2(-1.50,.0)); ao*=mix(.35,1.,smoothstep(.30,.40,fd)); vec2 b=vec2(1.87,.335)-abs(vL.xz); float e=min(min(b.x,b.y),(b.x+b.y-.10)*.7071), px=fwidth(e)*1.1; ao*=mix(.45,1.,smoothstep(0.,.05,e));
     float w1=F(vL.xz*2.6+3.), w=F(vL.xz*1.9+w1*2.2+1.7), ve=(1.-smoothstep(0.,.020,abs(w-.5)))*smoothstep(.35,.6,w1), tx=smoothstep(-1.16,-1.02,vL.x)*smoothstep(.18,.04,vL.x); vec3 alb=mix(vec3(.009,.006,.022),vec3(.052,.027,.122),smoothstep(.28,.72,w)); alb=mix(alb,vec3(.25,.17,.46),ve*.55*(1.-.6*tx)); alb*=1.-.35*tx; float ro=.10+.16*n2;
     float gd=1.-smoothstep(.0050,.0050+px,abs(e-.036)); gd=max(gd,1.-smoothstep(.0020,.0020+px,abs(e-.056))); float qx=fwidth(vL.x)*1.1; gd=max(gd,(1.-smoothstep(.0026,.0026+qx,abs(vL.x-.125)))*step(.09,e)*smoothstep(.045,.055,abs(vL.z)));
     { vec2 q=abs(vec2(vL.x-.125,vL.z)); float st=pow(q.x/.026,.62)+pow(q.y/.050,.62); gd=max(gd,1.-smoothstep(1.-px*14.,1.+px*14.,st)); }

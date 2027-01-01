@@ -209,8 +209,8 @@ inline void buildRow(Builder& b) {
   for (int i = 0; i < SLOTS; i++) socket(b, slotAt(i), i);
   // 얼굴의 고리: 보는 사람을 똑바로 향하게 세운다. 꼬아 엮은 고리와 구슬 고리 두 겹
   int s = b.m.nv;
-  { V2 p[] = {{.0005f, .004f}, {.12f, .004f}, {.285f, .004f}}; bowl(b, {0, 0, 0}, p, 3, W_STONE, 48, 9, 1); }
-  torus(b, {0, .008f, 0}, .292f, .024f, W_ROPE, 96, 12), torus(b, {0, .018f, 0}, .264f, .008f, W_GOLD, 80, 8);
+  { V2 p[] = {{.0005f, .004f}, {.12f, .004f}, {.318f, .004f}}; bowl(b, {0, 0, 0}, p, 3, W_STONE, 48, 9, 1); }
+  torus(b, {0, .008f, 0}, .324f, .024f, W_ROPE, 96, 12), torus(b, {0, .018f, 0}, .296f, .008f, W_GOLD, 80, 8);
   place(b, s, {-1.50f, .070f, .02f}, .52f);
   for (int i = 0; i < 2; i++) { // 홈 사이와 오른쪽 끝의 작은 보석
     V3 c = {SLOT_X + (i + .5f) * SLOT_STEP, .008f, .225f};
@@ -327,7 +327,7 @@ EXPORT(desk_bag) void bag(float open, float press, float glow, float hi) { bagOp
 EXPORT(desk_dim) void set_dim(int i, float v) { dimTo[i] = v; }
 
 struct Orb { int type = -1; float k = 0, y = 0, vy = 0; }; // k = 보이는 정도, y = 제자리에서 떠 있는 높이
-struct Claw { float ext = .3f, open = .3f, twist = 0; };
+struct Claw { float ext = 0, open = .3f, twist = 0; };
 struct Row { Orb orb[SLOTS]; Claw claw[SLOTS]; float hi[HOLES][4] = {}, to[HOLES][4] = {}; };
 static Row rows[ROWS];
 static int seatRow = -1, seatSlot = 0;
@@ -401,7 +401,7 @@ inline bool step(float dt) {
         if (o.y <= 0) o.y = 0, o.vy = o.vy < -.5f ? -o.vy * .22f : 0;
       }
       Claw& c = w.claw[n];
-      float ext = .30f, open = .34f, tw = 0, k = 9;
+      float ext = 0, open = .34f, tw = 0, k = 9; // 빈 홈의 발톱은 테 속에 숨는다
       if (r == seatRow && n == seatSlot) {
         if (seatT < .5f) ext = 1.12f, open = .95f, tw = -.42f * easeIO(span(.09f, .33f)), k = seatT < .09f ? 0 : 16;
         else if (seatT < .575f) ext = 1.12f, open = -.10f, tw = -.42f, k = 42;
@@ -469,7 +469,7 @@ inline void drawRow(int r, const Cam& cam, const M4& I) {
     putHoles(p, hole, w.hi, col), still(p);
     if (!seating) return;
     float go = span(.70f, .98f), from = slotAt(seatSlot).x - RING_R; // 기운이 홈에서 얼굴 쪽으로 흘러든다
-    if (go > 0 && go < 1) glUniform4f(p.u[U_Run], mixf(from, -1.24f, easeIO(go)), mixf(from, -1.24f, easeIO(go - .38f)), 0, 1);
+    if (go > 0 && go < 1) glUniform4f(p.u[U_Run], mixf(from, -1.21f, easeIO(go)), mixf(from, -1.21f, easeIO(go - .38f)), 0, 1);
     glUniform4f(p.u[U_Ring], 0, 0, span(.88f, .92f) * (1 - span(.92f, 1.24f)), 0), glUniform3f(p.u[U_Glow], seatGlow.x, seatGlow.y, seatGlow.z);
   };
   common(pMesh, cam, T), fx(pMesh), mRow.draw(1);
@@ -564,7 +564,7 @@ EXPORT(desk_places) float* places() {
   for (int i = 0; i < HAND; i++) spot(items[1].cam, {(i - 2.5f) * PITCH, ORB_Y, SOCK_Z}, ORB_R);
   for (int r = 0; r < ROWS; r++) {
     for (int n = 0; n < SLOTS; n++) spot(items[2 + r].cam, slotAt(n) + V3{0, ORB_Y, 0}, ORB_R);
-    spot(items[2 + r].cam, {-1.50f, .080f, .025f}, .268f);
+    spot(items[2 + r].cam, {-1.50f, .080f, .025f}, .300f);
   }
   const Cam& c = items[0].cam;
   float* o = q;

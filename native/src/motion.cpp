@@ -92,6 +92,17 @@ static Limb limb(V3 a, V3 b, double l1, double l2, V3 pole) {
   return {a + (n * x + q * h), b};
 }
 
+/** 손목이 편한 각도: 팔뚝과 쥔 것이 이루는 각 {아래, 위}, 유닛마다 오른손과 왼손 (js/motion.js 의 GRIP 과 같다) */
+struct Wrist { double lo, hi; };
+static constexpr Wrist SWORD = {0.5, 1.5}, WRIST[5][2] = {{SWORD, {0.8, 1.72}}, {SWORD, SWORD}, {SWORD, SWORD}, {{0.3, 1.15}, {0.3, 1.15}}, {SWORD, SWORD}};
+/** 쥔 것의 방향 d 를 손목이 꺾일 수 있는 데까지만 꺾는다. 팔뚝과 나란해질 때에는 팔꿈치가 접히는 쪽(pole 의 반대)으로 기울여 손이 뒤집히지 않게 한다 */
+static V3 ease(V3 fore, V3 d, V3 pole, Wrist w) {
+  const double c = dot(fore, d);
+  const V3 e = d - fore * c;
+  const double s = hypotv(e.x, e.y, e.z), a = atan2(s, c), b = a < w.lo ? w.lo - (w.lo - a) / 3 : a > w.hi ? w.hi + (a - w.hi) / 3 : a;
+  return fore * cos(b) + norm(e - orth(pole, fore) * max(0.0, 0.4 - s)) * sin(b);
+}
+
 /** 발 하나의 걸음. u 는 0 에서 짚고, hold 에서 떼고, 1 에서 다시 짚는다. S 는 짚은 발이 밀고 가는 거리. {앞뒤, 높이, 발끝 내리기} */
 static V3 tread(double u, const RunPose &G, double S) {
   const double D = G.hold;
@@ -210,7 +221,7 @@ void step(Body &m, const Step &o) {
     const double high = clampd((p[i + 1] - J[ua].y + 0.1) * 2.5);
     const V3 pole = ap(RC, s * (0.55 + 0.45 * high), -0.5 + 0.35 * high, -0.65 + 0.3 * high);
     const auto [el, wr] = limb(a, t, Lua, Lfa, pole);
-    const V3 d = norm(ap(RC, p[i + 3], p[i + 4], p[i + 5])), fore = norm(wr - el);
+    const V3 fore = norm(wr - el), want = norm(ap(RC, p[i + 3], p[i + 4], p[i + 5])), d = k == 2 ? want : ease(fore, want, pole, WRIST[k][n]);
     V3 y = orth(fore, d) * -1;
     if (abs(dot(fore, d)) > 0.96) y = orth(ap(RC, 0, 1, -0.3), d);
     M3 R = axes(cross(y, d), y, d);
@@ -251,36 +262,45 @@ void step(Body &m, const Step &o) {
   const M3 YW = RY(o.yaw);
   const auto world = [&](V3 q) { return ap(YW, q); };
   // 망토와 스카프: 매듭 다섯을 실로 이어 바람과 무게를 준다
-  const bool cloth = k != 2, soft = k == 1 || k == 4;
+  const bool cloth = k != 2, fly = k == 1 || k == 4;
   const V3 back = world({0, 0, -1}) - world({0, 0, 0});
   for (int n = 0; n < 2; n++) {
     Knot *ch = n ? m.b : m.a;
     const int b0 = n ? 22 : 18;
-    if (!cloth || (n && !soft)) { for (int i = 0; i < 4; i++) pos[b0 + i] = inC(J[b0 + i]), rot[b0 + i] = RC; continue; }
+    const bool soft = fly && n; // 망토는 무겁게 늘어지고, 두건에 달린 띠만 바람에 날린다
+    if (!cloth || (n && !fly)) { for (int i = 0; i < 4; i++) pos[b0 + i] = inC(J[b0 + i]), rot[b0 + i] = RC; continue; }
     const V3 a = world(inC(J[b0])), W = {o.x / o.s + a.x, a.y + o.y / o.s, o.z / o.s + a.z};
-    const double seg = !n && k == 4 ? 0.28 : n && k == 4 ? 0.2 : 0.25, floor = 0.06 + o.y / o.s;
+    const double seg = n && k == 4 ? 0.2 : 0.25, floor = 0.06 + o.y / o.s;
+    const V3 H = world(h);
+    const double seat = max(0.0, (H.x - a.x) * back.x + (H.z - a.z) * back.z + J[1].z - J[b0].z + 0.02), fall = max(0.1, a.y - H.y); // 숙인 몸의 엉덩이에 걸쳐 내려온다
     if (m.fresh || hypotv(W.x - ch[0].x, W.z - ch[0].z) > 1.6) for (int i = 0; i < 5; i++) { Knot &q = ch[i]; q.x = W.x + back.x * i * seg * (soft ? 0.7 : 0.3), q.y = W.y - i * seg * (soft ? 0.5 : 0.92), q.z = W.z + back.z * i * seg * (soft ? 0.7 : 0.3), q.px = q.x, q.py = q.y, q.pz = q.z; }
-    const double g = soft ? -2.6 : -8.5, dr = std::exp(-(soft ? 5.5 : 3.6) * dt), wind = soft ? 2.6 : 0.9, ph = b0 * 1.7 + m.t0;
+    const double g = soft ? -4.6 : -8.5, dr = std::exp(-(soft ? 5.5 : 3.6) * dt), wind = soft ? 2.6 : 0.9, ph = b0 * 1.7 + m.t0;
     ch[0].x = W.x, ch[0].y = W.y, ch[0].z = W.z;
     for (int i = 1; i < 5; i++) {
       Knot &q = ch[i];
       const double fast = min(1.0, (6.5 * dt) / (hypotv(q.x - q.px, q.y - q.py, q.z - q.pz) + 1e-9)) * dr, vx = (q.x - q.px) * fast, vy = (q.y - q.py) * fast, vz = (q.z - q.pz) * fast; // 너무 빨리 날지 않게
       q.px = q.x, q.py = q.y, q.pz = q.z;
       const double wa = sin(T * 3.1 - i * 1.35 + ph) * wind, wb = cos(T * 2.3 - i * 1.1 + ph) * wind;
-      q.x += vx + (back.x * wind * 0.95 + wa * 0.7 * cy + o.gust.x) * dt * dt * 4, q.y += vy + (g + wb * (soft ? 1.7 : 0.4) + (soft ? 1.4 : 0) + o.gust.y) * dt * dt * 4, q.z += vz + (back.z * wind * 0.95 - wa * 0.7 * sy + o.gust.z) * dt * dt * 4;
+      q.x += vx + (back.x * wind * 0.95 + wa * (soft ? 1.5 : 0.7) * cy + o.gust.x) * dt * dt * 4, q.y += vy + (g + wb * (soft ? 1.7 : 0.4) + (soft ? 1.4 : 0) + o.gust.y) * dt * dt * 4, q.z += vz + (back.z * wind * 0.95 - wa * (soft ? 1.5 : 0.7) * sy + o.gust.z) * dt * dt * 4;
     }
     for (int it = 0; it < 4; it++) for (int i = 1; i < 5; i++) {
       Knot &u = ch[i - 1], &q = ch[i];
       const double dx = q.x - u.x, dy = q.y - u.y, dz = q.z - u.z, l0 = hypotv(dx, dy, dz), l = l0 ? l0 : 1e-4, c = (l - seg) / l, ka = i == 1 ? 0 : 0.5;
       u.x += dx * c * ka, u.y += dy * c * ka, u.z += dz * c * ka, q.x -= dx * c * (1 - ka), q.y -= dy * c * (1 - ka), q.z -= dz * c * (1 - ka);
       // 몸 앞으로 넘어오지 않게, 땅에 닿지 않게
-      const double bx = q.x - W.x, bz = q.z - W.z, b = bx * back.x + bz * back.z, need = 0.03 * i + (soft ? 0.02 : 0);
+      const double bx = q.x - W.x, bz = q.z - W.z, b = bx * back.x + bz * back.z, need = max(0.03 * i + (soft ? 0.02 : 0), seat * clampd((W.y - q.y) / fall));
       if (b < need) q.x += back.x * (need - b), q.z += back.z * (need - b);
-      q.y = min(q.y, u.y + (soft ? 0.35 : -0.35) * seg); // 망토가 어깨 위로 뒤집히지 않게
+      q.y = min(q.y, u.y + (soft ? 0.08 - 0.14 * i : -0.35) * seg); // 망토가 어깨 위로 뒤집히지 않게
       if (q.y < floor) q.y = floor;
     }
-    const V3 fwd = back * -1;
-    for (int i = 0; i < 4; i++) { const Knot &u = ch[i], &q = ch[i + 1]; pos[b0 + i] = {u.x - o.x / o.s, u.y - o.y / o.s, u.z - o.z / o.s}, rot[b0 + i] = down({u.x, u.y, u.z}, {q.x, q.y, q.z}, fwd), free[b0 + i] = true; }
+    // 위쪽은 가슴이 튼 만큼 함께 돌고, 아래로 갈수록 몸이 가는 쪽을 본다
+    const V3 cw = world({RC[2], 0, RC[8]});
+    for (int i = 0; i < 4; i++) {
+      const Knot &u = ch[i], &q = ch[i + 1];
+      const double t = 0.95 - 0.28 * i, tw = soft ? sin(T * 2.7 - i * 1.15 + ph) * 0.3 * i : 0; // 띠는 물결치며 비틀린다
+      const V3 fwd = cw * t - back * (1 - t) + V3{back.z * tw, 0, -back.x * tw};
+      pos[b0 + i] = {u.x - o.x / o.s, u.y - o.y / o.s, u.z - o.z / o.s}, rot[b0 + i] = down({u.x, u.y, u.z}, {q.x, q.y, q.z}, fwd), free[b0 + i] = true;
+    }
   }
   m.fresh = false, m.posed = true;
   // 뼈 행렬 = 돌리기 x (서 있던 자리를 원점으로)

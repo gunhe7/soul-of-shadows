@@ -1,0 +1,41 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>상점 카드 굽기</title>
+<!-- 구슬 상점의 설명 카드(assets/ui/orb-<구슬>.webp, 고른 것이 없을 때는 orb-none.webp)를 굽는다.
+     도감의 카드를 그리는 대장간(js/forge.js)에 글이 없는 카드를 넘겨 금테와 구슬만 찍고, 글은 게임이 그 위에 얹는다 (css/style.css 의 .oc).
+     PUT 을 받는 작은 서버로 이 폴더를 열면 window.bake('/w/orbcards/') 가 한 장씩 보낸다 -->
+<style>
+  body { margin: 0; background: #1a1030; }
+  /* 자리는 .oc 의 것과 같다: 카드 252 x 324, 둘레 14 */
+  #card { position: absolute; left: 40px; top: 40px; width: 252px; height: 324px; } #card > * { position: absolute; }
+  .cc-name { left: 36px; top: 17px; width: 180px; height: 31px; } .cc-art { left: 17px; top: 54px; width: 218px; height: 126px; }
+  .cc-type { left: 74px; top: 167px; width: 104px; height: 21px; } .cc-desc { left: 17px; top: 196px; width: 218px; height: 111px; }
+  #show { position: absolute; left: 340px; top: 10px; } #show canvas { width: 224px; margin: 4px; }
+</style>
+<div id="card"><div class="cc-name"></div><div class="cc-art"></div><div class="cc-type"></div><div class="cc-desc"></div></div><div id="show"></div>
+<script src="../../js/util.js"></script><script src="../../js/map.js"></script><script src="../../js/orbart.js"></script><script src="../../js/sim.js"></script><script src="../../js/fate.js"></script><script src="../../js/fatetex.js"></script>
+<script src="../../js/glbridge.js"></script><script src="../../js/forgewasm.js"></script><script src="../../js/forge.js"></script>
+<script>
+Object.defineProperty(window, 'devicePixelRatio', { value: 2 }); // 1u 에 2px
+ORB_ART['unit:none'] = { tint: [0.1, 0.045, 0.26], hot: [0.42, 0.34, 0.7] }; // 고른 것이 없을 때: 구슬 없이 어두운 보랏빛
+const PAD = 14, CUT = 26 - PAD; // 대장간은 둘레를 26 두고 찍는다
+window.bake = async (to, list = [...ORB_ORDER, 'none']) => {
+  await Forge.load();
+  const card = document.querySelector('#card'), show = document.querySelector('#show'), said = [];
+  for (const id of list) {
+    const c = await Forge.api.face(card, id === 'none' ? 'unit:none' : id), o = Object.assign(document.createElement('canvas'), { width: (252 + PAD * 2) * 2, height: (324 + PAD * 2) * 2 });
+    const g = o.getContext('2d');
+    g.drawImage(c, -CUT * 2, -CUT * 2), g.scale(2, 2), g.translate(PAD, PAD), (g.globalCompositeOperation = 'source-atop');
+    for (const [x, y, w, h, e, a] of [[36, 17, 180, 31, 11, 0.5], [74, 167, 104, 21, 9, 0.42]]) { // 글이 얹힐 이름표는 가운데를 어둡게 한다
+      const t = g.createLinearGradient(x, 0, x + w, 0);
+      for (const [q, k] of [[0, 0], [0.22, 1], [0.78, 1], [1, 0]]) t.addColorStop(q, `rgba(6,2,18,${a * k})`);
+      (g.fillStyle = t), g.beginPath(), g.moveTo(x + 4, y + h / 2), g.lineTo(x + e, y + 4), g.lineTo(x + w - e, y + 4), g.lineTo(x + w - 4, y + h / 2), g.lineTo(x + w - e, y + h - 4), g.lineTo(x + e, y + h - 4), g.fill();
+    }
+    show.append(o);
+    if (!to) continue;
+    const b = await new Promise((ok) => o.toBlob(ok, 'image/webp', .9));
+    await fetch(`${to}orb-${id}.webp`, { method: 'PUT', body: b }), said.push(`${id} ${Math.round(b.size / 1024)}KB`);
+  }
+  return said.join(', ');
+};
+</script>

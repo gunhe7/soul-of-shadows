@@ -280,12 +280,21 @@ const Desk = (() => {
     }
     at.bits = at.bits.filter((p) => p.life < p.ttl);
   }
-  /** 입구에서 위로 뻗는 빛기둥 */
+  /** 입구에서 위로 뻗는 빛기둥. 옆과 밑동이 부드럽게 스러지는 모습을 한 장 만들어 두고 진하기만 바꾼다 */
+  const shaft = { o: null, w: 0, h: 0 };
   function beam({ g, b, mouth: [px, py] }, a, h) {
     if (a <= 0.01) return;
-    const w = b.w * 0.17, s = g.createLinearGradient(0, py + b.h * 0.05, 0, py - h);
-    s.addColorStop(0, `rgba(255,206,120,${0.36 * a})`), s.addColorStop(0.35, `rgba(214,130,255,${0.22 * a})`), s.addColorStop(1, 'rgba(140,80,255,0)');
-    g.save(), (g.filter = 'blur(7px)'), (g.fillStyle = s), g.beginPath(), g.moveTo(px - w, py + b.h * 0.05), g.lineTo(px - w * 2.3, py - h), g.lineTo(px + w * 2.3, py - h), g.lineTo(px + w, py + b.h * 0.05), g.fill(), g.restore();
+    const w = b.w * 0.17, W = w * 6, H = h + b.h * 0.08, mix = (p, q, k) => p + (q - p) * k;
+    if (!shaft.o || Math.abs(shaft.w - w) > 0.5 || Math.abs(shaft.h - h) > 0.5) {
+      const X = Math.ceil(W), Y = Math.ceil(H), o = Object.assign(document.createElement('canvas'), { width: X, height: Y }), d = o.getContext('2d'), m = d.createImageData(X, Y);
+      for (let y = 0; y < Y; y++) {
+        const v = 1 - (y + 0.5) / Y, wide = (0.8 + 1.3 * v) / 3, lo = clamp(v / 0.35), hi = clamp((v - 0.35) / 0.65), s = (v < 0.35 ? mix(0.46, 0.28, lo) : mix(0.28, 0, hi)) * ease(clamp(v / 0.24));
+        const c = [mix(mix(255, 214, lo), 140, hi), mix(mix(206, 130, lo), 80, hi), mix(mix(120, 255, lo), 255, hi)];
+        for (let x = 0; x < X; x++) { const u = ((x + 0.5) / X) * 2 - 1; m.data.set([...c, 255 * s * Math.exp((-1.9 * u * u) / (wide * wide)) * (1 - u * u)], (y * X + x) * 4); }
+      }
+      d.putImageData(m, 0, 0), Object.assign(shaft, { o, w, h });
+    }
+    g.save(), (g.globalAlpha = clamp(a)), g.drawImage(shaft.o, px - W / 2, py - h, W, H), g.restore();
   }
   /** 구슬 뒤에서 도는 빛살. 부드러운 부채 무늬를 한 번 그려 두고 두 겹을 반대로 돌린다 */
   function fan(c) {

@@ -34,11 +34,13 @@ void main(){
   { vec3 a=cross(dy,N), b=cross(N,dx), T=a*ux.x+b*uy.x, B=-(a*ux.y+b*uy.y); float k=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-20)); N=normalize(T*k*n.x+B*k*n.y+N*sqrt(max(1.-dot(n,n),.05))); } // 텍스처의 결을 따라 법선을 기울인다
   int m=vM; bool red=vA.r>vA.b, cloth=m==0||m==1||m==11, glows=m==5||m==6||m==9;
   // 게임의 푸른 빛 아래에서도 시안의 보랏빛과 금빛으로 보이게 색을 맞춘다
-  vec3 c0=C.rgb; if(m==2) c0=mix(pow(c0,vec3(.68))*vec3(1.16,1.05,.86),vec3(1.,.64,.27)*(.16+1.25*pow(dot(c0,vec3(.30,.55,.15)),.62)),.72); else { float y=dot(c0,vec3(.30,.55,.15)); bool t=m==0||m==1||m==11; c0=mix(vec3(y),c0,.80)*(t?vec3(1.42,1.20,.80):vec3(1.06,.98,.84)); }
-  if(red){ if(m==2) c0*=vec3(1.05,.92,.88); else { float k=cloth?1.:m==7?.75:.45; c0=mix(c0,c0.bgr*vec3(.80,.50,.52),k); } } // 적
-  c0=mix(c0,c0*vec3(1.22,1.02,.80),real*(cloth?.6:.3));
+  float au=m==2?1.:cloth?smoothstep(.015,.075,C.r-C.b):0.; // 금테와, 천에 수놓은 금실
+  vec3 c0=C.rgb, gd=mix(pow(c0,vec3(.68))*vec3(1.16,1.05,.86),vec3(1.,.64,.27)*(.16+1.25*pow(dot(c0,vec3(.30,.55,.15)),.62)),.72); { float y=dot(c0,vec3(.30,.55,.15)); c0=mix(vec3(y),c0,.80)*(cloth?mix(vec3(1.80,1.78,1.36),vec3(.98,.96,.80),smoothstep(.05,.16,y)):vec3(1.06,.98,.84)); }
+  if(red){ gd*=vec3(1.05,.92,.88); c0=mix(c0,c0.bgr*vec3(.80,.50,.52),cloth?1.:m==7?.75:.45); } // 적
+  c0=mix(c0,gd,au);
+  c0=mix(c0,c0*vec3(1.22,1.02,.80),real*.3);
   vec3 E=C.rgb; if(red){ float w=smoothstep(.25,1.,min(E.r,E.g)); E=vec3(E.b*1.15,mix(E.g*.24,E.g,w),mix(E.r*.35,E.r,w)); } E=mix(E,E*vec3(1.5,1.05,.5),real*.15);
-  float nv=max(dot(N,V),0.), e=C.a; Surf s; s.alb=c0*(1.-.75*e)*vE.y; s.rough=clamp(m==2?M.g*.74:M.g,.06,1.); s.metal=M.b; s.ao=M.r*vE.y; s.wrap=cloth?.24:m==7?.12:0.; s.spec=cloth?.55:1.;
+  float nv=max(dot(N,V),0.), e=C.a; Surf s; s.alb=c0*(1.-.75*e)*vE.y; s.rough=clamp(m==2?M.g*.74:M.g,.06,1.); s.metal=M.b; s.ao=M.r*vE.y; s.wrap=cloth?.24*(1.-au):m==7?.12:0.; s.spec=cloth?mix(.55,1.,au):1.;
   vec3 ex=E*e*(glows?1.18+.35*pow(1.-nv,3.):.85)*(1.+(glows?.9:1.3)*max(vC.y,0.));
   if(m==9){ float q=grain3(vL*21.+vec3(0.,uTime*.5,uTime*.3)); ex*=.72+.62*smoothstep(.35,.85,q); ex+=E*pow(1.-nv,3.)*.6; } // 별을 담은 구슬
   if(cloth&&e>.02) ex*=.78+.30*sin(uTime*1.5-vL.y*7.+vA.w*20.);
@@ -53,7 +55,7 @@ void main(){
   float rim=pow(1.-nv,2.8)*smoothstep(-.25,.8,dot(N,normalize(vec3(-.45,.55,-.7)))), rim2=pow(1.-nv,3.4)*smoothstep(-.1,.9,dot(N,normalize(vec3(.8,.15,-.5))));
   if(m!=4) c+=(red?vec3(1.05,.42,.46):vec3(.60,.50,1.25))*rim*(cloth?.50:.80)*mix(.35,1.,s.ao)+(red?vec3(.9,.25,.2):vec3(.28,.34,1.1))*rim2*.28*s.ao;
   c=mix(c,(red?vec3(.16,.022,.05):vec3(.060,.030,.17)),smoothstep(.40,.0,(vP.y-vC.z))*.34); // 발치의 어스름
-  if(m!=4) c+=vec3(1.,.70,.28)*pow(1.-nv,1.8)*real*.42;
+  if(m!=4) c+=vec3(1.,.70,.28)*pow(1.-nv,cloth?3.2:1.8)*real*.42;
   vec3 hot=red?vec3(1.7,.85,.55):vec3(.75,1.15,1.8); c+=(vec3(1.)+hot)*vB.x*.9*(.35+.65*pow(1.-nv,1.2));
   if(dz>0.){ float dn=grain3(vL*vec3(9.,7.,9.)+vA.w*31.)*.75+vL.y*.12, ed=1.-smoothstep(.0,.085,dn-dz*1.1); c+=mix(vec3(1.6,.35,.06),hot*2.,.55)*ed*2.4; }
   o=vec4(clamp(c,0.,40.),1.); if(!(c.r+c.g+c.b<1e5)) o=vec4(0.,0.,0.,1.);

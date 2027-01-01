@@ -33,7 +33,7 @@ const Motion = (() => {
     guard: pose(null, { h: [0, -0.07, 0], hr: [-0.28, 0.04, 0], c: [-0.12, 0.1, 0.03], n: [0.34, 0.05], R: [-0.6, 0.92, 0.12], Rd: [-0.22, -0.82, 0.5], L: [0.36, 1.03, 0.42], Ld: [-0.95, 0, 0.28], up: [0.06, 1, 0.1], fR: [-0.27, 0, -0.16, 0, -0.75], fL: [0.23, 0, 0.17, 0, 0.12] }),
     blade: pose(null, { h: [0, -0.2, 0], hr: [-0.42, 0.16, 0], c: [-0.12, 0.26, 0.04], n: [0.5, -0.12], R: [-0.4, 0.98, 0.34], Rd: [0.42, -0.42, 0.8], L: [0.45, 1.12, -0.02], Ld: [0.62, -0.3, -0.72], fR: [-0.3, 0, -0.2, 0, -0.8], fL: [0.22, 0, 0.32, 0, 0.18] }),
     mage: pose(null, { h: [0, 0.02, 0], hr: [0, 0, 0], c: [0.04, 0.02, 0], n: [0, 0.02], R: [-0.4, 1.2, 0.24], Rd: [0.02, 1, 0.04], L: [0.42, 1.27, 0.28], Ld: [0.86, 0.1, -0.5], up: [0, 0.2, 0.02], fR: [-0.1, 0, 0, 0, -0.2], fL: [0.1, 0, 0.05, 0, 0.2] }),
-    star: pose(null, { h: [0, -0.13, 0], hr: [0.35, 0.05, 0], c: [0.18, 0.08, 0], n: [-0.42, 0], R: [-0.27, 1.38, 0.46], Rd: [-0.2, 0.62, 0.76], Rr: 0.2, L: [0.5, 1.08, 0.02], Ld: [0.5, 0.2, 0.8], fR: [-0.22, 0, 0.24, 0, -0.15], fL: [0.28, 0, -0.22, 0, 0.85] }),
+    star: pose(null, { h: [0, -0.13, 0], hr: [0.35, 0.05, 0], c: [0.18, 0.08, 0], n: [-0.42, 0], R: [-0.27, 1.38, 0.46], Rd: [-0.2, 0.62, 0.76], L: [0.5, 1.08, 0.02], Ld: [0.5, 0.2, 0.8], fR: [-0.22, 0, 0.24, 0, -0.15], fL: [0.28, 0, -0.22, 0, 0.85] }),
     rogue: pose(null, { h: [0, -0.24, -0.04], hr: [0.2, 0.42, 0], c: [0.1, 0.34, 0.02], n: [-0.2, -0.5], R: [-0.45, 0.93, 0.14], Rd: [-0.15, -0.35, 0.92], L: [0.33, 0.86, 0.36], Ld: [0.5, 0.1, 0.8], fR: [-0.24, 0, 0.22, 0, -0.35], fL: [0.22, 0.02, -0.26, 0.45, 0.35] }),
   };
   /** 보내 주신 그림의 자세: 홈 화면과 카드에서 쓴다 */
@@ -41,7 +41,7 @@ const Motion = (() => {
     guard: pose(IDLE.guard, { hr: [-0.12, 0.02, 0], n: [0.18, 0.06], R: [-0.66, 0.86, 0.1], Rd: [-0.2, -0.95, 0.24], L: [0.42, 0.98, 0.42], fL: [0.29, 0, 0.12, 0, 0.35] }),
     blade: pose(IDLE.blade, { h: [0, -0.24, 0], R: [-0.36, 0.95, 0.34], Rd: [0.78, -0.4, 0.5], L: [0.5, 1.06, 0.1], Ld: [0.86, -0.42, -0.2], fR: [-0.4, 0, 0.0, 0, -0.75], fL: [0.38, 0, 0.12, 0, 0.6] }),
     mage: IDLE.mage,
-    star: pose(IDLE.star, { hr: [0.12, 0.04, 0], c: [0.12, 0.06, 0], n: [-0.2, 0.02], R: [-0.46, 1.44, 0.34], Rd: [-0.3, 0.92, 0.2], Rr: 1.35, L: [0.52, 1.1, 0.16], fR: [-0.33, 0, 0.16, 0, -0.4], fL: [0.36, 0, -0.06, 0, 0.7] }),
+    star: pose(IDLE.star, { hr: [0.12, 0.04, 0], c: [0.12, 0.06, 0], n: [-0.2, 0.02], R: [-0.52, 1.52, -0.24], Rd: [0.11, 0.33, -0.03], L: [0.52, 1.1, 0.16], fR: [-0.33, 0, 0.16, 0, -0.4], fL: [0.36, 0, -0.06, 0, 0.7] }),
     rogue: pose(IDLE.rogue, { h: [0, -0.4, -0.04], hr: [0.1, 0.6, 0.0], c: [0.05, 0.42, -0.06], n: [-0.1, -0.72], R: [-0.52, 0.98, 0.02], Rd: [-0.25, -0.5, 0.75], L: [0.2, 0.78, 0.48], Ld: [0.6, 0.1, 0.7], fR: [-0.3, 0, 0.2, 0, -0.45], fL: [0.32, 0.05, -0.1, 0.6, 0.75] }),
   };
   /**
@@ -53,7 +53,7 @@ const Motion = (() => {
     guard: { p: pose(IDLE.guard, { h: [0, -0.1, 0], hr: [0, 0.2, 0], c: [0, 0.2, 0], n: [0, -0.26], R: [-0.58, 0.96, -0.1], Rd: [-0.34, -0.34, -0.88], L: [0.34, 1.08, 0.38] }), cyc: 0.66, hold: 0.42, reach: 0.84, lift: 0.2, kick: 0.14, wide: 0.72, bob: 0.042, roll: 0.07, sway: 0.15, swing: 0.1 },
     blade: { p: pose(IDLE.blade, { h: [0, -0.1, 0], hr: [0, 0.34, 0], c: [0, 0.34, 0], n: [0, -0.5], R: [-0.44, 1.0, -0.18], Rd: [-0.36, 0.0, -0.93], L: [0.44, 1.0, -0.18], Ld: [0.36, 0.0, -0.93] }), cyc: 0.57, hold: 0.38, reach: 0.9, lift: 0.3, kick: 0.2, wide: 0.5, bob: 0.036, roll: 0.05, sway: 0.24, swing: 0.11 },
     mage: { p: pose(IDLE.mage, { h: [0, -0.03, 0], hr: [0, 0.14, 0], c: [0, 0.12, 0], n: [0, -0.2], R: [-0.42, 1.2, 0.2], Rd: [-0.1, 0.95, -0.24], L: [0.42, 1.26, 0.1] }), cyc: 0.72, hold: 0.5, reach: 0.72, lift: 0.13, kick: 0.08, wide: 0.7, bob: 0.024, roll: 0.045, sway: 0.13, swing: 0.07 },
-    star: { p: pose(IDLE.star, { h: [0, -0.09, 0], hr: [0, 0.26, 0], c: [0, 0.22, 0], n: [0, -0.34], R: [-0.38, 1.04, 0.1], Rd: [-0.24, -0.1, 0.96], Rr: 0, L: [0.36, 1.08, 0.12], Ld: [0.4, 0.2, 0.8] }), cyc: 0.58, hold: 0.38, reach: 0.88, lift: 0.3, kick: 0.19, wide: 0.5, bob: 0.042, roll: 0.055, sway: 0.25, swing: 0.24 },
+    star: { p: pose(IDLE.star, { h: [0, -0.09, 0], hr: [0, 0.26, 0], c: [0, 0.22, 0], n: [0, -0.34], R: [-0.38, 1.04, 0.1], Rd: [-0.24, -0.1, 0.96], L: [0.36, 1.08, 0.12], Ld: [0.4, 0.2, 0.8] }), cyc: 0.58, hold: 0.38, reach: 0.88, lift: 0.3, kick: 0.19, wide: 0.5, bob: 0.042, roll: 0.055, sway: 0.25, swing: 0.24 },
     rogue: { p: pose(IDLE.rogue, { h: [0, -0.13, 0], hr: [0, 0.46, 0], c: [0, 0.4, 0], n: [0, -0.68], R: [-0.42, 0.94, -0.24], Rd: [-0.3, 0.05, -0.95], L: [0.42, 0.94, -0.24], Ld: [0.42, 0.05, -0.88] }), cyc: 0.53, hold: 0.37, reach: 0.9, lift: 0.27, kick: 0.19, wide: 0.46, bob: 0.03, roll: 0.045, sway: 0.2, swing: 0.1 },
   };
 
@@ -214,7 +214,9 @@ const Motion = (() => {
   (ACT.blade.r = ACT.blade.c), (ACT.star.q = ACT.star.a), (ACT.rogue.q = ACT.rogue.r = ACT.rogue.c);
   /** 귀환: 한 무릎을 꿇고 힘을 모은다 */
   const KNEEL = { h: [0, -0.42, 0], hr: [0, 0.16, 0], c: [0, 0.3, 0], n: [0, 0.2], fR: [-0.18, 0.03, -0.26, 0.9, -0.2], fL: [0.2, 0, 0.26, 0, 0.1] };
-  const HERO = HERO_IDS.map((id) => ({ id, idle: IDLE[id], show: SHOW[id], run: RUN[id], act: Object.fromEntries(Object.entries(ACT[id]).map(([k, l]) => [k, l.map(([t, o]) => [t, pose(IDLE[id], o)])])), kneel: pose(IDLE[id], KNEEL), limp: pose(IDLE[id], { h: [0, -0.5, 0], hr: [0, 0.7, 0.2], c: [0, 0.7, 0.2], n: [0, 0.7], R: [-0.4, 0.75, 0.2], L: [0.4, 0.75, 0.2] }) }));
+  // 손목이 편한 각도: 팔뚝과 쥔 것이 이루는 각. [아래, 위] 를 벗어난 만큼은 셋 가운데 하나만 따른다
+  const SWORD = [0.5, 1.5], GRIP = { guard: [SWORD, [0.8, 1.72]], blade: [SWORD, SWORD], star: [[0.3, 1.15], [0.3, 1.15]], rogue: [SWORD, SWORD] };
+  const HERO = HERO_IDS.map((id) => ({ id, grip: GRIP[id], idle: IDLE[id], show: SHOW[id], run: RUN[id], act: Object.fromEntries(Object.entries(ACT[id]).map(([k, l]) => [k, l.map(([t, o]) => [t, pose(IDLE[id], o)])])), kneel: pose(IDLE[id], KNEEL), limp: pose(IDLE[id], { h: [0, -0.5, 0], hr: [0, 0.7, 0.2], c: [0, 0.7, 0.2], n: [0, 0.7], R: [-0.4, 0.75, 0.2], L: [0.4, 0.75, 0.2] }) }));
 
   // ------------------------------------------------ 뼈대
   const DATA = HERO_IDS.map((id) => HERO_DATA[id].bones), LEN = DATA.map((J) => { const d = (a, b) => hypot(J[a][0] - J[b][0], J[a][1] - J[b][1], J[a][2] - J[b][2]); return { ua: d(4, 5), fa: d(5, 6), th: d(10, 11), sh: d(11, 12) }; });
@@ -236,6 +238,11 @@ const Motion = (() => {
     if (l < 0.06) (d = [0, -0.06, 0]), (l = 0.06), (b = V.add(a, d));
     const n = V.mul(d, 1 / l), q = orth(pole, n), x = clamp((l1 * l1 - l2 * l2 + l * l) / (2 * l), -l1, l1), h = sqrt(max(0, l1 * l1 - x * x)), e = V.add(a, V.add(V.mul(n, x), V.mul(q, h)));
     return [e, b, q];
+  }
+  /** 쥔 것의 방향 d 를 손목이 꺾일 수 있는 데까지만 꺾는다. 팔뚝과 나란해질 때에는 팔꿈치가 접히는 쪽(pole 의 반대)으로 기울여 손이 뒤집히지 않게 한다 */
+  function ease(fore, d, pole, [lo, hi]) {
+    const c = V.dot(fore, d), e = V.add(d, V.mul(fore, -c)), s = hypot(...e), u = V.norm(V.add(e, V.mul(orth(pole, fore), -max(0, 0.4 - s)))), a = atan2(s, c), b = a < lo ? lo - (lo - a) / 3 : a > hi ? hi + (a - hi) / 3 : a;
+    return V.add(V.mul(fore, cos(b)), V.mul(u, sin(b)));
   }
   const down = (a, b, back) => { const Y = V.norm(V.sub(a, b)), Z = orth(back, Y); return axes(V.cross(Y, Z), Y, Z); };
 
@@ -337,7 +344,7 @@ const Motion = (() => {
     // 팔과 손
     for (const [s, ua, i, pr] of [[-1, 4, 11, 16], [1, 7, 18, 17]]) {
       const a = inC(...J[ua]), t = inC(p[i], p[i + 1], p[i + 2]), high = clamp((p[i + 1] - J[ua][1] + 0.1) * 2.5), pole = ap(RC, s * (0.55 + 0.45 * high), -0.5 + 0.35 * high, -0.65 + 0.3 * high), [el, wr] = limb(a, t, L.ua, L.fa, pole);
-      const d = V.norm(ap(RC, p[i + 3], p[i + 4], p[i + 5])), fore = V.norm(V.sub(wr, el));
+      const fore = V.norm(V.sub(wr, el)), want = V.norm(ap(RC, p[i + 3], p[i + 4], p[i + 5])), d = H.grip ? ease(fore, want, pole, H.grip[s > 0 ? 1 : 0]) : want;
       let y = V.mul(orth(fore, d), -1);
       if (abs(V.dot(fore, d)) > 0.96) y = orth(ap(RC, 0, 1, -0.3), d);
       let R = axes(V.cross(y, d), y, d);
@@ -368,30 +375,33 @@ const Motion = (() => {
     const Y0 = RY(o.yaw + (o.spin || 0)), YW = o.flip ? mulM(Y0, RX(o.flip)) : Y0, mid = o.flip ? 0.55 : 0;
     const world = (q) => { const r = ap(YW, q[0], q[1] - mid, q[2]); return (r[1] += mid), r; };
     // 망토와 스카프: 매듭 다섯을 실로 이어 바람과 무게를 준다
-    const long = [0, 1, 3, 4].includes(k), soft = k === 1 || k === 4, back = world([0, 0, -1]).map((v, i) => v - world([0, 0, 0])[i]);
+    const long = [0, 1, 3, 4].includes(k), fly = k === 1 || k === 4, back = world([0, 0, -1]).map((v, i) => v - world([0, 0, 0])[i]);
     for (const [ch, b0] of [[m.a, 18], [m.b, 22]]) {
-      if (!long || (b0 === 22 && !soft)) { for (let i = 0; i < 4; i++) (pos[b0 + i] = inC(...J[b0 + i])), (rot[b0 + i] = RC); continue; }
-      const a = world(inC(...J[b0])), W = [o.x / o.s + a[0], a[1] + (o.y || 0) / o.s, o.z / o.s + a[2]], seg = b0 === 18 && k === 4 ? 0.28 : b0 === 22 && k === 4 ? 0.2 : 0.25;
+      const soft = fly && b0 === 22; // 망토는 무겁게 늘어지고, 두건에 달린 띠만 바람에 날린다
+      if (!long || (b0 === 22 && !fly)) { for (let i = 0; i < 4; i++) (pos[b0 + i] = inC(...J[b0 + i])), (rot[b0 + i] = RC); continue; }
+      const a = world(inC(...J[b0])), W = [o.x / o.s + a[0], a[1] + (o.y || 0) / o.s, o.z / o.s + a[2]], seg = b0 === 22 && k === 4 ? 0.2 : 0.25;
+      const H = world(h), seat = max(0, (H[0] - a[0]) * back[0] + (H[2] - a[2]) * back[2] + J[1][2] - J[b0][2] + 0.02), fall = max(0.1, a[1] - H[1]); // 숙인 몸의 엉덩이에 걸쳐 내려온다
       if (m.fresh || hypot(W[0] - ch[0].x, W[2] - ch[0].z) > 1.6) for (let i = 0; i < 5; i++) { const q = ch[i]; (q.x = W[0] + back[0] * i * seg * (soft ? 0.7 : 0.3)), (q.y = W[1] - i * seg * (soft ? 0.5 : 0.92)), (q.z = W[2] + back[2] * i * seg * (soft ? 0.7 : 0.3)), (q.px = q.x), (q.py = q.y), (q.pz = q.z); }
-      const gust = o.gust || [0, 0, 0], g = soft ? -2.6 : -8.5, dr = Math.exp(-(soft ? 5.5 : 3.6) * dt), wind = soft ? 2.6 : 0.9, ph = b0 * 1.7 + m.t0;
+      const gust = o.gust || [0, 0, 0], g = soft ? -4.6 : -8.5, dr = Math.exp(-(soft ? 5.5 : 3.6) * dt), wind = soft ? 2.6 : 0.9, ph = b0 * 1.7 + m.t0;
       (ch[0].x = W[0]), (ch[0].y = W[1]), (ch[0].z = W[2]);
       for (let i = 1; i < 5; i++) {
         const q = ch[i], fast = min(1, (6.5 * dt) / (hypot(q.x - q.px, q.y - q.py, q.z - q.pz) + 1e-9)) * dr, vx = (q.x - q.px) * fast, vy = (q.y - q.py) * fast, vz = (q.z - q.pz) * fast;
         (q.px = q.x), (q.py = q.y), (q.pz = q.z);
         const wa = sin(T * 3.1 - i * 1.35 + ph) * wind, wb = cos(T * 2.3 - i * 1.1 + ph) * wind;
-        (q.x += vx + (back[0] * wind * 0.95 + wa * 0.7 * cy + gust[0]) * dt * dt * 4), (q.y += vy + (g + wb * (soft ? 1.7 : 0.4) + (soft ? 1.4 : 0) + gust[1]) * dt * dt * 4), (q.z += vz + (back[2] * wind * 0.95 - wa * 0.7 * sy + gust[2]) * dt * dt * 4);
+        (q.x += vx + (back[0] * wind * 0.95 + wa * (soft ? 1.5 : 0.7) * cy + gust[0]) * dt * dt * 4), (q.y += vy + (g + wb * (soft ? 1.7 : 0.4) + (soft ? 1.4 : 0) + gust[1]) * dt * dt * 4), (q.z += vz + (back[2] * wind * 0.95 - wa * (soft ? 1.5 : 0.7) * sy + gust[2]) * dt * dt * 4);
       }
       for (let it = 0; it < 4; it++) for (let i = 1; i < 5; i++) {
         const u = ch[i - 1], q = ch[i], dx = q.x - u.x, dy = q.y - u.y, dz = q.z - u.z, l = hypot(dx, dy, dz) || 1e-4, c = (l - seg) / l, ka = i === 1 ? 0 : 0.5;
         (u.x += dx * c * ka), (u.y += dy * c * ka), (u.z += dz * c * ka), (q.x -= dx * c * (1 - ka)), (q.y -= dy * c * (1 - ka)), (q.z -= dz * c * (1 - ka));
         // 몸 앞으로 넘어오지 않게, 땅에 닿지 않게
-        const bx = q.x - W[0], bz = q.z - W[2], b = bx * back[0] + bz * back[2], need = 0.03 * i + (soft ? 0.02 : 0);
+        const bx = q.x - W[0], bz = q.z - W[2], b = bx * back[0] + bz * back[2], need = max(0.03 * i + (soft ? 0.02 : 0), seat * clamp((W[1] - q.y) / fall));
         if (b < need) (q.x += back[0] * (need - b)), (q.z += back[2] * (need - b));
-        q.y = min(q.y, u.y + (soft ? 0.35 : -0.35) * seg);
+        q.y = min(q.y, u.y + (soft ? 0.08 - 0.14 * i : -0.35) * seg);
         if (q.y < 0.06 + (o.y || 0) / o.s) q.y = 0.06 + (o.y || 0) / o.s;
       }
-      const fwd = V.mul(back, -1);
-      for (let i = 0; i < 4; i++) { const u = ch[i], q = ch[i + 1]; (pos[b0 + i] = [u.x - o.x / o.s, u.y - (o.y || 0) / o.s, u.z - o.z / o.s]), (rot[b0 + i] = down([u.x, u.y, u.z], [q.x, q.y, q.z], fwd)), (rot[b0 + i].w = 1); }
+      // 위쪽은 가슴이 튼 만큼 함께 돌고, 아래로 갈수록 몸이 가는 쪽을 본다
+      const cw = world([RC[2], 0, RC[8]]).map((v, i) => v - world([0, 0, 0])[i]);
+      for (let i = 0; i < 4; i++) { const u = ch[i], q = ch[i + 1], t = 0.95 - 0.28 * i, tw = soft ? sin(T * 2.7 - i * 1.15 + ph) * 0.3 * i : 0, fwd = V.add(V.sub(V.mul(cw, t), V.mul(back, 1 - t)), [back[2] * tw, 0, -back[0] * tw]); (pos[b0 + i] = [u.x - o.x / o.s, u.y - (o.y || 0) / o.s, u.z - o.z / o.s]), (rot[b0 + i] = down([u.x, u.y, u.z], [q.x, q.y, q.z], fwd)), (rot[b0 + i].w = 1); }
     }
     m.fresh = false;
     // 뼈 행렬 = 돌리기 x (서 있던 자리를 원점으로)

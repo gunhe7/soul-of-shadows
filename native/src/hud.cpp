@@ -418,8 +418,8 @@ static void drawShop(const Seen &v) {
   if (o) {
     const OrbKind &O = D.orbs[o->t];
     const char *s = standing(o->t);
-    setHtml(kept("#picked"), cat("<i class=\"orb big t", O.tier, "\" data-l=\"", o->l == 1 ? "★" : o->l == 2 ? "★★" : "★★★", "\" style=\"--c:", o->t % 5, ";--r:", o->t / 5, "\"></i><div><h4 class=\"t", O.tier, "\">", O.name, "</h4><small>", D.tiers[O.tier], " · ", o->l, "단계</small><p>", O.text[o->l - 1], ".</p>", *s ? cat("<p class=\"stand\">끼운 유닛이 ", s, "</p>") : "", "</div>"));
-  } else setHtml(kept("#picked"), !worn && Desk::hides(pick) ? "" : "<p class=\"none\">뽑은 구슬을 끌어다 유닛에게 놓으세요</p>");
+    setHtml(kept("#picked"), cat("<div class=\"oc\" style=\"background:url(assets/ui/orb-", A.orbs[o->t].id, ".webp) 0 0 / 100% 100% no-repeat\"><h4>", O.name, "</h4><small>", D.tiers[O.tier], " · ", o->l, "단계</small><div><p>", O.text[o->l - 1], ".</p>", *s ? cat("<p class=\"stand\">끼운 유닛이 ", s, "</p>") : "", "</div></div>"));
+  } else setHtml(kept("#picked"), cat("<div class=\"oc\" style=\"background:url(assets/ui/orb-none.webp) 0 0 / 100% 100% no-repeat\"><div><p>", !worn && Desk::hides(pick) ? "" : "뽑은 구슬을 끌어다 유닛에게 놓으세요", "</p></div></div>"));
   const bool stuck = worn && (mixed || worn->i == M.sel); // 조종하는 유닛의 구슬과 혼선 중인 구슬은 손대지 못한다
   kept("#b-merge")->hide(!!worn).on("off", !here || !pair), kept("#b-off")->hide(!worn).on("off", !here || stuck || n >= BAG);
   kept("#b-sell")->on("off", !here || !o || stuck), kept("#bag")->on("over", over && over == kept("#bag"));

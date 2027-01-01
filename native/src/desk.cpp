@@ -277,28 +277,30 @@ struct Ink {
     }
     std::erase_if(at.bits, [](const Bit &p) { return p.life >= p.ttl; });
   }
-  /** 입구에서 위로 뻗는 빛기둥. 번진 모습을 한 장 만들어 두고 진하기만 바꾼다 */
+  /** 입구에서 위로 뻗는 빛기둥. 옆과 밑동이 부드럽게 스러지는 모습을 한 장 만들어 두고 진하기만 바꾼다 */
   void beam(const At &at, double a, double h) {
     if (a <= 0.01) return;
     static Ref<ID2D1Bitmap1> made;
     static double was[2] = {};
-    constexpr double M = 28;
-    const double w = at.w * 0.17, foot = at.h * 0.05, W = w * 4.6 + M * 2, H = h + foot + M * 2, k = base._11;
+    const double w = at.w * 0.17, foot = at.h * 0.08, W = w * 6, H = h + foot, k = base._11;
     if (!made || fabs(was[0] - w) > 0.5 || fabs(was[1] - h) > 0.5) {
       was[0] = w, was[1] = h;
-      const Ref<ID2D1DeviceContext> d = Draw::context();
-      const Ref<ID2D1Bitmap1> raw = Draw::canvas((int)ceil(W * k), (int)ceil(H * k));
-      made = Draw::canvas((int)ceil(W * k), (int)ceil(H * k));
-      const float x = (float)(W / 2), y = (float)(h + M), up = (float)M, dn = (float)(y + foot);
-      d->SetTarget(raw.get()), d->BeginDraw(), d->Clear(), d->SetTransform(base);
-      d->FillGeometry(Ui::polygon({{x - (float)w, dn}, {x - (float)(w * 2.3), up}, {x + (float)(w * 2.3), up}, {x + (float)w, dn}}).get(), linear(0, dn, 0, up, {{0, rgba(255, 206, 120, 0.36)}, {0.35f, rgba(214, 130, 255, 0.22)}, {1, rgba(140, 80, 255, 0)}}).get());
-      d->EndDraw(), d->SetTarget(made.get()), d->BeginDraw(), d->Clear(), d->SetTransform(Matrix3x2F::Identity());
-      Ref<ID2D1Effect> blur;
-      d->CreateEffect(CLSID_D2D1GaussianBlur, blur.out()), blur->SetInput(0, raw.get()), blur->SetValue(D2D1_GAUSSIANBLUR_PROP_STANDARD_DEVIATION, 7.f), d->DrawImage(blur.get()), d->EndDraw();
+      const int X = (int)ceil(W * k), Y = (int)ceil(H * k);
+      vector<u8> px((size_t)X * Y * 4);
+      for (int y = 0; y < Y; y++) {
+        const double v = 1 - (y + 0.5) / Y, wide = (0.8 + 1.3 * v) / 3, lo = clampd(v / 0.35), hi = clampd((v - 0.35) / 0.65), s = (v < 0.35 ? mix(0.46, 0.28, lo) : mix(0.28, 0, hi)) * ease(clampd(v / 0.24));
+        const double c[3] = {mix(mix(120, 255, lo), 255, hi), mix(mix(206, 130, lo), 80, hi), mix(mix(255, 214, lo), 140, hi)}; // 파랑, 초록, 빨강
+        for (int x = 0; x < X; x++) {
+          const double u = (x + 0.5) / X * 2 - 1, q = s * exp(-1.9 * u * u / (wide * wide)) * (1 - u * u);
+          u8 *o = &px[((size_t)y * X + x) * 4];
+          for (int i = 0; i < 3; i++) o[i] = (u8)jround(c[i] * q);
+          o[3] = (u8)jround(255 * q);
+        }
+      }
+      made = Draw::canvas(X, Y, px.data());
     }
-    const D2D1_SIZE_F z = made->GetSize();
-    const float x = (float)(at.mx - W / 2), y = (float)(at.my - h - M);
-    const D2D1_RECT_F to{x, y, x + (float)(z.width / k), y + (float)(z.height / k)};
+    const float x = (float)(at.mx - W / 2), y = (float)(at.my - h);
+    const D2D1_RECT_F to{x, y, x + (float)W, y + (float)H};
     c->DrawBitmap(made.get(), &to, (float)clampd(a), D2D1_INTERPOLATION_MODE_LINEAR);
   }
   void rays(ID2D1Bitmap1 *img, double x, double y, double r, double a, double turn) {

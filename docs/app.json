@@ -1,12 +1,16 @@
 {
-  "version": "2.1.1",
-  "setup": 63524864,
+  "version": "2.1.2",
+  "setup": 118048768,
   "notes": [
-    "전체 화면에서도 화면 캡처가 됩니다",
-    "게임이 더 빨리 켜지고, 시작 로고가 끊기지 않고 나옵니다"
+    "다섯 캐릭터의 모델과 움직임을 새로 만들었습니다",
+    "맵 둘레에 숲과 바위산이 생겼습니다",
+    "미니언이 섀도우즈의 말로 바뀌었습니다",
+    "일부 노트북에서 게임이 켜지지 않던 오류를 고쳤습니다",
+    "게임이 갑자기 꺼지거나, 끊긴 대전이 이어지지 않던 오류를 고쳤습니다",
+    "게임 파일이나 수치를 고쳐 하는 반칙을 막았습니다"
   ],
   "files": [
-    { "name": "Soul of Shadows.exe", "url": "https://github.com/gunhe7/soul-of-shadows/releases/download/v2.1.1/SoulOfShadows.exe", "size": 4845056, "sha256": "8ca97d3b9b462fff88156be89d42da13fe5dee000e49c241ab941333f5d0bbe4" },
-    { "name": "game.pak", "url": "https://github.com/gunhe7/soul-of-shadows/releases/download/v2.1.1/game.pak", "size": 56984637, "sha256": "a3468949edf65a4518e6cbf22615e194616f474c60ef80b25be96f6d1f4c6349" }
+    { "name": "Soul of Shadows.exe", "url": "https://github.com/gunhe7/soul-of-shadows/releases/download/v2.1.2/SoulOfShadows.exe", "size": 4930048, "sha256": "115f792d20e7e9b96e36370b2c23e6d3d11886482bdf65dda10862322b77e812" },
+    { "name": "game.pak", "url": "https://github.com/gunhe7/soul-of-shadows/releases/download/v2.1.2/game.pak", "size": 111365277, "sha256": "7f00a28d8cd864d952e2792921b95eae046810c0bc4addb11ae16fe935ed93b7" }
   ]
 }

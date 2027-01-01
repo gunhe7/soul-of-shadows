@@ -287,7 +287,7 @@ static Later<void> open() {
 }
 /** 내 코드를 받고 친구를 찾기 시작한다. 이미 하고 있으면 아무 일도 없다 */
 Later<void> start() {
-  if (!me.empty() || !hooks || !Cloud::on()) { Later<void> l; l.ok(); return l; }
+  if (!me.empty() || !hooks || !Cloud::on() || !Cloud::in()) { Later<void> l; l.ok(); return l; }
   if (starting) return *starting;
   const auto l = open();
   if (!l.done()) starting = l;

@@ -37,7 +37,7 @@ const Ranked = (() => {
     </div>
     <ol class="rk-tiers t${placing ? 8 : r.tier}" style="--at:${placing ? 0 : r.tier}">${TIERS.map((t, i) => `<li class="${placing ? '' : i === r.tier ? 'on' : i < r.tier ? 'past' : 'far'}">${emblem(rankOf(i * TIER_SPAN))}<b>${t.name}</b></li>`).join('')}</ol>
     <div class="rk-help" tabindex="0">${ICON.shield}규칙</div>
-    <ul class="rk-rules">${rule('bars', '티어와 단계', '티어마다 5에서 1까지 다섯 단계, 1이 가장 높습니다')}${rule('match', '배치 5판', '끝나면 첫 티어가 정해집니다')}${rule('ranked', '진행도 100%', '가득 차면 한 단계 오릅니다')}${rule('flame', '3연승부터 추가', '이어 갈수록 더 많이 오릅니다')}${rule('shield', '강등 보호', '0%에서 한 번은 버텨 줍니다')}${rule('exit', '나가면 패배', '도중에 나가면 진 것으로 칩니다')}<li class="low">${Ladder.on() ? '티어와 전적은 서버에 저장됩니다. 다른 컴퓨터에서는 설정의 복구 코드로 이어집니다.' : '티어와 전적은 이 브라우저에만 저장됩니다.'} 상대는 티어와 관계없이 먼저 만난 사람과 이어집니다.</li></ul>`;
+    <ul class="rk-rules">${rule('bars', '티어와 단계', '티어마다 5에서 1까지 다섯 단계, 1이 가장 높습니다')}${rule('match', '배치 5판', '끝나면 첫 티어가 정해집니다')}${rule('ranked', '진행도 100%', '가득 차면 한 단계 오릅니다')}${rule('flame', '3연승부터 추가', '이어 갈수록 더 많이 오릅니다')}${rule('shield', '강등 보호', '0%에서 한 번은 버텨 줍니다')}${rule('exit', '나가면 패배', '도중에 나가면 진 것으로 칩니다')}<li class="low">${Ladder.on() ? '티어와 전적은 서버에 저장됩니다. 다른 컴퓨터에서는 SHADOW 아이디로 로그인하면 이어집니다.' : '티어와 전적은 이 브라우저에만 저장됩니다.'} 상대는 티어와 관계없이 먼저 만난 사람과 이어집니다.</li></ul>`;
   }
   /** 기록이 바뀌었을 때 홈에 보이는 티어를 모두 새로 그린다 */
   function render() {

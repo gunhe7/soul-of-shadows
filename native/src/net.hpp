@@ -28,19 +28,34 @@ string errorText(const Fail &e);
 } // namespace Net
 
 namespace Cloud {
-struct Hooks { function<string()> name; function<void(string)> adopt; };
+struct Hooks { function<string()> name; function<void(string)> adopt; function<void()> gone; }; // gone = 다른 곳에서 비밀번호가 바뀌어 로그인이 풀렸다
 bool on();
 void init(Hooks h);
 Later<void> ready();
-string uid(), code();
+string uid();
 Later<void> rename(string name);
 string cleanName(string_view s); // 한글, 영문, 숫자, 빈칸, 밑줄만 열 글자까지
 string cleanTag(string_view s);
 string myTag();
-string showCode();
-Later<void> restore(string code);
+// SHADOW 아이디 (account.cpp)
+bool in();   // 이 컴퓨터에 이어진 계정이 있는지
+string id(); // 그 계정의 SHADOW 아이디. 아이디 없이 하던 사람이면 빈 글
+string cleanId(string_view s);
+bool goodId(string_view s);
+Later<void> signIn(string id, string word), signUp(string id, string word);
+Later<bool> findId();
+void signOut();
 string errorText(const Fail &e);
 } // namespace Cloud
+
+namespace Login {
+struct Hooks { function<string()> name; function<void(string)> rename; function<void(string_view, string_view)> say; function<void()> changed, out; function<bool()> idle; }; // changed = 다른 계정으로 들어왔다, out = 로그아웃, idle = 지금 로그아웃해도 되는지
+void init(Hooks h);
+void open();  // 로그인 창
+void greet(); // 홈이 한가할 때 부른다
+void gone();
+ElP card();   // 설정의 계정 칸
+} // namespace Login
 
 namespace Friends {
 struct Hooks { function<string()> name; function<int()> unit; function<Rank::Points()> points; function<string()> state; function<void()> change; function<void(const vector<Social::Face> &)> ask; function<void(const Social::Face &)> accepted; function<void(const string &, const Json &)> message; };
@@ -73,6 +88,7 @@ Later<Known> confirm(string id, string host);
 Later<string> finish(bool win, bool left);
 Later<void> saveLog();
 string uid();
+void leave();
 bool settling();
 string errorText(const Fail &e);
 } // namespace Ladder

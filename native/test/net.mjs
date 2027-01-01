@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { startNames } from './names.mjs';
 
@@ -17,6 +18,13 @@ let bad = 0, now = '';
 const ok = (what, yes, more = '') => { if (!yes) bad++; console.log(`${yes ? '  맞음' : '✗ 틀림'}  ${what}${more ? `  (${more})` : ''}`); };
 const until = async (f, ms = 30000) => { for (const t = Date.now(); Date.now() - t < ms; await wait(100)) { const v = f(); if (v) return v; } return null; };
 
+const sha = (s) => createHash('sha256').update(s).digest('hex');
+let who = {}; // 이번 시험의 사람들. 이미 아이디로 로그인해 둔 것으로 친다 (로그인 창은 login.mjs 가 시험한다)
+async function person(name) {
+  const code = sha(`${now}-${name}`).toUpperCase().replace(/[01]/g, 'X').slice(0, 16);
+  const r = await (await fetch(`${cloud.cloud.hosts.auth}/accounts:signUp`, { method: 'POST', body: JSON.stringify({ email: `${sha(`shadows-id:${code}`).slice(0, 24)}@players.shadows.invalid`, password: sha(`shadows-key:${code}`).slice(0, 48) }) })).json();
+  return { uid: r.localId, code, refresh: r.refreshToken, id: `tester_${name.toLowerCase()}` };
+}
 /** 게임 하나를 켠다. lines = 시킬 일 (test/drive.cpp). 창의 크기는 작게 한다 */
 function play(name, lines, { save = null, keep = false, secs = 100, env = {} } = {}) {
   const dir = path.join(BUILD, 'net', `${process.env.TAG || ''}${now}-${name}`), data = path.join(dir, 'data'), log = path.join(dir, 'log.txt');
@@ -27,7 +35,7 @@ function play(name, lines, { save = null, keep = false, secs = 100, env = {} } =
     fs.linkSync(path.join(BUILD, 'game.pak'), path.join(dir, 'game.pak')); // 큰 파일이라 복사하지 않는다
   }
   if (!keep) for (const f of fs.readdirSync(data)) fs.unlinkSync(path.join(data, f));
-  if (save) fs.writeFileSync(path.join(data, 'save.json'), JSON.stringify(save));
+  if (save) fs.writeFileSync(path.join(data, 'save.json'), JSON.stringify({ account: who[name], ...save }));
   fs.writeFileSync(path.join(dir, 'do.txt'), ['until #home', 'until #load.gone', 'wait 0.5', ...lines].map((l) => l.replace(/^shot (\S+)$/, (_, n) => `shot ${path.join(dir, `${n}.bgra`)}`)).join('\n') + '\n');
   const p = spawn(path.join(dir, 'play.exe'), [], { cwd: dir, env: { ...process.env, ...env, SOUL_DRIVE: path.join(dir, 'do.txt'), SOUL_DRIVE_LOG: log, SOUL_SIZE: process.env.SOUL_SIZE || '1280x720', SOUL_STRICT: '1', ...(real ? {} : { SOUL_WIRE: '1' }), SOUL_CLOUD: cloud.cloud.hosts.db, SOUL_PEER: names.url } });
   kids.add(p);
@@ -104,10 +112,10 @@ const TESTS = {
     ok('아무도 이기거나 지지 않는다', m.length === 1 && players.every((p) => !p.wins && !p.losses), JSON.stringify([m[0] && { ca: m[0].ca, cb: m[0].cb, end: m[0].end }, players.map((p) => [p.name, p.wins, p.losses])]));
     return [a, b];
   },
-  /** 빠른 대전: 기다리는 사람과 이어진다 */
+  /** 빠른 대전: 기다리는 사람과 이어진다. 한쪽은 로그인하지 않았다 */
   async 빠른() {
     const go = ['click [data-do=play]', 'until #modes', 'wait 0.4', 'click #modes .mode-card:nth-child(2)', 'wait 0.5', 'text #pill', 'shot find', 'until body[data-screen=match]', 'until #prep', 'wait 1', 'click #prep .btn.gold', 'wait 12', 'stat'];
-    const a = play('A', [...go, 'wait 1', 'quit'], { save: { name: '하늘' } }), b = play('B', ['wait 1.5', ...go, 'until #modal', 'wait 14', 'text #modal', 'quit'], { save: { name: '바다' } });
+    const a = play('A', [...go, 'wait 1', 'quit'], { save: { name: '하늘' } }), b = play('B', ['until .lg', 'wait 0.4', 'click .lg-link[data-v=later]', 'wait 0.6', ...go, 'until #modal', 'wait 14', 'text #modal', 'quit'], { save: { name: '바다', account: null } });
     await Promise.all([a.done, b.done]);
     ok('만나서 싸웠다', [a, b].every((g) => said(g, '판')[0]?.includes('fight')), said(b, '판')[0]);
     ok('상대가 말없이 사라지면 알린다', /연결이 끊겼습니다/.test(said(b, '#modal')[0] || ''), said(b, '#modal')[0]);
@@ -117,6 +125,7 @@ const TESTS = {
 for (const [n, f] of Object.entries(TESTS)) {
   if (args.length ? !args.includes(n) : n === '비틀기') continue;
   console.log(`— ${n}`), (now = 1 + Object.keys(TESTS).indexOf(n));
+  who = { A: await person('A'), B: await person('B') };
   const t = Date.now(), was = bad, games = await f();
   console.log(`  ${((Date.now() - t) / 1000).toFixed(0)}초`);
   if (bad > was || process.env.SHOW) for (const g of games) console.log(`--- ${g.name}\n${g.log()}`);

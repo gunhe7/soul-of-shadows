@@ -82,6 +82,39 @@ span.fr-row { cursor: var(--cur-cur); }
 
 .fs-wait { display: grid; justify-items: center; gap: 16px; padding: 6px 0; } .fs-wait b { color: #ffe2a4; } .box .fs-wait p { margin: 0; font-size: 17px; } .fs-wait .sm-bar { position: static; width: 100%; }
 
+/* -- SHADOW 아이디로 들어오는 창 (login.cpp) -- */
+.lg { display: grid; gap: calc(15 * var(--u)); }
+.box .lg p { margin: 0; }
+.box .lg .lg-lead { text-align: center; font-size: calc(16.5 * var(--u)); line-height: 1.6; color: #dccff0; }
+.lg-tabs { display: flex; border-bottom: 1px solid rgba(214, 178, 112, .34); }
+.lg-tab { position: relative; flex: 1; height: calc(46 * var(--u)); padding: 0; border: 0; background: none; cursor: var(--cur-hand); font: 800 calc(18 * var(--u)) / 1 var(--serif); color: #a593c6; text-shadow: 0 1px 2px #000; transition: color .15s; }
+.lg-tab:hover, .lg-tab:focus-visible { color: #e6d6f8; }
+.lg-tab.on { color: #ffe2a4; background: linear-gradient(0deg, rgba(128, 88, 226, .34), transparent 85%); }
+.lg-tab.on::after { content: ''; position: absolute; left: 0; right: 0; bottom: -2px; height: 3px; background: linear-gradient(90deg, transparent, #ffd98a 30% 70%, transparent); }
+.lg-field { display: grid; gap: calc(7 * var(--u)); }
+.lg-field label { display: flex; align-items: baseline; justify-content: space-between; gap: calc(12 * var(--u)); font: 800 calc(16.5 * var(--u)) / 1.2 var(--serif); color: #e6c47e; }
+.lg-field label small { font: 400 calc(13.5 * var(--u)) / 1.2 var(--body, 'Malgun Gothic', sans-serif); color: #a99cc0; }
+.lg-in { position: relative; display: flex; }
+.lg-in input { flex: 1; min-width: 0; height: calc(50 * var(--u)); padding: 0 calc(16 * var(--u)); border: 0; border-radius: 3px; background: #0b0910; box-shadow: inset 0 2px 6px #000, 0 0 0 1px rgba(214, 178, 112, .34); color: #fff0c9; font: 700 calc(18 * var(--u)) var(--serif); user-select: text; -webkit-user-select: text; transition: box-shadow .15s; }
+.lg-in.secret input { padding-right: calc(56 * var(--u)); }
+.lg-in input:hover { box-shadow: inset 0 2px 6px #000, 0 0 0 1px rgba(214, 178, 112, .6); }
+.lg-in input:focus-visible { outline: none; box-shadow: inset 0 2px 6px #000, 0 0 0 1px #d9b26a, 0 0 12px rgba(124, 92, 230, .55); }
+.lg-see { position: absolute; right: calc(6 * var(--u)); top: calc(6 * var(--u)); width: calc(38 * var(--u)); height: calc(38 * var(--u)); padding: calc(8 * var(--u)); border: 0; border-radius: 3px; background: none; color: #8d80a8; cursor: var(--cur-hand); transition: color .15s; }
+.lg-see svg { display: block; width: 100%; height: 100%; }
+.lg-see:hover, .lg-see:focus-visible { color: #e6d6f8; } .lg-see.on { color: #ffd98a; }
+.box .lg .msg { min-height: calc(22 * var(--u)); text-align: center; font-size: calc(15 * var(--u)); line-height: 1.45; color: #ff9aa2; }
+.box .lg .btn.lg-go { justify-self: center; width: calc(300 * var(--u)); }
+.lg-foot { display: flex; justify-content: center; gap: calc(26 * var(--u)); }
+.lg-link { height: calc(30 * var(--u)); padding: 0 calc(4 * var(--u)); border: 0; background: none; cursor: var(--cur-hand); font: 700 calc(15 * var(--u)) / 1 var(--serif); color: #a99cc0; transition: color .15s; }
+.lg-link:hover, .lg-link:focus-visible { color: #ffe2a4; }
+.lg .fs-mine { margin: 0; } .lg .fs-tag { font-size: calc(23 * var(--u)); }
+/* 설정의 계정 칸 */
+.acct { display: flex; align-items: center; gap: calc(24 * var(--u)); margin-top: calc(14 * var(--u)); padding-top: calc(16 * var(--u)); border-top: 1px solid rgba(217, 178, 106, .24); }
+.acct > div { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: calc(4 * var(--u)) calc(14 * var(--u)); }
+.acct b { font-size: calc(18 * var(--u)); color: #ffe6a8; } .acct output { font: 700 calc(19 * var(--u)) var(--serif); color: #fff0c9; user-select: text; -webkit-user-select: text; }
+.box .acct p { flex: 1 0 100%; margin: 0; font-size: calc(14.5 * var(--u)); line-height: 1.55; color: #a99bc6; }
+.box .acct .btn.small:not(.x) { flex: none; min-width: calc(150 * var(--u)); }
+
 /* -- 대전 신청: 홈에서는 위쪽 가운데로 내려오고, 연습하는 동안에는 상대 목록 위에 뜬다 -- */
 #summons { position: fixed; z-index: 65; top: clamp(74px, 10.5vh, 104px); left: 50%; transform: translateX(-50%); display: grid; gap: 10px; pointer-events: none; }
 .sm { pointer-events: auto; position: relative; display: grid; grid-template-columns: 62px minmax(120px, auto) auto auto; align-items: center; gap: 14px; padding: 13px 20px 20px 16px; border: 1px solid rgba(255, 138, 114, .6); border-radius: 5px; background: linear-gradient(90deg, rgba(122, 26, 36, .97), rgba(38, 12, 34, .97)); box-shadow: 0 12px 26px rgba(0, 0, 0, .7), 0 0 18px rgba(255, 84, 74, .35); animation: smIn .42s cubic-bezier(.2, .9, .25, 1.08); }

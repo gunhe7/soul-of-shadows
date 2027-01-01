@@ -262,6 +262,7 @@ bool runs(const El &e); // 움직임이 있는지
 struct Metrics { double asc, desc; };
 Metrics metrics(const Flow &f);
 std::shared_ptr<const Shaped> shape(const Flow &f, string_view s);
+std::shared_ptr<const Shaped> written(const El &e); // 글 칸에 적힌 글. 비밀번호는 점으로 보인다
 struct Em { double up, down; }; // 글자 한 칸의 위와 아래 (canvas 의 textBaseline)
 Em emOf(const Flow &f);
 double widthOf(const Shaped &s);

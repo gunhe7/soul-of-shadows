@@ -26,6 +26,11 @@ struct Socket {
 std::shared_ptr<Socket> socket(const string &url);
 
 string sha256(std::string_view s); // 16진수
+struct Keys { string auth, key; };
+/** 비밀번호에서 두 값을 뽑는다: 서버에 보내는 암호(auth)와 봉할 때 쓰는 열쇠(key). 일부러 오래 걸리게 해서 다른 가닥에서 계산한다 */
+Later<Keys> derive(string word, string salt, int rounds);
+string seal(const string &key, const string &text, const string &label);    // AES-256-GCM. 이름표(label)가 다르면 열리지 않는다
+string unseal(const string &key, const string &boxed, const string &label); // 열지 못하면 빈 글
 void luck(void *to, size_t n); // 짐작할 수 없는 무작위 값
 string uuid();
 /** 게임이 끝난다: 하던 통신을 모두 그친다 */

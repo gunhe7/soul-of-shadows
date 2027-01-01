@@ -1,5 +1,5 @@
-// 계정, 고유 코드, 친구 목록 (js/cloud.js). 웹 게임, SHADOWS 와 같은 서버와 같은 계정 방식을 쓴다
-//   계정: 가입 화면이 없다. 무작위 코드 하나를 만들고, 그 코드에서 계산한 값으로 계정을 연다. 서버에는 이메일 같은 개인정보를 보내지 않는다
+// 계정, 고유 코드, 친구 목록. SHADOWS, SHADOW.net 과 같은 서버와 같은 계정 방식을 쓴다
+//   계정: 무작위 값 하나에서 계산한 이름과 암호로 연다. 그 값은 SHADOW 아이디로 로그인할 때 받는다 (account.cpp). 서버에는 이메일 같은 개인정보를 보내지 않는다
 //   고유 코드: 계정마다 하나뿐인 숫자. 친구에게 알려 주는 코드다
 #include "server.hpp"
 
@@ -8,7 +8,7 @@ namespace Cloud {
 std::optional<Setting> cfg = Setting{"shadows-hex-sxt6o", "AIzaSyDetDWBgHMrKjWzdewnSeI8eQ61yi0I64E", "https://identitytoolkit.googleapis.com/v1", "https://securetoken.googleapis.com/v1", "https://firestore.googleapis.com/v1"};
 bool on() { return cfg.has_value(); }
 
-constexpr size_t CODE_LEN = 16, NAME_MAX = 10;
+constexpr size_t NAME_MAX = 10;
 static Json server; // 서버에 있는 내 문서
 static Hooks hooks;
 
@@ -23,7 +23,7 @@ string random(int n) {
 Json obj(std::initializer_list<std::pair<const char *, Json>> l) { Json j = Json::object(); for (const auto &[k, v] : l) j.set(k, v); return j; }
 
 // ------------------------------------------------ 통신
-static Later<Json> call(string url, std::optional<Json> body, string bearer = "") {
+Later<Json> call(string url, std::optional<Json> body, string bearer) {
   vector<std::pair<string, string>> head;
   if (!bearer.empty()) head.push_back({"Authorization", "Bearer " + bearer});
   const Web::Reply r = co_await Web::fetch(url, body ? std::optional(body->dump()) : std::nullopt, head);
@@ -31,7 +31,7 @@ static Later<Json> call(string url, std::optional<Json> body, string bearer = ""
   const int s = r.status;
   if (s >= 200 && s < 300) co_return data;
   const string &text = data["error"]["message"].str;
-  throw Fail(s == 403 ? "denied" : s == 404 ? "missing" : s == 409 || s == 412 ? "conflict" : s == 429 || s >= 500 ? "offline" : "bad", text.empty() ? num(s) : text);
+  throw Fail(text.starts_with("TOO_MANY_ATTEMPTS") ? "many" : s == 403 ? "denied" : s == 404 ? "missing" : s == 409 || s == 412 ? "conflict" : s == 429 || s >= 500 ? "offline" : "bad", text.empty() ? num(s) : text);
 }
 
 // ------------------------------------------------ 문서 읽고 쓰기
@@ -74,7 +74,7 @@ const Json &Door::account() {
   return me;
 }
 void Door::note(const char *k, Json v) { me.set(k, std::move(v)), Store::set(key, me); }
-void Door::forget() { me = Json(), looked = true, access.clear(), until = 0, Store::set(key, Json()); }
+void Door::forget() { turn++, me = Json(), looked = true, access.clear(), until = 0, Store::set(key, Json()); }
 void Door::sign(const Json &d, const Json &more) {
   const auto pick = [&](const char *a, const char *b) -> const Json & { return d.has(a) ? d[a] : d[b]; };
   const Json uid = pick("localId", "user_id"), life = pick("expiresIn", "expires_in");
@@ -85,15 +85,19 @@ void Door::sign(const Json &d, const Json &more) {
   me = n, Store::set(key, me);
 }
 Later<void> Door::enter(string way, string code, Json more) {
+  const int was = turn;
   const Json d = co_await call(cat(cfg->auth, "/accounts:", way, "?key=", cfg->key), obj({{"email", Web::sha256(cat(salt, "-id:", code)).substr(0, 24) + "@players.shadows.invalid"}, {"password", Web::sha256(cat(salt, "-key:", code)).substr(0, 48)}, {"returnSecureToken", true}}));
+  if (was != turn) throw Fail("nobody"); // 그사이 로그아웃했다
   sign(d, more);
 }
 Later<string> Door::token() {
   if (account().kind != Json::Obj) throw Fail("nobody");
   if (!access.empty() && epoch() < until) co_return access;
   bool old = false;
+  const int was = turn;
   try {
     const Json d = co_await call(cat(cfg->token, "/token?key=", cfg->key), obj({{"grant_type", "refresh_token"}, {"refresh_token", me["refresh"]}}));
+    if (was != turn) throw Fail("nobody");
     sign(d, {});
   } catch (const Fail &e) { if (e.type != "bad") throw; old = true; }
   if (old) co_await enter("signInWithPassword", codeOf(), {}); // 오래된 로그인은 코드로 다시 연다
@@ -103,7 +107,9 @@ Later<Json> Door::read(string path) { const string t = co_await token(); const J
 Later<void> Door::commit(vector<Json> writes) { const string t = co_await token(); co_await call(cat(cfg->db, "/", root(), ":commit"), obj({{"writes", Json::array(writes)}}), t); }
 Later<Json> Door::query(Json q) { const string t = co_await token(); const Json d = co_await call(cat(cfg->db, "/", root(), ":runQuery"), obj({{"structuredQuery", q}}), t); co_return d; }
 
-static Door mine{"account", "shadows", [] { return mine.account()["code"].str; }};
+Door mine{"account", "shadows", [] { return mine.account()["code"].str; }};
+bool in() { return mine.account().kind == Json::Obj; }
+const Hooks &told() { return hooks; }
 string uid() { return mine.account()["uid"].str; }
 string code() { return mine.account()["code"].str; }
 static string self() { return "players/" + uid(); }
@@ -165,19 +171,21 @@ static Later<void> claimTag() {
   if (!server["tag"]) throw Fail("denied");
 }
 static void keepTag() { if (server["tag"] && server["tag"].str != mine.account()["tag"].str) mine.note("tag", server["tag"]); }
-/** 계정을 (없으면 만들어) 연다. 이미 있는 계정이면 서버의 이름을 따른다 */
+/** 로그인한 계정을 연다. 처음 쓰는 계정이면 기록을 만들고, 아니면 서버의 이름을 따른다 */
 static Later<void> ensure() {
   if (server) co_return;
-  bool isNew = mine.account().kind != Json::Obj;
-  const string now = hooks.name(), was = Store::text("named");
-  if (isNew) { const string c = random((int)CODE_LEN); co_await mine.enter("signUp", c, obj({{"code", c}})); }
+  if (!in()) throw Fail("nobody");
+  const string own = uid(), now = hooks.name(), was = Store::text("named");
+  co_await alive();
+  bool isNew = false;
   Json doc;
-  if (!isNew) try { doc = co_await mine.read(self()); } catch (const Fail &e) { if (e.type != "missing") throw; isNew = true; }
+  try { doc = co_await mine.read(self()); } catch (const Fail &e) { if (e.type != "missing") throw; isNew = true; }
   if (isNew) {
     doc = fresh(now);
     vector<Json> w{put(self(), doc, {{"made"}, true})};
     co_await mine.commit(w);
   }
+  if (uid() != own) throw Fail("nobody"); // 그사이 로그아웃했거나 다른 아이디로 들어왔다
   server = doc;
   if (!was.empty() && now != was && now != doc["name"].str) try { co_await rename(now); } catch (const Fail &) { /* 다음에 다시 올린다 */ }
   Store::set("named", server["name"].str), hooks.adopt(server["name"].str);
@@ -197,6 +205,12 @@ Later<void> ready() {
   if (!l.done()) opening = l;
   return l;
 }
+
+Later<void> blank() {
+  if (opening) { const Later<void> l = *opening; try { co_await l; } catch (const Fail &) { /* 어차피 잊는다 */ } }
+  server = Json(), Store::set("named", "");
+}
+void signOut() { mine.forget(), server = Json(), Store::set("named", ""); }
 
 // ------------------------------------------------ 고유 코드와 친구
 string myTag() { return cfg ? mine.account()["tag"].str : ""; }
@@ -246,22 +260,14 @@ Later<void> cutLink(string id) { vector<Json> w{obj({{"delete", cat(root(), "/li
 /** 두 사람만 아는 값으로 내가 진짜임을 보인다 (값 자체는 보내지 않는다) */
 string proof(const string &key, const string &nonce, const string &who) { return Web::sha256(cat("shadows-link:", key, ":", nonce, ":", who)); }
 
-// ------------------------------------------------ 복구 코드
-/** 네 글자씩 끊어 읽기 쉽게 */
-string showCode() { const string c = code(); string o; for (size_t i = 0; i < c.size(); i++) { if (i && i % 4 == 0) o += '-'; o += c[i]; } return o; }
-/** 다른 컴퓨터의 복구 코드로 바꾼다. 이 컴퓨터의 계정은 그 계정으로 바뀐다 */
-Later<void> restore(string raw) {
-  string c;
-  for (const char q : raw) if (isalnum((u8)q)) c += (char)toupper((u8)q);
-  if (c.size() != CODE_LEN) throw Fail("code");
-  if (code() == c) co_return;
-  try { co_await mine.enter("signInWithPassword", c, obj({{"code", c}})); } catch (const Fail &e) { if (e.type == "bad") throw Fail("code"); throw; }
-  server = Json(), Store::set("named", "");
-  co_await ready();
-}
-
 /** 오류를 사람이 읽을 문장으로 */
 string errorText(const Fail &e) {
-  return e.type == "offline" ? "친구 서버에 연결하지 못했습니다. 인터넷 연결을 확인하고 다시 시도하세요." : e.type == "tag" ? "그 코드를 쓰는 사람이 없습니다. 숫자를 다시 확인하세요." : e.type == "code" ? "맞는 기록이 없습니다. 코드를 다시 확인하세요." : "친구 서버가 요청을 받아들이지 않았습니다. 잠시 뒤 다시 시도하세요.";
+  static const std::unordered_map<string, const char *> SAYS = {
+    {"offline", "서버에 연결하지 못했습니다. 인터넷 연결을 확인하고 다시 시도하세요."}, {"many", "너무 여러 번 시도했습니다. 몇 분 뒤에 다시 시도하세요."}, {"nobody", "SHADOW 아이디로 로그인해 주세요."},
+    {"tag", "그 코드를 쓰는 사람이 없습니다. 숫자를 다시 확인하세요."}, {"login", "아이디나 비밀번호가 맞지 않습니다."}, {"half", "만들다 만 아이디입니다. 새 아이디에서 같은 아이디와 비밀번호를 넣으면 이어집니다."},
+    {"broken", "이 아이디에 저장된 기록을 열지 못했습니다. SHADOW.net에서 비밀번호를 다시 정해 주세요."}, {"id", "아이디는 영문 소문자로 시작하는 4~16자입니다. 숫자와 밑줄도 쓸 수 있습니다."}, {"taken", "이미 있는 아이디입니다. 다른 아이디를 넣어 주세요."}};
+  if (e.type == "linked") return cat("이 기록은 이미 아이디 ", e.name, "에 이어져 있습니다. 그 아이디로 로그인하세요.");
+  const auto f = SAYS.find(e.type);
+  return f != SAYS.end() ? f->second : "서버가 요청을 받아들이지 않았습니다. 잠시 뒤 다시 시도하세요.";
 }
 } // namespace Cloud

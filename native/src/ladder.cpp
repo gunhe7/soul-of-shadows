@@ -1,5 +1,5 @@
 // 경쟁전의 서버 기록 (js/ladder.js). 웹 게임과 같은 서버, 같은 검사 규칙을 쓴다
-//   - 점수는 이 게임만의 계정에 적는다. 내 복구 코드에서 계산한 두 번째 계정이라, 코드가 같으면 다른 컴퓨터에서도 같은 티어가 나온다
+//   - 점수는 이 게임만의 계정에 적는다. 내 계정을 여는 값에서 계산한 두 번째 계정이라, 같은 SHADOW 아이디로 로그인하면 다른 컴퓨터에서도 같은 티어가 나온다
 //   - 경기를 시작할 때 방장이 서버에 경기를 열고(open) 상대가 들어온다(confirm). 끝나면 각자 승패를 적고, 서로 맞을 때만 점수가 움직인다
 //   - 이긴 쪽은 상대가 패배를 적기를 기다린다. 상대가 나가 버렸으면 30초 뒤 승리로 친다. 둘 다 이겼다고 하면 무효다
 //   - 끝내지 않은 경기가 서버에 남아 있으면 다음에 켤 때 패배로 적는다
@@ -65,7 +65,7 @@ Later<void> saveLog() {
 static Later<void> ensure(bool make) {
   co_await Cloud::ready();
   const string own = Cloud::uid();
-  if (door.account() && door.account()["of"].str != own) { // 복구 코드로 다른 계정이 되었다
+  if (door.account() && door.account()["of"].str != own) { // 다른 아이디로 들어왔다
     door.forget(), server = Json(), kept.clear(), Rank::save({}), Store::set(RESULT, Json());
     Json log = Json::array();
     for (const Json &g : Store::get("log").arr) if (g["m"].str != "ranked") log.arr.push_back(g);
@@ -77,6 +77,7 @@ static Later<void> ensure(bool make) {
     bool there = false;
     try { co_await door.enter(make ? "signUp" : "signInWithPassword", Cloud::code(), more); } catch (const Fail &e) { if (!make || !strstr(e.what(), "EMAIL_EXISTS")) throw; there = true; }
     if (there) co_await door.enter("signInWithPassword", Cloud::code(), more);
+    if (Cloud::uid() != own) { door.forget(); throw Fail("nobody"); } // 그사이 로그아웃했다
   }
   Json doc;
   bool none = false;
@@ -86,9 +87,12 @@ static Later<void> ensure(bool make) {
     vector<Json> w{put(self(), doc, {{"made"}, true})};
     co_await door.commit(w);
   }
+  if (Cloud::uid() != own) throw Fail("nobody");
   adopt(doc);
   try { co_await fetchLog(); } catch (const Fail &) { /* 다음에 다시 본다 */ }
 }
+/** 로그아웃: 이 컴퓨터에 적어 둔 경쟁전 계정과 점수를 지운다 */
+void leave() { door.forget(), server = Json(), kept.clear(), Rank::save({}), Store::set(NONE, Json()); }
 static std::optional<Later<void>> opening;
 static Later<void> openUp(bool make) {
   std::exception_ptr bad;
@@ -263,10 +267,10 @@ Later<void> drop() {
 
 /** 게임을 켰을 때: 전에 경쟁전을 한 적이 있으면 기록을 가져온다. 지난번에 끝내지 않은 경기가 있으면 패배로 적고 바뀐 내용을 돌려준다 */
 Later<std::optional<Gone>> start() {
-  if (!on()) co_return std::nullopt;
+  if (!on() || !Cloud::in()) co_return std::nullopt;
   co_await Cloud::ready();
   const string own = Cloud::uid();
-  if (door.account()["of"].str != own && Store::text(NONE) == own) co_return std::nullopt;
+  if (!door.account() && Store::text(NONE) == own) co_return std::nullopt; // 다른 사람의 경쟁전 계정이 남아 있으면 아래에서 지운다
   try { co_await ready(false); } catch (const Fail &e) {
     if (e.type == "bad" && !door.account()) Store::set(NONE, own); // 아직 경쟁전을 한 적이 없는 계정
     throw;
@@ -275,5 +279,5 @@ Later<std::optional<Gone>> start() {
 }
 
 /** 오류를 사람이 읽을 문장으로 */
-string errorText(const Fail &e) { return e.type == "offline" ? "기록 서버에 연결하지 못했습니다. 인터넷 연결을 확인하고 다시 시도하세요." : e.type == "busy" ? "지난 경쟁전 결과를 정리하는 중입니다. 잠시 뒤 다시 시도하세요." : "기록 서버가 요청을 받아들이지 않았습니다. 잠시 뒤 다시 시도하세요."; }
+string errorText(const Fail &e) { return e.type == "nobody" ? "SHADOW 아이디로 로그인해 주세요." : e.type == "offline" ? "기록 서버에 연결하지 못했습니다. 인터넷 연결을 확인하고 다시 시도하세요." : e.type == "busy" ? "지난 경쟁전 결과를 정리하는 중입니다. 잠시 뒤 다시 시도하세요." : "기록 서버가 요청을 받아들이지 않았습니다. 잠시 뒤 다시 시도하세요."; }
 } // namespace Ladder

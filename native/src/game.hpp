@@ -193,7 +193,7 @@ string pct(int d);
 
 // ------------------------------------------------ 친구 화면
 namespace Social {
-struct Hooks { function<string()> name; function<void(string_view, string_view)> toast; function<void(string)> invite; function<void(string, bool)> answer; };
+struct Hooks { function<string()> name; function<void(string_view, string_view)> toast; function<void(string)> invite; function<void(string, bool)> answer; function<void()> login; };
 const string &icon(string_view name);
 void init(Hooks h);
 void render();

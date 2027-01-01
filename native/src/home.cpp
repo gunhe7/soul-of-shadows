@@ -507,6 +507,7 @@ static Later<void> search(SeekP x) {
 }
 void find(const string &mode) {
   if (busy() || !genuine()) return;
+  if (mode == "ranked" && Ladder::on() && !Cloud::in()) return Login::open(); // 티어는 아이디에 적는다
   if (seek && seek->mode == mode && !seek->bad) return say(cat("이미 ", modeName(mode), " 상대를 찾고 있습니다"));
   unseek(), withdraw();
   seek = std::make_shared<Seek>(Seek{mode, "매칭중", epoch()}), pill();
@@ -613,11 +614,14 @@ static void fromFriend(const string &uid, const Json &m) {
 static Later<void> renamed(string name) { try { co_await Cloud::rename(name); } catch (const Fail &) { /* 못 올렸으면 다음에 켤 때 다시 올린다 */ } }
 /** 이름을 바꾸면 서버와 친구에게도 알린다 */
 static void rename() { const string name = myName(); Ui::put(*$("#myname"), name), Store::set("name", name), Social::render(), renamed(name); }
+static void renew(), signOut();
 static void people() {
-  Social::init({myName, say, [](string uid) { invite(uid); }, [](string uid, bool ok) { answer(uid, ok); }});
+  Social::init({myName, say, [](string uid) { invite(uid); }, [](string uid, bool ok) { answer(uid, ok); }, Login::open});
   Ladder::init({myName, [](const Ladder::Gone &x) { row("ranked", x.foe, false, x.change); }});
   if (!Cloud::on()) return setText($(".lb-friend .ft"), "친구와 대전"); // 서버 없이는 방 번호로만 만난다
-  Cloud::init({myName, [](string name) { Ui::put(*$("#myname"), name), Store::set("name", name); }});
+  const auto called = [](string name) { Ui::put(*$("#myname"), name), Store::set("name", name), Social::render(); };
+  Cloud::init({myName, called, [] { signOut(), Login::gone(); }});
+  Login::init({myName, called, say, renew, signOut, [] { return !Ladder::settling() && !seek && !busy(); }});
   Friends::Hooks h;
   h.name = myName, h.unit = [] { return hall.sel; }, h.points = [] { return Rank::profile().points; };
   h.state = []() -> string { return busy() ? "match" : seeking ? "queue" : match && !match->over ? "practice" : "home"; };
@@ -658,43 +662,13 @@ static void choose(int i) {
   Sound::select(), View::moveTo(hall.sel, i);
   hall.sel = i, Store::set("unit", i), $("#myface")->style("--k", i);
 }
-/** 설정의 복구 코드: 다른 컴퓨터에서 같은 이름, 티어, 전적, 친구로 이어 한다 */
-static Later<void> restore(ElP go, string code) {
-  go->able(false);
-  string bad;
-  try { co_await Cloud::restore(code); } catch (const Fail &e) { bad = Cloud::errorText(e); }
-  Modal::close();
-  if (!bad.empty()) { say(bad, "warn"); co_return; }
-  Store::set("log", Json::array()), say("기록을 불러왔습니다", "good"), record(), Friends::leave(), Friends::start(), climb();
-}
-static Later<void> reveal(ElP show, ElP out, ElP msg) {
-  show->able(false);
-  string bad;
-  try { co_await Cloud::ready(); out->say(Cloud::showCode()), show->say("복사"), msg->say(""); } catch (const Fail &e) { bad = Cloud::errorText(e); }
-  if (!bad.empty()) msg->say(bad);
-  show->able(true);
-}
-static ElP keycode() {
-  const ElP b = el("section", "keycode", "<b>복구 코드</b><p>다른 컴퓨터에서 이 코드를 넣으면 이름, 티어, 전적, 친구가 이어집니다. 남에게 보여 주지 마세요. (친구에게 알려 주는 #숫자 코드와 다릅니다)</p>"
-    "<div><output></output><button class=\"btn stone small\">코드 보기</button></div><div><input maxlength=\"24\" placeholder=\"다른 컴퓨터의 코드 입력\"><button class=\"btn stone small\">불러오기</button></div><p class=\"msg\" role=\"status\"></p>");
-  const auto of = [&](El *e) { return e->shared_from_this(); };
-  const ElP show = of(b->all(".btn")[0]), load = of(b->all(".btn")[1]), out = of(b->find("output")), msg = of(b->find(".msg"));
-  show->click([=, s = std::weak_ptr<El>(show)](Event &) {
-    if (out->words().empty()) { reveal(s.lock(), out, msg); return; }
-    if (Ui::clipboard(out->words())) say("복구 코드를 복사했습니다", "good"); else msg->say("복사하지 못했습니다. 코드를 직접 적어 두세요.");
-  });
-  load->click([=, in = b->find("input")](Event &) {
-    string code;
-    for (const char c : in->value) if (isalnum((u8)c)) code += (char)toupper(c);
-    if (code.size() != 16) return (void)msg->say("코드 16자리를 모두 입력하세요.");
-    if (code == Cloud::code()) return (void)msg->say("이미 이 코드의 기록을 쓰고 있습니다.");
-    if (Ladder::settling() || seek) return (void)msg->say("상대를 찾거나 결과를 적는 중에는 불러올 수 없습니다.");
-    const string old = Cloud::showCode();
-    const ElP ask = el("div", "", cat("<p>지금의 이름, 티어, 전적, 친구가 불러온 기록으로 바뀝니다.</p>", old.empty() ? "" : cat("<p>지금 기록으로 돌아오려면 이 코드가 필요합니다: <b style=\"user-select:all\">", old, "</b></p>"))), r = el("div", "row"), go = el("button", "btn gold", "불러오기");
-    go->click([go = std::weak_ptr<El>(go), code](Event &) { restore(go.lock(), code); });
-    r->append(go), r->append(button("btn stone", "취소", [] { Modal::close(); })), ask->append(r), Modal::open("이 코드의 기록을 불러올까요?", ask, {.slim = true});
-  });
-  return b;
+/** 다른 계정으로 들어왔다: 친구와 티어를 그 계정의 것으로 다시 읽는다 */
+static void renew() { record(), Friends::leave(), Friends::start(), climb(); }
+static string newcomer() { return cat("영혼", 1000 + (int)(dice() * 9000)); } // 친구 목록에서 서로 알아볼 수 있게
+static void signOut() {
+  Friends::leave(), Ladder::leave(), Cloud::signOut();
+  const string name = newcomer();
+  Ui::put(*$("#myname"), name), Store::set("name", name), Store::set("log", Json::array()), record(), Social::render();
 }
 
 // ------------------------------------------------ 새 버전
@@ -752,9 +726,11 @@ static Later<void> take(NewsP n, ElP foot) {
   co_await wait(900);
   if (taking == flow) Install::again();
 }
-/** 홈에서 아무것도 하고 있지 않을 때 창을 띄운다 */
+/** 홈에서 아무것도 하고 있지 않은지 */
+static bool calm() { return settled && !match && !seek && !busy() && going.empty() && !Modal::shown() && !(Ui::doc.focus && Ui::doc.focus->tag == "input") && Ui::doc.body->attr("data-screen") == "home"; }
 static void offer() {
-  if (!news || !settled || match || seek || busy() || !going.empty() || Modal::shown() || (Ui::doc.focus && Ui::doc.focus->tag == "input") || Ui::doc.body->attr("data-screen") != "home") return;
+  if (Cloud::on() && calm()) Login::greet();
+  if (!news || !calm()) return;
   const NewsP n = std::make_shared<Care::News>(std::move(*news));
   news.reset();
   string list;
@@ -767,10 +743,10 @@ static void offer() {
 static void act(const string &what) {
   if (what == "play") view("play");
   else if (what == "rank") view("rank");
-  else if (what == "pal") Cloud::on() ? Social::open() : friendly();
+  else if (what == "pal") Cloud::on() ? Cloud::in() ? Social::open() : Login::open() : friendly();
   else if (what == "orbs") Cards::codex();
   else if (what == "how") showHow();
-  else if (what == "settings") Modal::open("설정", options(Cloud::on() ? keycode() : nullptr), {.mid = true});
+  else if (what == "settings") Modal::open("설정", options(Cloud::on() ? Login::card() : nullptr), {.mid = true});
   else if (what == "back") view(hallView == "level" ? "play" : "main"); // 한 화면 앞으로
   else if (what == "install") Install::open();
   else if (what == "mute") quiet(!muted);
@@ -827,7 +803,7 @@ Later<void> boot() {
 
   mouse.x = Ui::doc.w / 2, mouse.y = Ui::doc.h / 2;
   controls(), Keys::load(), quiet((bool)Store::get("mute"));
-  if (Store::text("name").empty()) Store::set("name", cat("영혼", 1000 + (int)(dice() * 9000))); // 친구 목록에서 서로 알아볼 수 있게
+  if (Store::text("name").empty()) Store::set("name", newcomer());
   El *name = $("#myname");
   Ui::put(*name, Store::text("name", "영혼"));
   name->hear("change", [](Event &) { rename(); }), name->hear("keydown", [](Event &e) { if (e.code == "Enter") Ui::focus(nullptr); });

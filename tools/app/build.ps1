@@ -55,7 +55,7 @@ $parts = @("/resource:$exe,app.exe", "/resource:$pak,game.pak", "/resource:$pape
 & $csc '/nologo' '/target:winexe' '/platform:x64' '/optimize+' '/codepage:65001' "/win32icon:$ico" "/win32manifest:$(Join-Path $here 'app.manifest')" '/r:System.Windows.Forms.dll' '/r:System.Drawing.dll' '/r:Microsoft.CSharp.dll' "/out:$setup" $parts $info (Join-Path $here 'setup.cs')
 if ($LASTEXITCODE) { throw '설치 파일을 만들지 못했습니다' }
 
-# 게임과 내려받기 화면(docs)이 보는 목록. 파일은 깃허브의 릴리스(v버전)에 올리고, 이 목록은 docs\app.json 에 넣어 공개한다
+# 게임과 SHADOW.net 이 보는 목록. 파일은 깃허브의 릴리스(v버전)에 올리고, 이 목록은 docs\app.json 에 넣어 공개한다
 $from = "https://github.com/gunhe7/soul-of-shadows/releases/download/v$version"
 $hash = { param($f) (Get-FileHash $f -Algorithm SHA256).Hash.ToLower() }
 $file = { param($name, $f) "    { `"name`": `"$name`", `"url`": `"$from/$(Split-Path $f -Leaf)`", `"size`": $((Get-Item $f).Length), `"sha256`": `"$(& $hash $f)`" }" }

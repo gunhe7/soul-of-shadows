@@ -12,6 +12,7 @@
 #include <windows.h>
 #include <winhttp.h>
 #include <bcrypt.h>
+#include <wincrypt.h>
 
 namespace Web {
 static std::mutex gate; // 아래 셋을 지킨다
@@ -214,6 +215,64 @@ string sha256(std::string_view s) {
   string o;
   for (const u8 b : d) o += "0123456789abcdef"[b >> 4], o += "0123456789abcdef"[b & 15];
   return o;
+}
+using Bin = vector<u8>;
+static string hexOf(const u8 *p, size_t n) { string o; for (size_t i = 0; i < n; i++) o += "0123456789abcdef"[p[i] >> 4], o += "0123456789abcdef"[p[i] & 15]; return o; }
+static Bin binOf(const string &hex) {
+  const auto digit = [](char c) { return c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : 0; };
+  Bin b;
+  for (size_t i = 0; i + 1 < hex.size(); i += 2) b.push_back((u8)(digit(hex[i]) << 4 | digit(hex[i + 1])));
+  return b;
+}
+static string hmac(const u8 *key, std::string_view say) { u8 d[32]{}; BCryptHash(BCRYPT_HMAC_SHA256_ALG_HANDLE, (PUCHAR)key, 32, (PUCHAR)say.data(), (ULONG)say.size(), d, 32); return hexOf(d, 32); }
+Later<Keys> derive(string word, string salt, int rounds) {
+  const Later<Keys> out;
+  if (!work([=](HINTERNET) mutable {
+    u8 k[32]{};
+    const bool ok = BCryptDeriveKeyPBKDF2(BCRYPT_HMAC_SHA256_ALG_HANDLE, (PUCHAR)word.data(), (ULONG)word.size(), (PUCHAR)salt.data(), (ULONG)salt.size(), (ULONGLONG)rounds, k, 32, 0) >= 0;
+    const Keys d{hmac(k, "auth").substr(0, 48), hmac(k, "vault")};
+    SecureZeroMemory(word.data(), word.size()), SecureZeroMemory(k, 32);
+    Jobs::fromAfar([out, ok, d] { if (ok) out.ok(d); else out.no(Fail("offline")); });
+  })) out.no(Fail("offline"));
+  return out;
+}
+constexpr size_t NONCE = 12, TAG = 16;
+static bool cipher(bool shut, const Bin &key, const string &label, u8 *nonce, u8 *tag, const Bin &in, Bin &out) {
+  BCRYPT_ALG_HANDLE alg = nullptr;
+  BCRYPT_KEY_HANDLE k = nullptr;
+  bool ok = false;
+  if (key.size() == 32 && BCryptOpenAlgorithmProvider(&alg, BCRYPT_AES_ALGORITHM, nullptr, 0) >= 0 &&
+      BCryptSetProperty(alg, BCRYPT_CHAINING_MODE, (PUCHAR)BCRYPT_CHAIN_MODE_GCM, sizeof BCRYPT_CHAIN_MODE_GCM, 0) >= 0 &&
+      BCryptGenerateSymmetricKey(alg, &k, nullptr, 0, (PUCHAR)key.data(), 32, 0) >= 0) {
+    BCRYPT_AUTHENTICATED_CIPHER_MODE_INFO m;
+    BCRYPT_INIT_AUTH_MODE_INFO(m);
+    m.pbNonce = nonce, m.cbNonce = NONCE, m.pbTag = tag, m.cbTag = TAG, m.pbAuthData = (PUCHAR)label.data(), m.cbAuthData = (ULONG)label.size();
+    ULONG n = 0;
+    out.assign(in.size(), 0);
+    ok = (shut ? BCryptEncrypt(k, (PUCHAR)in.data(), (ULONG)in.size(), &m, nullptr, 0, out.data(), (ULONG)out.size(), &n, 0) : BCryptDecrypt(k, (PUCHAR)in.data(), (ULONG)in.size(), &m, nullptr, 0, out.data(), (ULONG)out.size(), &n, 0)) >= 0;
+  }
+  if (k) BCryptDestroyKey(k);
+  if (alg) BCryptCloseAlgorithmProvider(alg, 0);
+  return ok;
+}
+string seal(const string &key, const string &text, const string &label) {
+  Bin b(NONCE + TAG), out;
+  luck(b.data(), NONCE);
+  if (!cipher(true, binOf(key), label, b.data(), b.data() + NONCE, Bin(text.begin(), text.end()), out)) throw Fail("offline");
+  b.insert(b.end(), out.begin(), out.end());
+  DWORD n = 0;
+  CryptBinaryToStringA(b.data(), (DWORD)b.size(), CRYPT_STRING_BASE64 | CRYPT_STRING_NOCRLF, nullptr, &n);
+  string s(n, 0);
+  CryptBinaryToStringA(b.data(), (DWORD)b.size(), CRYPT_STRING_BASE64 | CRYPT_STRING_NOCRLF, s.data(), &n), s.resize(n);
+  return s;
+}
+string unseal(const string &key, const string &boxed, const string &label) {
+  DWORD n = 0;
+  if (boxed.empty() || !CryptStringToBinaryA(boxed.data(), (DWORD)boxed.size(), CRYPT_STRING_BASE64, nullptr, &n, nullptr, nullptr) || n < NONCE + TAG) return "";
+  Bin b(n), out;
+  CryptStringToBinaryA(boxed.data(), (DWORD)boxed.size(), CRYPT_STRING_BASE64, b.data(), &n, nullptr, nullptr), b.resize(n);
+  if (!cipher(false, binOf(key), label, b.data(), b.data() + NONCE, Bin(b.begin() + NONCE + TAG, b.end()), out)) return "";
+  return string(out.begin(), out.end());
 }
 void luck(void *to, size_t n) { if (BCryptGenRandom(nullptr, (PUCHAR)to, (ULONG)n, BCRYPT_USE_SYSTEM_PREFERRED_RNG) < 0) throw std::runtime_error("무작위 값을 만들지 못함"); }
 string uuid() {

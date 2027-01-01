@@ -401,7 +401,7 @@ static void frame() {
   if (Ui::cursor() != cur) { cur = Ui::cursor(); POINT p; GetCursorPos(&p); if (WindowFromPoint(p) == Window::hwnd && ScreenToClient(Window::hwnd, &p) && p.x >= 0 && p.y >= 0 && p.x < W && p.y < H) showCursor(); }
   bubble(now);
   static bool typing = true;
-  if (Ui::writing() != typing) { typing = Ui::writing(); if (typing) ImmAssociateContextEx(Window::hwnd, nullptr, IACE_DEFAULT); else ImmAssociateContext(Window::hwnd, nullptr); } // 글을 쓰지 않을 때는 한글 자판이어도 키가 그대로 온다
+  if (Ui::hangul() != typing) { typing = Ui::hangul(); if (typing) ImmAssociateContextEx(Window::hwnd, nullptr, IACE_DEFAULT); else ImmAssociateContext(Window::hwnd, nullptr); } // 글을 쓰지 않을 때는 한글 자판이어도 키가 그대로 온다
   busy = false;
 }
 /** 창이 가려져 있는 동안: 그리지 않고, 방장의 계산과 온라인만 잇는다 */

@@ -36,7 +36,8 @@ void render() {
   for (const Face &f : Friends::list()) (f.ok ? f.state.empty() ? off : on : f.mine ? wait : asks).push_back(f);
   const size_t pals = on.size() + off.size();
   const auto &why = Friends::trouble();
-  setHtml(box, asks.size() + pals ? group("받은 요청", asks, askRow) + group("접속 중", on, row) + group("오프라인", off, row)
+  if (!Cloud::in()) setHtml(box, "<li class=\"fr-none\">로그인하면 친구를 만나고<br>경쟁전을 할 수 있습니다.<button class=\"fr-btn hot\" data-fr=\"login\">로그인</button></li>");
+  else setHtml(box, asks.size() + pals ? group("받은 요청", asks, askRow) + group("접속 중", on, row) + group("오프라인", off, row)
     : cat("<li class=\"fr-none\">", why ? cat(Cloud::errorText(*why), "<button class=\"fr-btn\" data-fr=\"retry\">다시 시도</button>") : Friends::ready() ? "아직 친구가 없습니다.<br>친구의 고유 코드로<br>요청을 보내 보세요." : "친구 목록을 불러오는 중", "</li>"));
   setHtml($(".sd-tab[data-fr=tab-friends]"), cat("친구", pals ? cat("<em>", on.size(), "/", pals, "</em>") : "", asks.empty() ? "" : cat("<i class=\"sd-new\">", asks.size(), "</i>")));
   const string tag = Cloud::myTag();
@@ -113,6 +114,7 @@ static void press(El *b) {
     if (Cloud::myTag().empty()) return;
     if (Ui::clipboard(me())) ctl->toast("내 코드를 복사했습니다: " + me(), "good"); else ctl->toast(cat("복사하지 못했습니다. 내 코드는 ", me(), " 입니다"), "warn");
   } else if (fr.starts_with("tab-")) show(fr.substr(4)), Friends::look();
+  else if (fr == "login") ctl->login();
   else if (fr == "add") open();
   else if (fr == "send") send();
   else if (fr == "retry") retry();

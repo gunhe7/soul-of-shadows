@@ -68,6 +68,7 @@ int glCreateFramebuffer() { return fresh(::glGenFramebuffers); }
 void glDeleteFramebuffer(int f) { const GLuint i = (GLuint)f; ::glDeleteFramebuffers(1, &i); }
 void glBindFramebuffer(int t, int f) { ::glBindFramebuffer((GLenum)t, f ? (GLuint)f : screen); }
 void glFramebufferTexture(int att, int t) { ::glFramebufferTexture2D(GL_FRAMEBUFFER, (GLenum)att, GL_TEXTURE_2D, (GLuint)t, 0); }
+void glDrawBuffers(int n) { const GLenum to[4] = {GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT0 + 1, GL_COLOR_ATTACHMENT0 + 2, GL_COLOR_ATTACHMENT0 + 3}; ::glDrawBuffers(n, to); }
 void glViewport(int w, int h) { ::glViewport(0, 0, w, h); }
 void glEnable(int c) { ::glEnable((GLenum)c); }
 void glDisable(int c) { ::glDisable((GLenum)c); }

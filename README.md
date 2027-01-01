@@ -98,7 +98,8 @@ SHADOW.net 앱에서 설치하고 켭니다 (윈도우 10, 11). 바탕 화면의
 | `js/view.js` | 카메라, 공격과 구슬의 효과, 영혼의 비행, 체력바 |
 | `js/hud.js`, `js/guide.js`, `css/` | 화면 표시와 게임 방법 |
 | `js/desk3d.js`, `js/deskwasm.js` | 상점의 3D 주머니와 받침 |
-| `js/forge.js`, `js/forgewasm.js`, `js/cards.js`, `js/glbridge.js` | 인트로, 홈의 단추, 구슬 카드 (SHADOWS의 렌더러) |
+| `js/forge.js`, `js/forgewasm.js`, `js/cards.js`, `js/glbridge.js` | 홈의 단추, 구슬 카드 (SHADOWS의 렌더러) |
+| `tools/desk/dawn.hpp`, `assets/intro-*.webp`, `assets/intro.m4a` | 시작 로고: 안개 속의 돌기둥 SHADOW |
 | `js/sfx.js`, `js/sound.js`, `js/synth.js` | 효과음 묶음, 소리를 트는 곳, 합성 악기 |
 | `js/main.js`, `js/keys.js`, `js/net.js` | 진행, 입력과 키 설정, 온라인 |
 | `js/cloud.js`, `js/friends.js`, `js/social.js` | 계정과 고유 코드, 친구의 접속과 신청, 친구 화면 |
@@ -150,6 +151,14 @@ node native/test/pass.mjs
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools\app\build.ps1
 ```
+
+## 시작 로고
+
+게임을 켜면 안개 속에서 돌기둥 SHADOW가 드러난 뒤 홈으로 넘어갑니다. SHADOW 홈페이지의 첫 화면과 같은 장면이고, SHADOWS도 똑같은 것을 씁니다. 보랏빛 하나가 글자 뒤를 왼쪽에서부터 스쳐 와 음악이 터지는 1.67초에 O의 눈에서 금빛으로 터지고, 그 뒤로는 들리는 소리의 크기만큼 밝아집니다. 아무 곳이나 누르거나 아무 키나 누르면 건너뜁니다.
+
+- 그림과 시간 흐름은 `tools/desk/dawn.hpp`입니다. SHADOWS의 `cpp/dawn.hpp`와 똑같은 파일이라 한쪽을 고치면 다른 쪽에도 그대로 옮깁니다.
+- 밑그림 `assets/intro-a.webp`, `intro-n.webp`, `intro-i.webp`(은은한 빛, 법선과 거칠기, 글자와 깊이)는 Blender에서 굽습니다.
+- `assets/intro.m4a`를 바꾸면 `native/src/home.cpp`의 `intro`에 적은 시각과 `dawn.hpp`의 `LOUD`(50ms마다 잰 소리 크기)를 다시 잽니다.
 
 ## 효과음
 

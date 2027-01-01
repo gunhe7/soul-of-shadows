@@ -35,6 +35,8 @@ Pic *pic(const string &name);
 bool sizeOf(const string &name, int &w, int &h); // 풀지 않고 크기만
 /** 꾸러미의 그림을 점으로 푼다 (커서와 아이콘에 쓴다) */
 vector<u8> pixels(const string &name, int &w, int &h);
+/** 꾸러미에 담긴 꼴에서 점으로 되돌린다. 어느 가닥에서 불러도 된다 */
+vector<u8> unsieve(const vector<u8> &d, int &w, int &h);
 Ref<ID2D1DeviceContext> context();
 Ref<ID2D1Bitmap1> canvas(int w, int h, const void *px = nullptr); // 그릴 수 있는 판
 vector<u8> read(ID2D1Bitmap1 *b, int w, int h); // 판의 점 (BGRA)

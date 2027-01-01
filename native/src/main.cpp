@@ -422,7 +422,7 @@ static int run() {
   std::future<bool> whole; // 꾸러미가 원래 것인지 다른 가닥에서 본다
   if (!afterFrame || getenv("SOUL_SEAL")) whole = std::async(std::launch::async, [] { return Web::sha256({(const char *)pack.file.data(), pack.file.size()}) == SEAL_PAK; });
   // 오래 걸리는 것은 여러 가닥에서 한꺼번에: 소리, D3D 장치, 모형을 푸는 일
-  Sound::init(pack), Draw::ahead(), pack.ahead([](const string &n) { return !n.starts_with("img/") && !n.starts_with("snd/"); });
+  Sound::init(pack), Draw::ahead(), Forge::ahead(pack), pack.ahead([](const string &n) { return !n.starts_with("img/") && !n.starts_with("snd/"); });
   const bool first = GetFileAttributesW((folder + L"data\\save.json").c_str()) == INVALID_FILE_ATTRIBUTES;
   Store::open(folder + L"data\\save.json");
   if (first) for (const auto &[k, v] : Care::old(folder).obj) Store::set(k, v); // 크롬 엔진으로 돌던 옛 프로그램에서 이어 간다

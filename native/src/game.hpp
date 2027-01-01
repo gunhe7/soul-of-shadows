@@ -83,6 +83,7 @@ bool shown();
 namespace Forge {
 extern bool on; // 쓸 수 있는지
 V3 tintOf(const string &card);
+void ahead(const Pack &pack); // 시작 로고의 밑그림을 다른 가닥에서 미리 푼다
 void home(), homeEnd(), homeRest(), homeWake();
 void size(); // 창의 크기가 바뀌었다
 void frame(double ms); // 한 장면마다

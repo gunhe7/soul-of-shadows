@@ -31,7 +31,7 @@ async function start() {
   x = instance.exports;
   x._initialize?.();
   x.init();
-  for (const k of ['intro', 'relief', 'plate', 'glow', 'orb', 'band', 'logo']) x.warm(KIND[k]);
+  for (const k of ['relief', 'plate', 'glow', 'orb', 'band', 'logo']) x.warm(KIND[k]);
   if (gl.isContextLost()) return null;
 
   // -- 마스크 -> 돋을새김 텍스처 (같은 글자는 다시 만들지 않는다) --
@@ -367,50 +367,7 @@ async function start() {
 
   // ================================================================ 홈 화면
   const shown = (el) => !!el && el.getClientRects().length > 0;
-  // ================================================================ 시작 로고
-  /** host 를 가득 채운 어둠에서 Soul of Shadows 가 드러난다. hit = 타격 순간(초), swell = 빛이 한 번 더 지나가는 순간(초), end = 사라지기 시작(초). skip = 건너뛰기 약속. 화면이 완전히 어두워지면 끝난다 */
-  api.intro = async (host, { hit, swell, end, still = false, skip, onStart }) => {
-    await logoFonts();
-    const keep = detail;
-    let logo = null;
-    const layout = () => {
-      const box = host.getBoundingClientRect();
-      center = null;
-      mount(host, box, 2.6e6);
-      x.begin(SCENE.flat, box.width, box.height, 0);
-      const lw = Math.min(box.width * 0.62, box.height * 1.3);
-      logo = logoMask(lw, K * 1.1, false, 0, true);
-    };
-    layout();
-    api.onDetail = layout;
-    window.addEventListener('resize', layout);
-    let quit = 0; // 건너뛴 순간 (초)
-    let t0 = 0;
-    skip.then(() => (quit = Math.max((performance.now() - t0) / 1000, 0.001)));
-    api.introAt = (t, dt, light = 1) => x.intro(t, dt, hit, swell, light, logo.tex, logo.hw, logo.hh, logo.k, logo.split, canvas.width, canvas.height); // 정지 화면 확인용
-    // 처음 그릴 때 그래픽 카드가 셰이더를 준비하느라 멈춘다. 시계를 켜기 전에 어둠 속에서 미리 겪는다
-    api.introAt(hit + 0.01, 0.02, 0);
-    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
-    layout();
-    await new Promise((done) => {
-      run((dt, now) => {
-        if (!t0) {
-          t0 = now;
-          host.classList.add('play');
-          onStart?.();
-        }
-        const t = (now - t0) / 1000;
-        const out = quit ? (t - quit) / 0.28 : (t - end) / 0.6;
-        const light = Math.min(1, Math.max(0, 1 - out));
-        still ? api.introAt(hit + 1.12, 0.016, light * Math.min(1, t / 0.5)) : api.introAt(t, dt, light);
-        if (out >= 1) done();
-      });
-      skip.then(() => setTimeout(done, 700)); // 창이 가려져 그리기가 멈춰 있어도 넘어간다
-    });
-    window.removeEventListener('resize', layout);
-    api.stop();
-    detail = keep;
-  };
+  // 시작 로고는 윈도우 프로그램에만 있다 (tools/desk/dawn.hpp)
 
   let homeEl = null;
   let homeOff = null;

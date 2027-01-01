@@ -1,4 +1,4 @@
-// 대장간 (js/forge.js): 홈의 금속 판과 글씨, 구슬 카드, 시작 로고. 그리는 것은 SHADOWS 의 C++ (tools/desk/forge.cpp) 를 그대로 쓴다
+// 대장간 (js/forge.js): 홈의 금속 판과 글씨, 구슬 카드, 시작 로고. 그리는 것은 SHADOWS 의 C++ (tools/desk/forge.cpp, dawn.hpp) 를 그대로 쓴다
 // (1) 메뉴에 놓인 것의 자리와 글자를 읽어 흑백 그림으로 넘기고 (2) 언제 다시 그릴지를 정한다
 #include "game.hpp"
 #include "kit.hpp"
@@ -412,31 +412,29 @@ void build(El &host, const string &type, int side) {
   sweep();
 }
 
-// ================================================ 로고
-struct { ElP box; Show s{}; Later<void> skip, done; function<void()> onStart; double t0 = 0, quit = 0; std::optional<Logo> logo; } in;
+// ================================================ 시작 로고: 안개 속의 돌기둥 SHADOW (tools/desk/dawn.hpp)
+struct Sheet { int w = 0, h = 0; vector<u8> px; };
+std::future<Sheet> sheets[3]; // 밑그림: 은은한 빛, 법선과 거칠기, 글자와 깊이
+struct { ElP box; Show s{}; Later<void> skip, done; function<void()> onStart; double t0 = 0, quit = 0, fine = 1; } in;
 void introLay() {
   const Rect box = in.box->rect();
-  center.reset(), O = box, stage.mount(*in.box, box, 2.6e6), K = stage.scale;
-  Kit::begin(Kit::S_FLAT, (float)box.w, (float)box.h, 0);
-  in.logo = logoMask(std::min(box.w * 0.62, box.h * 1.3), K * 1.1);
+  stage.mount(*in.box, box, std::min(box.w * box.h * Ui::doc.ratio * Ui::doc.ratio, 3.7e6) * in.fine); // 화면의 점 그대로. 밑그림(2560x1440)보다 곱게는 그리지 않는다
 }
-void introAt(double t, double dt, double light) {
-  const Logo &l = *in.logo;
-  stage.begin(), Kit::intro((float)t, (float)dt, (float)in.s.hit, (float)in.s.swell, (float)light, l.tex, (float)l.hw, (float)l.hh, (float)l.k, (float)l.split, stage.g.w, stage.g.h), stage.end();
-}
+void introAt(double t, double light) { stage.begin(), Kit::Dawn::draw((float)t, (float)in.s.hit, (float)in.s.swell, (float)light, stage.g.w, stage.g.h), stage.end(); }
 void introStep(double now) {
-  const double dt = std::min((now - drawn) / 1000, 0.1);
-  drawn = now;
   if (!in.t0) { in.t0 = now, in.box->add("play"); if (in.onStart) in.onStart(); }
   const double t = (now - in.t0) / 1000;
   if (in.skip.done() && !in.quit) in.quit = std::max(t, 0.001);
   const double out = in.quit ? (t - in.quit) / 0.28 : (t - in.s.end) / 0.6;
-  introAt(t, dt, clampd(1 - out));
-  if (out >= 1) mode = Mode::none, stage.el->remove(), in.done.ok(), in.box = nullptr;
+  introAt(t, clampd(1 - out));
+  if (out >= 1) mode = Mode::none, stage.el->remove(), Kit::Dawn::finish(), in.done.ok(), in.box = nullptr;
 }
 } // namespace
 
 // ------------------------------------------------ 밖에서 부르는 것
+void ahead(const Pack &pack) {
+  for (int i = 0; i < 3; i++) sheets[i] = std::async(std::launch::async, [&pack, i] { Sheet s; s.px = Draw::unsieve(pack.raw(string("img/assets/intro-") + "ani"[i] + ".webp"), s.w, s.h); return s; });
+}
 V3 tintOf(const string &type) { const F3 t = artOf(type).tint; return {t[0], t[1], t[2]}; }
 static void ready() { static bool did = false; if (!did) did = true, Kit::init(), Ui::doc.panes.push_back(hall.el = Ui::make("canvas", "forge-canvas")), Ui::doc.panes.push_back(stage.el = Ui::make("canvas", "forge-canvas")); }
 void home() {
@@ -506,8 +504,15 @@ void cardLeave() { if (mode == Mode::card) Kit::leave(); }
 void cardEnd() { if (mode == Mode::card) mode = Mode::none, stage.el->remove(); }
 Later<void> intro(ElP box, Show s, Later<void> skip, function<void()> onStart) {
   ready(), Ui::settle();
-  in.box = box, in.s = s, in.skip = skip, in.done = {}, in.onStart = std::move(onStart), in.t0 = in.quit = 0;
-  introLay(), introAt(s.hit + 0.01, 0.02, 0), glFinish(), introLay(); // 셰이더를 준비하느라 멈추는 것을, 시계를 켜기 전 어둠 속에서 미리 겪는다
+  in.box = box, in.s = s, in.skip = skip, in.done = {}, in.onStart = std::move(onStart), in.t0 = in.quit = 0, in.fine = 1;
+  Kit::Dawn::warmUp(), glActiveTexture(GL_TEXTURE0);
+  int id[3];
+  for (int i = 0; i < 3; i++) { const Sheet q = sheets[i].get(); id[i] = (int)makeTex(q.w, q.h, GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE, GL_LINEAR_MIPMAP_LINEAR, GL_CLAMP_TO_EDGE, GL_LINEAR, q.px.data()).id, glGenerateMipmap(GL_TEXTURE_2D); }
+  Kit::Dawn::setArt(id[0], id[1], id[2]), introLay();
+  // 셰이더를 준비하느라 멈추는 것을, 시계를 켜기 전 어둠 속에서 미리 겪는다. 이어서 한 장 그리는 데 걸리는 시간을 재어, 무거우면 덜 곱게 그린다
+  const auto trial = [&] { const double from = nowMs(); introAt(s.hit + 0.4, 0), glFinish(); return nowMs() - from; };
+  trial();
+  if (const double ms = std::min(trial(), trial()); ms > 10) in.fine = std::max(10 / ms, 0.25), introLay();
   start(Mode::intro);
   const Later<void> done = in.done;
   co_await done;

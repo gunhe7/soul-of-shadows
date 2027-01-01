@@ -83,8 +83,9 @@ bool sizeOf(const string &name, int &w, int &h) {
 }
 vector<u8> pixels(const string &name, int &w, int &h) {
   w = h = 0;
-  if (!from->has("img/" + name)) return {};
-  const vector<u8> d = from->get("img/" + name);
+  return from->has("img/" + name) ? unsieve(from->get("img/" + name), w, h) : vector<u8>{};
+}
+vector<u8> unsieve(const vector<u8> &d, int &w, int &h) {
   w = d[0] | d[1] << 8, h = d[2] | d[3] << 8;
   vector<u8> o((size_t)w * h * 4);
   const int row = w * 4;

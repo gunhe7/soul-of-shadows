@@ -315,7 +315,7 @@ body.rite.solo::after { content: 'Space  건너뛰기'; display: grid; align-ite
 #fade { position: fixed; inset: 0; background: #0b0918; opacity: 0; pointer-events: none; transition: opacity .5s; z-index: 30; }
 /* 시작 로고가 뜰 어둠. 기다리는 동안 별이 깜박인다 */
 #load { position: fixed; inset: 0; z-index: 90; background: #000; cursor: var(--cur-hand); overflow: hidden; transition: opacity .6s; } #load::after { content: ''; position: absolute; left: 50%; bottom: 9%; width: 14px; height: 14px; margin-left: -7px; background: #e9bf6a; clip-path: polygon(50% 0, 59% 41%, 100% 50%, 59% 59%, 50% 100%, 41% 59%, 0 50%, 41% 41%); opacity: 0; animation: bootwait 1.4s .8s ease-in-out infinite; } #load::before { content: '처음 한 번은 조금 걸립니다'; position: absolute; left: 0; right: 0; bottom: 14%; text-align: center; font-size: 15px; color: #a895c8; opacity: 0; animation: bootsay .6s 3s forwards; } @keyframes bootsay { to { opacity: 1; } } #load:is(.play, .gone)::before, #load:is(.play, .gone)::after { content: none; } @keyframes bootwait { 50% { opacity: .9; } }
-#load img { position: absolute; left: 50%; top: 50%; width: min(60vw, 900px); transform: translate(-50%, -54%); animation: cutinFade 1.1s; } #load .forge-canvas { z-index: 0; } #load.gone { opacity: 0; pointer-events: none; }
+#load .forge-canvas { z-index: 0; } #load.gone { opacity: 0; pointer-events: none; }
 @media (max-width: 900px) { #feed { display: none; } }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: .01s !important; } }
 

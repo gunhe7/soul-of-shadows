@@ -959,7 +959,7 @@ const App = (() => {
     await Promise.allSettled([sceneReady, Promise.race([document.fonts.ready, wait(5000)])]); // 느린 컴퓨터에서도 3D 장면이 다 준비된 다음에 시작한다
     await warm();
     addEventListener('resize', () => R.resize());
-    await intro(await forge);
+    await forge;
     // 어둠 뒤에서 홈을 다 그린 다음 어둠을 걷는다
     Sound.music('home');
     document.hidden || await findBeat();
@@ -974,27 +974,7 @@ const App = (() => {
       w.onmessage = () => document.hidden && match && match.behind();
     } catch { /* 일꾼을 만들 수 없는 창 */ }
   }
-  // 시작 로고: 어둠 속에서 금빛 로고가 드러난 뒤 홈으로 넘어간다. 시각(초)은 음악(assets/intro.m4a)의 흐름에 맞췄다: 터지는 순간, 다시 차오르는 순간, 어두워지기 시작
-  const INTRO = { hit: 1.67, swell: 4.2, end: 5 };
-  async function intro(f) {
-    const box = $('#load'), still = matchMedia('(prefers-reduced-motion: reduce)').matches, song = Sound.intro();
-    let skip;
-    const skipped = new Promise((r) => (skip = r)), key = (e) => {
-      if (e.repeat || e.ctrlKey || e.altKey || e.metaKey || /^F\d|Shift|Control|Alt|Meta/.test(e.key)) return;
-      e.preventDefault(), e.stopPropagation(), Sound.unlock(), skip();
-    };
-    addEventListener('keydown', key, true), box.addEventListener('pointerdown', skip), skipped.then(song.hush);
-    await Promise.race([song.ready, wait(1500), skipped]); // 음악이 먼저 와 있어야 터지는 순간이 맞는다
-    try {
-      if (f) await f.intro(box, { ...INTRO, end: still ? 2.4 : INTRO.end, still, skip: skipped, onStart: song.play });
-      else {
-        box.classList.add('play'), box.append(Object.assign(new Image(), { src: 'assets/logo-soul.webp', alt: 'Soul of Shadows' }));
-        await Promise.race([wait(2400), skipped]);
-        box.replaceChildren();
-      }
-    } catch (e) { console.warn('intro', e); }
-    removeEventListener('keydown', key, true);
-  }
+  // 시작 로고는 윈도우 프로그램에만 있다 (native/src/home.cpp 의 intro)
   /** 프레임 제한 '자동': 모니터 신호 n 번에 한 장을 그린다(n = 4/3 이면 네 번에 세 장). 그래픽 장치를 꽉 채워 돌리면 조금만 무거워져도 끊기므로, 대전은 1초에 165장, 홈은 125장까지만 그린다.
       그래도 밀리면 한 단계 늦추고, 한동안 밀리지 않으면 다시 당겨 본다. 당겼다가 곧 밀리면 다음에는 두 배 오래 기다린다 */
   const beat = { at: null, n: 1, tick: 17, gaps: [], was: 0, drawn: 0, phase: 0, sum: 0, count: 0, late: 0, bad: 0, calm: 0, hold: 12000, tried: 0 };

@@ -784,7 +784,7 @@ static Later<void> warm() {
   co_await wait(0);
   HUD::hide(), HUD::fresh(), load->style("opacity", "");
 }
-// 시작 로고: 어둠 속에서 금빛 로고가 드러난 뒤 홈으로 넘어간다. 시각(초)은 음악의 흐름에 맞췄다: 터지는 순간, 다시 차오르는 순간, 어두워지기 시작
+// 시작 로고: 안개 속에서 돌기둥 SHADOW 가 드러난 뒤 홈으로 넘어간다 (tools/desk/dawn.hpp). 시각(초)은 음악의 흐름에 맞췄다: 터지는 순간, 다시 차오르는 순간, 어두워지기 시작
 static Later<void> intro() {
   const ElP box = $("#load")->shared_from_this();
   const Later<void> skip;

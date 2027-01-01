@@ -1,13 +1,13 @@
 {
-  "version": "2.6.0",
-  "setup": 231157760,
+  "version": "2.7.0",
+  "setup": 231164416,
   "notes": [
-    "SHADOW 아이디로 로그인합니다. 아이디 하나로 SHADOW.net과 두 게임을 함께 쓰고, 다른 컴퓨터에서도 이어집니다",
-    "하던 기록은 아이디를 만들면 그대로 이어집니다. 적어 둔 복구 코드는 버리지 마세요. 비밀번호를 잊었을 때 SHADOW.net에서 씁니다",
-    "로그인하지 않아도 컴퓨터 대전과 빠른 대전을 할 수 있습니다. 경쟁전과 친구는 로그인하면 열립니다"
+    "이제 게임은 SHADOW.net에서 켭니다. 바탕 화면의 아이콘을 누르면 SHADOW.net이 이 게임의 화면으로 열립니다",
+    "SHADOW.net에는 SHADOW 아이디로 로그인합니다. 아이디가 없으면 그 자리에서 만들고, 이 컴퓨터에서 하던 기록을 이어 갈 수 있습니다",
+    "SHADOW.net이 없으면 홈페이지에서 받아 설치하세요"
   ],
   "files": [
-    { "name": "Soul of Shadows.exe", "url": "https://github.com/gunhe7/soul-of-shadows/releases/download/v2.6.0/SoulOfShadows.exe", "size": 5141504, "sha256": "ca6b3836f92b256f4f53056b750b885387d4387ae6bed5f48339dcea15e1ea30" },
-    { "name": "game.pak", "url": "https://github.com/gunhe7/soul-of-shadows/releases/download/v2.6.0/game.pak", "size": 224259513, "sha256": "64969308fb3587a7e37d5dae7f1817ce4052020507ec271b6af00d927305b2d5" }
+    { "name": "Soul of Shadows.exe", "url": "https://github.com/gunhe7/soul-of-shadows/releases/download/v2.7.0/SoulOfShadows.exe", "size": 5147648, "sha256": "b6cb98b2423c649272b045a5228477e0cdebd033a0e04e9a9831472c9a390ec7" },
+    { "name": "game.pak", "url": "https://github.com/gunhe7/soul-of-shadows/releases/download/v2.7.0/game.pak", "size": 224259513, "sha256": "64969308fb3587a7e37d5dae7f1817ce4052020507ec271b6af00d927305b2d5" }
   ]
 }

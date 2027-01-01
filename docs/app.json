@@ -1,15 +1,14 @@
 {
-  "version": "2.3.0",
-  "setup": 144322048,
+  "version": "2.4.0",
+  "setup": 200282112,
   "notes": [
-    "캐릭터 다섯의 두건과 망토를 SHADOWS의 두꺼운 천과 금실 자수로 새로 만들었습니다",
-    "망토가 몸의 움직임에 따라 무겁게 흔들립니다",
-    "무기를 쥔 손을 자연스러운 모양으로 고쳤습니다",
-    "구슬 상점의 배경과 배치, 구슬 설명, 장착 칸을 새로 만들었습니다",
-    "캐릭터 프로필 그림을 새로 그렸습니다"
+    "홈 화면을 새로 만들었습니다. 단추와 틀을 돌과 금으로 깎고, 배경이 넓게 보입니다",
+    "균열의 몬스터 넷을 처음부터 새로 깎았습니다. 골렘, 와이번, 주술사, 사냥개의 생김새가 훨씬 세밀해졌습니다",
+    "몬스터가 나오는 균열의 돌문도 새로 만들었습니다",
+    "화면이 느린 컴퓨터에서 세라포트, 블레이드러너, 섀도우스트라이커의 몸이 사라져 보이던 오류를 고쳤습니다"
   ],
   "files": [
-    { "name": "Soul of Shadows.exe", "url": "https://github.com/gunhe7/soul-of-shadows/releases/download/v2.3.0/SoulOfShadows.exe", "size": 4974592, "sha256": "a8480bf8926e920bc9cc2b734d59dd3dd59ab9212b3d41c36f537687cf54b7fe" },
-    { "name": "game.pak", "url": "https://github.com/gunhe7/soul-of-shadows/releases/download/v2.3.0/game.pak", "size": 137594174, "sha256": "4122a5ea496f0e5ad68da68e3cd2f47d8867aac00d7ea10b78ca9a2c380a73f1" }
+    { "name": "Soul of Shadows.exe", "url": "https://github.com/gunhe7/soul-of-shadows/releases/download/v2.4.0/SoulOfShadows.exe", "size": 4960256, "sha256": "ce797abd2d2292371605497c0299e0470f8f5c064aeace62ed3cfaaaff332ccc" },
+    { "name": "game.pak", "url": "https://github.com/gunhe7/soul-of-shadows/releases/download/v2.4.0/game.pak", "size": 193565408, "sha256": "09f3b7a531f6018d1b642462473fdee846500bfdd2fa0acb716fb100bc4f6877" }
   ]
 }

@@ -1,14 +1,13 @@
 {
-  "version": "2.5.0",
-  "setup": 231009792,
+  "version": "2.6.0",
+  "setup": 231157760,
   "notes": [
-    "홈 화면을 새로 만들었습니다. 장미창으로 달빛이 드는 성소에 다섯 그림자가 원판을 둘러싸고 서 있습니다",
-    "홈에서 대전으로 들어갈 때 모래시계 속으로 빨려 들듯 이어집니다",
-    "무기를 쥔 손목이 꺾여 보이던 것을 고쳤습니다. 이제 무기가 손을 따라 움직입니다",
-    "다섯 유닛의 서 있는 자세를 새로 잡았습니다"
+    "SHADOW 아이디로 로그인합니다. 아이디 하나로 SHADOW.net과 두 게임을 함께 쓰고, 다른 컴퓨터에서도 이어집니다",
+    "하던 기록은 아이디를 만들면 그대로 이어집니다. 적어 둔 복구 코드는 버리지 마세요. 비밀번호를 잊었을 때 SHADOW.net에서 씁니다",
+    "로그인하지 않아도 컴퓨터 대전과 빠른 대전을 할 수 있습니다. 경쟁전과 친구는 로그인하면 열립니다"
   ],
   "files": [
-    { "name": "Soul of Shadows.exe", "url": "https://github.com/gunhe7/soul-of-shadows/releases/download/v2.5.0/SoulOfShadows.exe", "size": 4994048, "sha256": "046885d3320b9e8a41f42a8ecdbe3eb334e9942ca56b1faeeba4ae5b63aa1293" },
-    { "name": "game.pak", "url": "https://github.com/gunhe7/soul-of-shadows/releases/download/v2.5.0/game.pak", "size": 224259131, "sha256": "c46bbe11e115e47a2a1753b171678056bfe48b170d3c3a9e67171eb60785df5e" }
+    { "name": "Soul of Shadows.exe", "url": "https://github.com/gunhe7/soul-of-shadows/releases/download/v2.6.0/SoulOfShadows.exe", "size": 5141504, "sha256": "ca6b3836f92b256f4f53056b750b885387d4387ae6bed5f48339dcea15e1ea30" },
+    { "name": "game.pak", "url": "https://github.com/gunhe7/soul-of-shadows/releases/download/v2.6.0/game.pak", "size": 224259513, "sha256": "64969308fb3587a7e37d5dae7f1817ce4052020507ec271b6af00d927305b2d5" }
   ]
 }

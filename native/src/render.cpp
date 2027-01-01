@@ -616,6 +616,122 @@ void frame(const Mood &opt, GLuint target) {
   boneK = flat.n = bill.n = 0, lights.clear();
 }
 
+// ------------------------------------------------ 메뉴에 세우는 유닛 (유닛 고르기)
+namespace {
+struct { int w = 0, h = 0; Tex out, shadow, reach; GLuint ms = 0, rbC = 0, rbD = 0, f = 0, sh = 0; Program dais, lay; } P;
+constexpr int SHADE = 1024; // 그림자 그림의 크기
+const V3 FRONT = norm({-0.52, 0.72, 0.62}); // 앞 왼쪽 위에서 비추는 빛
+const char *const WHOLE_VS = "out vec2 vUv; void main(){ vUv=vec2(gl_VertexID==1?2.:0.,gl_VertexID==2?2.:0.); gl_Position=vec4(vUv*2.-1.,0.,1.); }";
+/** 발밑의 둥근 단: 짙은 법랑에 금테를 둘렀다. 깊이에는 윗면만 남겨, 비친 모습이 그 안에만 들게 한다 */
+const char *const DAIS_FS = R"(in vec2 vUv; out vec4 o; uniform vec3 uEye,uF,uR,uU,uKey; uniform mat4 uLightVP; uniform sampler2DShadow uShadow; uniform float uOn,uPx,uTime;
+const float R0=.95, H=.15;
+float shade(vec3 p){ vec4 q=uLightVP*vec4(p,1.); vec3 s=q.xyz/q.w*.5+.5; float v=0.; for(int i=0;i<16;i++) v+=texture(uShadow,vec3(s.xy+vec2(float(i%4)-1.5,float(i/4)-1.5)*uPx*2.4,s.z-.002)); return v/16.; }
+float band(float r,float a,float b,float w){ return smoothstep(a-w,a+w,r)*(1.-smoothstep(b-w,b+w,r)); }
+vec3 gold(vec3 n,vec3 d){ vec3 r=reflect(d,n); float k=.20+.50*max(dot(n,uKey),0.)+1.5*pow(max(dot(r,uKey),0.),9.)+.50*pow(max(dot(r,normalize(vec3(.8,.35,.2))),0.),6.); return vec3(1.,.62,.27)*k; }
+void main(){ vec3 d=normalize(uF+uR*(vUv.x*2.-1.)+uU*(vUv.y*2.-1.)), p=uEye+d*(-uEye.y/min(d.y,-1e-4)); float r=length(p.xz), w=max(fwidth(r)*.75,1e-4), a=atan(p.x,p.z);
+  float top=d.y<0.?1.-smoothstep(R0-w,R0+w,r):0., side=0.; vec3 c=vec3(0.), cs=vec3(0.);
+  float A=dot(d.xz,d.xz), B=dot(uEye.xz,d.xz), q=B*B-A*(dot(uEye.xz,uEye.xz)-R0*R0);
+  if(q>0.){ vec3 s=uEye+d*((-B-sqrt(q))/A); float y=-s.y/H, wy=fwidth(y)*.75; vec3 n=normalize(vec3(s.x,0.,s.z)); side=step(0.,y)*(1.-smoothstep(1.-wy,1.+wy,y));
+    float g=max(1.-smoothstep(.20-wy,.20+wy,y),smoothstep(.80-wy,.80+wy,y)); cs=mix(vec3(.050,.030,.130)*(.5+1.3*max(dot(n,uKey),0.)),gold(normalize(n+vec3(0.,y<.5?.55:-.3,0.)),d),g); }
+  if(top>0.){ float sh=shade(p), lit=.30+.95*sh*uKey.y; vec3 en=mix(vec3(.085,.055,.235),vec3(.030,.020,.085),smoothstep(.0,.80,r));
+    float star=abs(cos(a*4.)), ray=smoothstep(.985-.02/max(r,.1),1.,star)*band(r,.24,.66,w); en+=vec3(.30,.18,.07)*ray*.55;
+    c=en*lit; float gr=max(band(r,.875,R0,w),max(band(r,.700,.722,w),band(r,.215,.235,w)));
+    float tick=smoothstep(.92,.97,cos(a*24.))*band(r,.752,.845,w); vec3 up=normalize(vec3(p.x*.35*step(.875,r)/max(r,.1),1.,p.z*.35*step(.875,r)/max(r,.1)));
+    c=mix(c,gold(up,d)*(.45+.55*sh),max(gr,tick*.9)); float ring=band(r,.735,.862,w*2.); c+=mix(vec3(.20,.16,.75),vec3(.62,.44,.95),.5+.5*sin(a*3.+uTime*.8))*ring*(1.-tick)*uOn*.50; c+=vec3(.16,.14,.55)*exp(-r*r*3.)*uOn*.35; }
+  float al=max(top,side); vec3 m=mix(cs,c,top); o=vec4(m*al,al); gl_FragDepth=top>.5?1.:0.; })";
+/** 빛을 눌러 색으로 바꾸고, 둘레로 번지는 옅은 빛을 더한다. 바탕은 비쳐 보인다 */
+const char *const STAND_FS = R"(in vec2 vUv; out vec4 o; uniform sampler2D uT; uniform float uLit,uAlpha,uOn;
+vec3 aces(vec3 x){ return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.); }
+void main(){ vec4 s=texture(uT,vUv); vec3 g=vec3(0.); vec2 px=8./vec2(textureSize(uT,0));
+  for(int i=0;i<12;i++){ float a=float(i)*2.399963, r=sqrt((float(i)+.5)/12.)*3.2; g+=max(textureLod(uT,vUv+vec2(cos(a),sin(a))*r*px,3.).rgb-.62,vec3(0.)); } g/=12.;
+  vec3 c=s.a>.001?s.rgb/s.a:vec3(0.); c=c*1.06+g*.35; c=mix(vec3(dot(c,vec3(.3,.55,.15))),c,1.12); c=pow(aces(c),vec3(1./2.2)); c=mix(vec3(dot(c,vec3(.3,.55,.15))),c,mix(.82,1.,uOn))*uLit;
+  vec2 e=smoothstep(vec2(0.),vec2(.035),vUv)*(1.-smoothstep(vec2(.965),vec2(1.),vUv)); float k=e.x*e.y*uAlpha;
+  o=vec4(c*s.a+pow(1.-exp(-g*.8),vec3(1./2.2))*(1.-s.a)*.34*uLit,s.a)*k; })";
+Program own(const char *vs, const char *fs) {
+  Program p;
+  p.id = glCreateProgram();
+  for (const GLuint s : {shader(GL_VERTEX_SHADER, vs), shader(GL_FRAGMENT_SHADER, fs)}) glAttachShader(p.id, s), glDeleteShader(s);
+  glLinkProgram(p.id);
+  GLint ok = 0, n = 0;
+  if (glGetProgramiv(p.id, GL_LINK_STATUS, &ok); !ok) { char log[2048] = ""; glGetProgramInfoLog(p.id, sizeof log, nullptr, log); throw std::runtime_error(string("셰이더 stand: ") + log); }
+  glGetProgramiv(p.id, GL_ACTIVE_UNIFORMS, &n);
+  for (GLint i = 0; i < n; i++) { char name[128]; GLint size; GLenum type; glGetActiveUniform(p.id, i, sizeof name, nullptr, &size, &type, name), p.u[name] = glGetUniformLocation(p.id, name); }
+  return p;
+}
+void podium(int w, int h) {
+  if (!P.dais.id) {
+    P.dais = own(WHOLE_VS, DAIS_FS), P.lay = own(WHOLE_VS, STAND_FS);
+    glActiveTexture(GL_TEXTURE3);
+    P.shadow = makeTex(SHADE, SHADE, GL_DEPTH_COMPONENT24, GL_DEPTH_COMPONENT, GL_UNSIGNED_INT);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_MODE, GL_COMPARE_REF_TO_TEXTURE), glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_FUNC, GL_LEQUAL);
+    glGenFramebuffers(1, &P.sh), glBindFramebuffer(GL_FRAMEBUFFER, P.sh), glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, P.shadow.id, 0);
+    const GLenum none = GL_NONE;
+    glDrawBuffers(1, &none);
+    const vector<u16> all((size_t)reachW * reachH, 15); // 등불 넷이 어디에나 닿는다
+    glActiveTexture(GL_TEXTURE9), glPixelStorei(GL_UNPACK_ALIGNMENT, 2);
+    P.reach = makeTex(reachW, reachH, GL_R16UI, GL_RED_INTEGER, GL_UNSIGNED_SHORT, GL_NEAREST, GL_CLAMP_TO_EDGE, GL_NEAREST, all.data()), glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+  }
+  if (w == P.w && h == P.h) return;
+  if (P.ms) { glDeleteFramebuffers(1, &P.ms), glDeleteFramebuffers(1, &P.f), glDeleteTextures(1, &P.out.id); for (GLuint *r : {&P.rbC, &P.rbD}) glDeleteRenderbuffers(1, r); }
+  P.w = w, P.h = h;
+  GLint most = 0;
+  glGetInternalformativ(GL_RENDERBUFFER, GL_RGBA16F, GL_SAMPLES, 1, &most);
+  const auto rb = [&](GLenum fmt) { GLuint r; glGenRenderbuffers(1, &r), glBindRenderbuffer(GL_RENDERBUFFER, r), glRenderbufferStorageMultisample(GL_RENDERBUFFER, std::min(4, most), fmt, w, h); return r; };
+  P.rbC = rb(GL_RGBA16F), P.rbD = rb(GL_DEPTH_COMPONENT24);
+  glGenFramebuffers(1, &P.ms), glBindFramebuffer(GL_FRAMEBUFFER, P.ms);
+  glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, P.rbC), glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, P.rbD);
+  glActiveTexture(GL_TEXTURE0);
+  P.out = makeTex(w, h, GL_RGBA16F, GL_RGBA, GL_HALF_FLOAT, GL_LINEAR_MIPMAP_LINEAR), P.f = makeFbo({P.out.id});
+}
+} // namespace
+void stands(const vector<Stand> &list, GLuint target, int w, int h, double time) {
+  podium(w, h);
+  GLint was[4];
+  glGetIntegerv(GL_VIEWPORT, was);
+  bindTex(5, boneTex);
+  for (size_t i = 0; i < list.size(); i++) glTexSubImage2D(GL_TEXTURE_2D, 0, 0, (GLint)i, BONES * 3, 1, GL_RGBA, GL_FLOAT, list[i].bones);
+  const Program &col = programs["heroT"], &dep = programs["heroD"];
+  const M4 LVP = mul(ortho(2.1, 2.1, 1, 20), lookAt(V3{0, 1.1, 0} + FRONT * 9, {0, 1.1, 0}, {0, 1, 0}));
+  // 앞의 따뜻한 빛, 뒤 양옆의 푸른 빛과 보랏빛, 아래에서 되비치는 빛
+  const float lp[64] = {1.6f, 1.9f, 3.2f, 9, -2.1f, 2.2f, -1.9f, 8, 2.2f, 1.7f, -1.7f, 8, 0, 0.15f, 1.5f, 4}, lc[48] = {2.5f, 2.0f, 1.55f, 1.9f, 2.6f, 6.2f, 4.2f, 2.0f, 6.0f, 0.34f, 0.28f, 0.75f};
+  const double fov = 0.34, far_ = 3.25 / 2 / std::tan(fov / 2), pitch = 0.155;
+  const V3 at{0, 1.04, 0};
+  for (size_t i = 0; i < list.size(); i++) {
+    const Stand &o = list[i];
+    if (o.alpha <= 0 || o.k < 0 || o.k >= (int)heroes.size()) continue;
+    const Hero &m = heroes[o.k];
+    const V3 eye = at + V3{std::sin(o.pan) * std::cos(pitch), std::sin(pitch), std::cos(o.pan) * std::cos(pitch)} * far_;
+    const M4 view = lookAt(eye, at, {0, 1, 0}), VP = mul(perspective(fov, (double)w / h, 3, 30), view);
+    const float v[16] = {0, 0, 0, (float)o.s, 0.16f, 0.36f, 1, 0.3f, 0, (float)o.dz, 0, 0, (float)i, 0, 0, 1};
+    glBindBuffer(GL_ARRAY_BUFFER, m.inst), glBufferSubData(GL_ARRAY_BUFFER, 0, sizeof v, v);
+    const auto body = [&](const Program &p, const M4 &M, bool flip) {
+      p.use(), p.m4("uVP", M), p.f1("uMirror", flip), p.i1("uBones", 5), p.f1("uUvK", m.skin[0] ? 1 : 32767 / 8000.0), p.f1("uSize", m.size), bindTex(5, boneTex);
+      glBindVertexArray(m.vao), glDrawElementsInstanced(GL_TRIANGLES, m.parts[0].second, GL_UNSIGNED_SHORT, (void *)(size_t)(m.parts[0].first * 2), 1);
+    };
+    glDisable(GL_BLEND), glEnable(GL_DEPTH_TEST), glDepthFunc(GL_LESS), glDepthMask(GL_TRUE), glDisable(GL_CULL_FACE), glDisable(GL_SCISSOR_TEST);
+    bindTex(3, 0), glBindFramebuffer(GL_FRAMEBUFFER, P.sh), glViewport(0, 0, SHADE, SHADE), glClear(GL_DEPTH_BUFFER_BIT);
+    glEnable(GL_POLYGON_OFFSET_FILL), glPolygonOffset(1.6f, 3), body(dep, LVP, false), glDisable(GL_POLYGON_OFFSET_FILL);
+    glBindFramebuffer(GL_FRAMEBUFFER, P.ms), glViewport(0, 0, w, h), glClearColor(0, 0, 0, 0), glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    // 단
+    const double tn = std::tan(fov / 2);
+    const Program &d = P.dais;
+    d.use(), bindTex(3, P.shadow.id), d.i1("uShadow", 3), d.f3("uEye", eye), d.f3("uF", {-view[2], -view[6], -view[10]}), d.f3("uR", V3{view[0], view[4], view[8]} * (tn * w / h)), d.f3("uU", V3{view[1], view[5], view[9]} * tn);
+    d.f3("uKey", FRONT), d.m4("uLightVP", LVP), d.f1("uPx", 1.0 / SHADE), d.f1("uOn", o.on), d.f1("uTime", time), glDepthFunc(GL_ALWAYS), full(), glDepthFunc(GL_LESS);
+    // 유닛: 단에 비친 모습을 옅게, 그 위에 진짜 모습
+    col.use(), col.f3("uEye", eye), col.f3("uKeyDir", FRONT), col.m4("uLightVP", LVP), col.f1("uTime", time), col.f1("uNight", 0), col.f1("uGlow", 1), col.f1("uSide", 1), col.f1("uShadowPx", 1.0 / SHADE), col.i1("uShadow", 3), col.f1("uFill", 0.62);
+    bindTex(9, P.reach.id), col.i1("uReach", 9), glUniform4fv(col.at("uLP"), 16, lp), glUniform3fv(col.at("uLC"), 16, lc), col.i1("uC", 0), col.i1("uN", 1), col.i1("uM", 2);
+    for (int k = 0; k < 3; k++) bindTex(k, m.skin[k]);
+    glEnable(GL_BLEND), glBlendColor(0, 0, 0, 0.2f), glBlendFuncSeparate(GL_CONSTANT_ALPHA, GL_ONE_MINUS_CONSTANT_ALPHA, GL_ZERO, GL_ONE), body(col, VP, true), glDisable(GL_BLEND);
+    glClear(GL_DEPTH_BUFFER_BIT), body(col, VP, false);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, P.ms), glBindFramebuffer(GL_DRAW_FRAMEBUFFER, P.f), glBlitFramebuffer(0, 0, w, h, 0, 0, w, h, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    glDisable(GL_DEPTH_TEST), bindTex(0, P.out.id), glGenerateMipmap(GL_TEXTURE_2D);
+    glBindFramebuffer(GL_FRAMEBUFFER, target), glViewport((GLint)jround(o.x), (GLint)jround(o.y), (GLsizei)jround(o.w), (GLsizei)jround(o.h));
+    glEnable(GL_BLEND), glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA), P.lay.use(), P.lay.i1("uT", 0), P.lay.f1("uLit", o.lit), P.lay.f1("uAlpha", o.alpha), P.lay.f1("uOn", o.on), full(), glDisable(GL_BLEND);
+  }
+  bindTex(3, T.shadow.id), bindTex(9, T.reach.id), glDepthMask(GL_TRUE), glDisable(GL_DEPTH_TEST);
+  glViewport(was[0], was[1], was[2], was[3]);
+}
+
 void pace(double ms, double wish) {
   state.ms = state.ms * 0.95 + ms * 0.05;
   if (!gfx.autoRes) return;

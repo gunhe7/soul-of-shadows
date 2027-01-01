@@ -48,6 +48,10 @@ V3 screen(double x, double y, double z);         // z 에 w
 /** 한 장을 그려 target 에 남긴다 (0 = 창) */
 void frame(const Mood &m, GLuint target = 0);
 void pace(double ms, double wish);
+/** 메뉴의 그림판에 세우는 유닛 하나. x y w h 는 판에서 차지할 자리(왼쪽 아래에서 잰 점), pan 은 카메라가 옆으로 돈 정도 */
+struct Stand { int k = 0; const float *bones = nullptr; double x = 0, y = 0, w = 1, h = 1, s = 1, pan = 0, lit = 1, on = 0, dz = 0, alpha = 1; };
+/** 차례대로 target 에 겹쳐 그린다. w h 는 하나를 그리는 크기(점) */
+void stands(const vector<Stand> &list, GLuint target, int w, int h, double time);
 const Program &program(const string &name);
 const Tex &orbTex();
 } // namespace R

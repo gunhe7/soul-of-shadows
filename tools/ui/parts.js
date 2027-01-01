@@ -244,11 +244,11 @@ PARTS.board2 = board({
   },
 });
 SHEETS.score = { parts: ['board0', 'board1', 'board2'], stack: 3, quality: 0.92 };
-/** 양쪽 유닛 카드: 252 x 70. 위에서부터 우리 편, 상대, 영혼이 깃든 유닛. 낮은 판 위에 초상의 틀과 레벨 고리를 얹는다. 자리는 css/style.css 의 .mate 와 짝을 이룬다 */
-const plank = (rim, tint) => ({ w: 252, h: 70, px: 3, fine: 2, soft: 4, D: 0.08, k: 0.17, floor: 21, puff: 0, ring: 0, tint, hot: HOT.viol, glow: 0, lip: 1.5, pale: 1, rim, bloom: 0.04, exp: 1.15, draw: { plate: (g) => (poly(g, [[-104, -28], [101, -28], [114, -19], [121, 0], [114, 19], [101, 28], [-104, 28]]), g.fill()) } });
-(PARTS.card0 = plank([0.13, 0.36, 1], [0.008, 0.017, 0.11])), (PARTS.card1 = plank([1, 0.17, 0.17], [0.105, 0.005, 0.017])), (PARTS.card2 = plank([1, 0.66, 0.27], [0.13, 0.048, 0.006]));
-PARTS.cardtop = { ...PARTS.card0, D: 0.1, k: 0.22, tint: [0.02, 0.008, 0.07], rim: [1, 0.69, 0.38], discs: [{ x: -44, y: 0, r: 12, z: 0.05, k: 0.17, D: 0.14, floor: 21 }], draw: { plate: (g) => (poly(g, [[-105, -31], [-71, -31], [-60, -18], [-55, 0], [-60, 18], [-71, 31], [-105, 31], [-116, 18], [-121, 0], [-116, -18]]), g.fill()) } };
-SHEETS.cards = { parts: ['card0', 'cardtop', 'card1', 'cardtop', 'card2', 'cardtop'], stack: 2, quality: 0.92 };
+/** 점수판의 줄: 908 x 60. 위에서부터 우리 편, 상대, 영혼이 깃든 유닛. 길고 낮은 판 위에 초상의 틀과 레벨 고리를 얹는다. 자리는 css/style.css 의 .mate 와 짝을 이룬다 */
+const plank = (rim, tint) => ({ w: 908, h: 60, px: 2.5, fine: 2, soft: 4, D: 0.08, k: 0.15, floor: 21, puff: 0, ring: 0, tint, hot: HOT.viol, glow: 0, lip: 1.5, pale: 1, rim, bloom: 0.04, exp: 1.15, draw: { plate: (g) => (poly(g, [[-438, -23.5], [430, -23.5], [442, -16], [449, 0], [442, 16], [430, 23.5], [-438, 23.5]]), g.fill()) } });
+(PARTS.row0 = plank([0.13, 0.36, 1], [0.008, 0.017, 0.11])), (PARTS.row1 = plank([1, 0.17, 0.17], [0.105, 0.005, 0.017])), (PARTS.row2 = plank([1, 0.66, 0.27], [0.13, 0.048, 0.006]));
+PARTS.rowtop = { ...PARTS.row0, D: 0.1, k: 0.2, tint: [0.02, 0.008, 0.07], rim: [1, 0.69, 0.38], discs: [{ x: -384, y: 0, r: 11, z: 0.05, k: 0.16, D: 0.14, floor: 21 }], draw: { plate: (g) => (poly(g, [[-435.3, -26], [-406.7, -26], [-397.5, -15.1], [-393.3, 0], [-397.5, 15.1], [-406.7, 26], [-435.3, 26], [-444.5, 15.1], [-448.7, 0], [-444.5, -15.1]]), g.fill()) } };
+SHEETS.rows = { parts: ['row0', 'rowtop', 'row1', 'rowtop', 'row2', 'rowtop'], stack: 2, quality: 0.92 };
 /** 카드 바깥의 기둥: 36 x 352. 위의 보석, 수정 조각, 아래로 가늘어지는 쇠줄. 왼쪽이 우리 편 */
 const flank = (m, o) => ({ w: 36, h: 352, px: 2.5, fine: 2, soft: 3, D: 0.1, k: 0.2, pale: 1, rim: [1, 0.69, 0.38], gold: [1, 0.14], second: [1.1, 0.12, 21], gems: [[m * -3, -158, 7, 9]], gemc: 1, gemz: 0.09, bloom: 0.05, exp: 1.25, ...o, draw: {
   gold: (g) => { g.scale(m, 1), star(g, -3, -158, 17, 6.5), g.fill(), dia(g, -3, -158, 11.5, 13.5), g.fill(), poly(g, [[4, -138], [7, -141], [7, 40], [5.6, 172], [4.4, 40]]), g.fill(), poly(g, [[-7, -142], [0, -146], [7, -140], [4, -132], [-4, -128]]), g.fill(); },
@@ -309,3 +309,85 @@ SHEETS.finale = { parts: ['win', 'lose'], cols: 1, quality: 0.93 };
 const pill = (o) => ({ w: 208, h: 48, px: 3, fine: 2, soft: 2, D: 0.12, k: 0.13, floor: 20, puff: 0, ring: 0, tint: [0.045, 0.014, 0.17], hot: HOT.viol, glow: 0.05, bloom: 0.06, exp: 1.15, draw: { plate: (g) => (poly(g, [[-100, 0], [-84, -20], [84, -20], [100, 0], [84, 20], [-84, 20]]), g.fill()) }, ...o });
 (PARTS.pill0 = pill({ floor: 30, tint: [1.0, 0.66, 0.26], puff: 0.05, exp: 1.45 })), (PARTS.pill1 = pill({}));
 SHEETS.pills = { parts: ['pill0', 'pill1'], cols: 1, quality: 0.93 };
+
+// ---------------------------------------------------------------- 경쟁전: 티어 휘장 뒤의 날개
+/** 깃 하나. (x, y) 에서 a 쪽으로 L 만큼 뻗는 굽은 칼날이고 끝이 위로 휜다 */
+const quill = (g, x, y, a, L, w, bend) => at(g, x, y, a, () => (g.beginPath(), g.moveTo(0, w * 0.34), g.bezierCurveTo(L * 0.16, -w * 0.5, L * 0.52, -w * 0.62 - bend * 0.1, L, -bend), g.bezierCurveTo(L * 0.8, w * 0.1 - bend * 0.34, L * 0.5, w * 0.62, 0, w * 0.34), g.closePath(), g.fill()));
+const wide = (g, f) => { for (const m of [1, -1]) g.save(), g.scale(m, 1), f(), g.restore(); };
+const mix = (a, b, k) => a + (b - a) * k;
+/** 820 x 540. 뒤에서부터 긴 깃, 짧은 깃, 어깨의 쇠장식을 포갠다. 티어가 오를수록 깃이 많아지고 커진다. 휘장(가로세로 340)은 css 가 가운데에 얹는다 */
+const WINGS = [
+  { n: 4, L: 176, c: [0.56, 0.25, 0.1], rim: [0.9, 0.5, 0.26] }, { n: 5, L: 200, c: [0.5, 0.56, 0.68], rim: [0.86, 0.91, 1] }, { n: 5, L: 222, c: [0.86, 0.5, 0.13], rim: [1, 0.72, 0.34] }, { n: 6, L: 240, c: [0.07, 0.56, 0.45], rim: [0.84, 0.95, 0.95] },
+  { n: 6, L: 256, c: [0.1, 0.27, 0.95], rim: [0.72, 0.86, 1] }, { n: 7, L: 272, c: [0.36, 0.08, 0.82], rim: [1, 0.7, 0.4] }, { n: 7, L: 286, c: [0.8, 0.045, 0.05], rim: [1, 0.68, 0.34] }, { n: 8, L: 300, c: [0.82, 0.78, 1], rim: [1, 0.72, 0.34] },
+  { n: 4, L: 158, c: [0.13, 0.12, 0.19], rim: [0.42, 0.42, 0.52] },
+];
+WINGS.forEach(({ n, L, c, rim }, t) => {
+  const grand = L / 300, base = { w: 820, h: 540, px: 1.5, fine: 2, soft: 3, floor: 0, D: 0.2, k: 0.4, puff: 0, tint: c, rim, pale: 1, bloom: 0.05, exp: 1.2, top: 0.8 };
+  // 위에서 둘째 깃이 가장 길고 아래로 갈수록 짧아진다
+  const fan = (k, a0, a1) => mix(a0, a1, k / (n - 1)), ray = (k) => { const u = k / (n - 1); return u < 0.2 ? mix(0.86, 1, u / 0.2) : mix(1, 0.46, ((u - 0.2) / 0.8) ** 1.15); };
+  const row = (len, w, bend, a0, a1, x, y) => (g) => wide(g, () => { for (let k = n - 1; k >= 0; k--) quill(g, x, y - 58 * grand + k * (118 * grand / n), fan(k, a0, a1), len * ray(k), w * mix(1, 0.78, k / (n - 1)), bend * ray(k)); });
+  PARTS['wing' + t + 'a'] = { ...base, second: [0.75, 0.3, 30], draw: { second: row(L, 38 + 12 * grand, 44 * grand, -0.98, 0.5, 92, 22) } };
+  PARTS['wing' + t + 'b'] = { ...base, second: [0.85, 0.26, 30], tint: c.map((v) => v * 0.66 + 0.03), draw: { second: row(L * 0.68, 36 + 9 * grand, 26 * grand, -0.84, 0.6, 86, 26) } };
+  PARTS['wing' + t + 'c'] = { ...base, gold: [1.1, 0.22], gems: t > 1 && t < 8 ? [[150, 4, 9, 15], [-150, 4, 9, 15]] : [], gemc: 1, gemz: 0.24, hot: c.map((v) => Math.min(1.4, v * 1.3 + 0.3)), draw: { gold: row(L * 0.4, 26 + 6 * grand, 12, -0.92, 0.56, 88, 28) } };
+  SHEETS['wing' + t] = { parts: ['a', 'b', 'c'].map((q) => 'wing' + t + q), stack: 3, quality: 0.9 };});
+
+// ---------------------------------------------------------------- 준비 화면의 스킬 판과 창의 장식
+/** 스킬 하나의 판: 694 x 132. 왼쪽에 그림이 들어갈 큰 메달, 오른쪽으로 낮은 판. 자리는 css/style.css 의 #kit 과 짝을 이룬다 */
+const sides = (g, f) => { for (const m of [1, -1]) g.save(), g.scale(1, m), g.beginPath(), f(), g.closePath(), g.fill(), g.restore(); };
+const kit = (o) => ({ w: 694, h: 132, px: 2.5, fine: 2, soft: 4, D: 0.09, k: 0.2, floor: 21, puff: 0, ring: 0, hot: HOT.viol, glow: 0, pale: 1, rim: [1, 0.69, 0.38], bloom: 0.05, top: 0.8, exp: 1.12, ...o });
+const kitBack = (tint) => kit({ tint, lip: 1.1, draw: { plate: (g) => (poly(g, [[-282, -52], [-188, -52], [-180, -57], [-96, -57], [-88, -52], [320, -52], [326, -45], [339, -32], [339, 32], [326, 45], [320, 52], [-282, 52]]), g.fill()) } });
+const kitTop = (o, big) => kit({
+  D: 0.16, k: 0.36, gold: [1.1, 0.2], floor: 20, lip: 0, discs: [{ x: -282, y: 0, r: 57, z: 0.08, k: 0.5, D: 0.26, floor: 20 }], gemc: 1, gemz: 0.2,
+  gems: [[-282, -56, big ? 8 : 6.5, big ? 10 : 8], [-282, 56, 6.5, 8], [-338, 0, 6.5, 8], [-138, -56, 5, 6]], ...o,
+  draw: { gold(g) {
+    sides(g, () => (g.moveTo(-281, -57), g.bezierCurveTo(-250, -63, -232, -53, -216, -47.5), g.bezierCurveTo(-202, -43, -184, -47, -160, -50.5), g.bezierCurveTo(-184, -43.5, -204, -38.5, -219, -42), g.bezierCurveTo(-234, -46.5, -248, -56, -281, -55))); // 메달에서 판의 위아래로 흘러가는 가는 덩굴
+    sides(g, () => (g.moveTo(300, -52), g.lineTo(321, -52), g.lineTo(339, -33), g.lineTo(339, -16), g.bezierCurveTo(335, -30, 324, -44, 300, -49)));
+    dia(g, -138, -56, 9, 10), g.fill(), taper(g, -180, -96, -56.5, 2.6), g.fill(), ring(g, -282, 0, 47.5), beads(g, 2.6, 6.2);
+  } },
+});
+(PARTS.kit0 = kitBack([0.010, 0.018, 0.115])), (PARTS.kit0t = kitTop({ tint: [0.02, 0.1, 0.55], hot: HOT.blue }, false));
+(PARTS.kit1 = kitBack([0.046, 0.008, 0.125])), (PARTS.kit1t = kitTop({ tint: [0.34, 0.03, 0.62], hot: [1, 0.55, 1] }, true));
+SHEETS.kit = { parts: ['kit0', 'kit0t', 'kit1', 'kit1t'], stack: 2, quality: 0.93 };
+/** 창 머리의 장식: 가운데 보석에서 양옆으로 가늘어지는 금줄. 420 x 64 */
+PARTS.crown = {
+  w: 420, h: 64, px: 3, fine: 2, soft: 3, D: 0.1, k: 0.24, floor: 21, puff: 0, ring: 0, tint: [0.16, 0.05, 0.75], hot: HOT.viol, glow: 0, gold: [1.1, 0.2], gems: [[0, 0, 13, 18], [-62, 0, 5, 6.5], [62, 0, 5, 6.5]], gemc: 1, gemz: 0.16, bloom: 0.07, exp: 1.2,
+  draw: { gold(g) {
+    star(g, 0, 0, 30, 15), g.fill(), dia(g, -62, 0, 9, 10.5), g.fill(), dia(g, 62, 0, 9, 10.5), g.fill();
+    for (const m of [1, -1]) for (const q of [1, -1]) {
+      const f = (h) => (g.save(), g.scale(m, q), g.beginPath(), h(), g.closePath(), g.fill(), g.restore());
+      f(() => (g.moveTo(14, -12), g.bezierCurveTo(26, -25, 44, -23, 56, -7), g.lineTo(53, -4), g.bezierCurveTo(44, -16, 30, -18, 20, -8)));
+      f(() => (g.moveTo(68, -5), g.bezierCurveTo(84, -19, 104, -15, 118, -2), g.bezierCurveTo(104, -10, 88, -12, 74, -2)));
+    }
+    taper(g, 70, 208, 0, 4.4), g.fill(), taper(g, -208, -70, 0, 4.4), g.fill();
+  } },
+};
+SHEETS.crown = { parts: ['crown'], quality: 0.95 };
+/** 창의 네 모서리: 72 x 72. 가는 꺾쇠와 작은 보석 */
+const nook = (x, y) => ({
+  w: 72, h: 72, px: 3, fine: 2, soft: 2, D: 0.08, k: 0.2, floor: 21, puff: 0, ring: 0, tint: [0.16, 0.05, 0.75], hot: HOT.viol, glow: 0, gold: [1.1, 0.17], gems: [[x * -22, y * -22, 5.5, 5.5]], gemc: 1, gemz: 0.12, bloom: 0.05, exp: 1.2,
+  draw: { gold(g) {
+    g.scale(x, y), dia(g, -22, -22, 10.5), g.fill();
+    for (const r of [0, 1]) {
+      g.save(); if (r) g.transform(0, 1, 1, 0, 0, 0);
+      poly(g, [[-29, -32], [-14, -32], [31, -30.6], [-12, -28.6], [-20, -28.6]]), g.fill();
+      g.beginPath(), g.moveTo(-10, -23), g.bezierCurveTo(-2, -27, 9, -26, 15, -19), g.bezierCurveTo(8, -22.5, -1, -22.5, -9, -19), g.closePath(), g.fill();
+      g.restore();
+    }
+  } },
+});
+(PARTS.nook0 = nook(1, 1)), (PARTS.nook1 = nook(-1, 1)), (PARTS.nook2 = nook(1, -1)), (PARTS.nook3 = nook(-1, -1));
+SHEETS.nooks = { parts: ['nook0', 'nook1', 'nook2', 'nook3'], cols: 2, quality: 0.95 };
+/** 닫기: 둥근 메달에 가위표. 44 x 44, 오른쪽은 마우스를 올렸을 때 */
+const shut = (o) => ({ w: 44, h: 44, px: 4, fine: 2, soft: 2, D: 0.13, k: 0.28, floor: 20, puff: 0.05, ring: 0, tint: [0.05, 0.015, 0.2], hot: HOT.viol, glow: 0.05, gold: [1.3, 0.1], bloom: 0.08, exp: 1.2, draw: { plate: (g) => (ring(g, 0, 0, 18), g.fill()), gold: (g) => (line(g, 3.4, [-5.6, -5.6], [5.6, 5.6]), line(g, 3.4, [5.6, -5.6], [-5.6, 5.6])) }, ...o });
+(PARTS.shut0 = shut({})), (PARTS.shut1 = shut({ tint: [0.42, 0.02, 0.06], hot: HOT.red, glow: 0.22, exp: 1.35 }));
+SHEETS.shut = { parts: ['shut0', 'shut1'], cols: 2, quality: 0.95 };
+/** 막대의 손잡이와 켜고 끄는 단추의 알: 28 x 28. 금테를 두른 보석 */
+const bead = (o) => ({ w: 28, h: 28, px: 5, fine: 2, soft: 2, D: 0.12, k: 0.24, floor: 20, puff: 0.02, ring: 0, tint: [0.22, 0.07, 0.95], hot: HOT.viol, glow: 0.1, gemc: 1, gemz: 0.13, bloom: 0.08, exp: 1.25, ...o });
+PARTS.bead0 = bead({ gems: [[0, -1.2, 6, 6.8]], draw: { plate: (g) => (dia(g, 0, -1.2, 11, 11.6), g.fill()) } });
+PARTS.bead1 = bead({ gems: [[0, -1, 5.4, 5.4]], draw: { plate: (g) => (ring(g, 0, -1, 10.4), g.fill()) } });
+PARTS.bead2 = bead({ tint: [0.03, 0.02, 0.06], hot: [0.3, 0.3, 0.36], gems: [], exp: 0.9, draw: { plate: (g) => (ring(g, 0, -1, 10.4), g.fill()) } });
+SHEETS.beads = { parts: ['bead0', 'bead1', 'bead2'], cols: 3, quality: 0.95 };
+/** 창의 단추: 양 끝이 뾰족한 판. 가로는 늘여 쓴다 (style.css 의 .box .btn) */
+const act = (o) => pill({ k: 0.16, D: 0.13, lip: 0.4, draw: { plate: (g) => (poly(g, [[-101, 0], [-84, -21], [84, -21], [101, 0], [84, 21], [-84, 21]]), g.fill()) }, ...o });
+(PARTS.act0 = act({ floor: 30, tint: [1.0, 0.66, 0.26], puff: 0.05, exp: 1.45 })), (PARTS.act1 = act({ tint: [0.1, 0.03, 0.46], glow: 0.12, exp: 1.25 })), (PARTS.act2 = act({ tint: [0.5, 0.018, 0.045], hot: HOT.red, glow: 0.1, exp: 1.2 })), (PARTS.act3 = act({ floor: 21, tint: [0.022, 0.01, 0.085], rim: [0.86, 0.6, 0.36], pale: 0.8, lip: 0.6, glow: 0 }));
+['gold', 'violet', 'red', 'stone'].forEach((n, i) => (SHEETS['act-' + n] = { parts: ['act' + i], quality: 0.94 }));

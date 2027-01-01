@@ -125,22 +125,24 @@ static string side() {
   const bool none = r.tier < 0;
   return cat(emblem(r), "<span><b>", none ? "배치 경기" : r.label, "</b>", none ? slots(p) : cat(bar(r), "<small>", r.pct, "%</small>"), "<small>", none ? cat("티어까지 ", Rank::PLACEMENTS - p.placed, "판") : cat(p.wins, "승 ", p.losses, "패"), "</small></span>");
 }
-/** 경쟁전 화면 */
+/** 경쟁전 화면: 큰 원판 문 앞에 날개 단 휘장이 떠 있고, 아래에 티어의 길이 놓인다. 배경은 css 의 .hall-shade 가 깐다 */
 static string page() {
   const Rank::State &p = Rank::profile();
   const Of r = rankOf(p.points), best = rankOf(p.peak);
   const bool placing = r.tier < 0;
-  const auto stat = [](const char *a, const string &b) { return cat("<div><dt>", a, "</dt><dd>", b, "</dd></div>"); };
+  const int t = placing ? 8 : r.tier; // 8 = 배치 전
+  const auto stat = [](const char *a, const string &b) { return cat("<div><dd>", b, "</dd><dt>", a, "</dt></div>"); };
   const auto rule = [](const char *i, const char *a, const char *b) { return cat("<li>", Social::icon(i), "<b>", a, "</b><small>", b, "</small></li>"); };
-  string tiers;
-  for (int i = 0; i < 8; i++) tiers += cat("<li class=\"", i == r.tier ? "on" : "", "\">", emblem(rankOf(i * Rank::TIER_SPAN)), "<b>", Rank::TIERS[i].second, "</b></li>");
-  return cat("<div class=\"lb-panel fp rk-me\"><div class=\"rk-big\">", emblem(r), "</div><h2 class=\"rk-name ft\">", placing ? "배치 경기" : r.label, "</h2>", placing ? slots(p) : cat("<div class=\"rk-prog\">", bar(r), "<b>", r.pct, "%</b></div>"),
+  string tiers, steps;
+  for (int i = 0; i < 8; i++) tiers += cat("<li class=\"", placing ? "" : i == r.tier ? "on" : i < r.tier ? "past" : "far", "\">", emblem(rankOf(i * Rank::TIER_SPAN)), "<b>", Rank::TIERS[i].second, "</b></li>");
+  for (int i = 0; i < 5; i++) steps += cat("<i><u style=\"width:", i < 5 - r.div ? 100 : i == 5 - r.div ? r.pct : 0, "%\"></u></i>");
+  return cat("<div class=\"rk-me t", t, "\"><div class=\"rk-big\"><img class=\"rk-wing\" src=\"assets/rank-wing", t, ".webp\" alt=\"\">", emblem(r), "</div><h2 class=\"rk-name ft\">", placing ? "배치 경기" : r.label, "</h2>", placing ? slots(p) : cat("<div class=\"rk-prog\"><span class=\"rk-steps\">", steps, "</span><b>", r.pct, "%</b></div>"),
     "<p class=\"rk-line\">", placing ? cat(Rank::PLACEMENTS - p.placed, "판을 더 겨루면 티어가 정해집니다") : p.guard ? "강등 보호를 썼습니다. 다음에 지면 내려갑니다" : r.pct >= 100 ? "가장 높은 곳에 올랐습니다" : cat("다음 단계까지 ", 100 - r.pct, "%"), "</p>",
-    "<dl class=\"rk-stats\">", stat("승", num(p.wins)), stat("패", num(p.losses)), stat("승률", p.wins + p.losses ? cat(jround(p.wins / (double)(p.wins + p.losses) * 100), "%") : "-"), stat("최고", best.tier < 0 ? "-" : best.label), "</dl>",
-    "<button class=\"v-play fp\" data-ranked><span class=\"ft\">경쟁전 시작</span></button><p class=\"rk-note\">", Rank::botPlays() ? "1분 동안 상대가 없으면 AI와 겨룹니다 (골드까지)" : "플래티넘부터는 사람하고만 겨룹니다", "</p></div>",
-    "<div class=\"lb-panel fp rk-ladder\"><h2 class=\"section-title ft\">티어</h2><ol class=\"rk-tiers\">", tiers, "</ol><p class=\"rk-note\">티어마다 5에서 1까지 다섯 단계, 1이 가장 높습니다</p><ul class=\"rk-rules\">",
-    rule("match", "배치 5판", "끝나면 첫 티어가 정해집니다"), rule("bars", "진행도 100%", "가득 차면 한 단계 오릅니다"), rule("flame", "3연승부터 추가", "이어 갈수록 더 많이 오릅니다"), rule("shield", "강등 보호", "0%에서 한 번은 버텨 줍니다"), rule("exit", "나가면 패배", "도중에 나가면 진 것으로 칩니다"),
-    "</ul><p class=\"rk-note low\">", Ladder::on() ? "티어와 전적은 서버에 저장됩니다. 다른 컴퓨터에서는 설정의 복구 코드로 이어집니다." : "티어와 전적은 이 컴퓨터에만 저장됩니다.", " 상대는 티어와 관계없이 먼저 만난 사람과 이어집니다.</p></div>");
+    "<div class=\"rk-act\"><dl>", stat("승", num(p.wins)), stat("패", num(p.losses)), "</dl><button class=\"v-play fp\" data-ranked><span class=\"ft\">경쟁전 시작</span></button><dl>", stat("승률", p.wins + p.losses ? cat(jround(p.wins / (double)(p.wins + p.losses) * 100), "%") : "-"), stat("최고", best.tier < 0 ? "-" : best.label), "</dl></div>",
+    "<p class=\"rk-note\">", Rank::botPlays() ? "1분 동안 상대가 없으면 AI와 겨룹니다 (골드까지)" : "플래티넘부터는 사람하고만 겨룹니다", "</p></div>",
+    "<ol class=\"rk-tiers t", t, "\" style=\"--at:", placing ? 0 : r.tier, "\">", tiers, "</ol><div class=\"rk-help\" tabindex=\"0\">", Social::icon("shield"), "규칙</div><ul class=\"rk-rules\">",
+    rule("bars", "티어와 단계", "티어마다 5에서 1까지 다섯 단계, 1이 가장 높습니다"), rule("match", "배치 5판", "끝나면 첫 티어가 정해집니다"), rule("ranked", "진행도 100%", "가득 차면 한 단계 오릅니다"), rule("flame", "3연승부터 추가", "이어 갈수록 더 많이 오릅니다"), rule("shield", "강등 보호", "0%에서 한 번은 버텨 줍니다"), rule("exit", "나가면 패배", "도중에 나가면 진 것으로 칩니다"),
+    "<li class=\"low\">", Ladder::on() ? "티어와 전적은 서버에 저장됩니다. 다른 컴퓨터에서는 설정의 복구 코드로 이어집니다." : "티어와 전적은 이 컴퓨터에만 저장됩니다.", " 상대는 티어와 관계없이 먼저 만난 사람과 이어집니다.</li></ul>");
 }
 /** 기록이 바뀌었을 때 홈에 보이는 티어를 모두 새로 그린다 */
 void render() {

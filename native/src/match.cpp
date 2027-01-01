@@ -369,7 +369,7 @@ void Match::hints() {
   say(16, "금화는 우리 편 다섯이 함께 씁니다. 미니언의 막타를 치면 금화가 들어오고 레벨도 빨리 오릅니다");
   say(50, cat("큰 싸움에서는 ", Keys::name("rally"), " 키를 눌러 집합하세요. 아군 넷이 모두 달려옵니다. 다시 쓰려면 6분이 걸립니다"));
   say(27, cat(Keys::span("soul"), " 키를 누르면 영혼이 그 유닛으로 옮겨 갑니다. 한 번 옮기면 2분을 기다려야 합니다"));
-  say(38, cat(Keys::span("look"), " 키나 왼쪽 목록을 누르고 있으면 그 아군의 시점으로 봅니다. 작은 지도를 눌러도 그곳을 볼 수 있습니다"));
+  say(38, cat(Keys::name("board"), " 키를 누르고 있으면 양 팀의 정보가 보입니다. ", Keys::span("look"), " 키를 누르고 있으면 그 아군의 시점으로 봅니다"));
 }
 void Match::once(const char *key, const string &text, double s) { if (teach && told.insert(key).second) HUD::hint(text, s); }
 void Match::menu() {

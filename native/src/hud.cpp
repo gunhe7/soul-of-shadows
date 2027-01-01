@@ -1,4 +1,4 @@
-// 화면 표시: 아래의 조작판, 양쪽 유닛 목록, 작은 지도, 본진 상점, 점수판, 준비 화면 (js/hud.js)
+// 화면 표시: 아래의 조작판, 작은 지도, 본진 상점, Tab 을 누르는 동안의 점수판, 준비 화면 (js/hud.js)
 #include "game.hpp"
 #include "render.hpp"
 #include "panel.hpp"
@@ -24,7 +24,7 @@ struct To { El *n; bool bad; function<void()> go; };
 struct Drag { int i; std::optional<Worn> w; double x, y; ElP n; std::optional<To> to; };
 struct Left { int i = 0, j = 1 << 20; std::optional<Desk::Spot> at, mate; };
 struct Fort { El *b; double hp = 0, t = 0; };
-struct Mate { El *b, *bust, *down, *hp, *lv, *orb[3], *ult; };
+struct Mate { El *b, *bust, *down, *hp, *lv, *orb[3], *n[4], *ult; };
 struct Knob { El *b, *icon, *sweep, *cd, *pips; };
 struct Line { ElP n; double t; };
 struct Tip { El *n; function<string()> f; };
@@ -102,19 +102,19 @@ static std::optional<To> under(double x, double y) {
   El *t = Ui::pick(x, y);
   const OrbAt *o = held();
   if (!o || !t) return {};
-  El *fit = t->up(".fit"), *ally = t->up("#allies .mate"), *slot = t->up("#bag .slot"), *out = t->up("#b-sell, #b-draw"); // 주머니에 도로 넣으면 팔린다
+  El *fit = t->up(".fit"), *slot = t->up("#bag .slot"), *out = t->up("#b-sell, #b-draw"); // 주머니에 도로 넣으면 팔린다
   if (drag->w) {
     const Worn w = *drag->w;
     if (t->up("#bag, #b-off")) return To{kept("#bag"), false, [w] { takeOff(w); }};
     if (out) return To{out, false, [w] { sellWorn(w); }};
-    if ((fit && indexOf(fit) != w.i) || ally) return To{fit ? fit : ally, true, [] { toast("먼저 보유 구슬로 뺀 다음에 끼우세요", "#ff9b86"), Sound::no(); }};
+    if (fit && indexOf(fit) != w.i) return To{fit, true, [] { toast("먼저 보유 구슬로 뺀 다음에 끼우세요", "#ff9b86"), Sound::no(); }};
     return {};
   }
-  if (fit || ally) {
-    El *n = fit ? fit : ally, *s = fit ? t->up(".slot") : nullptr;
-    const int i = indexOf(n), k = s ? indexOf(s) : -1;
-    if (i == V->me.sel) return To{n, true, [] { toast("조종 중인 유닛에게는 끼울 수 없습니다", "#ff9b86"), Sound::no(); }};
-    return To{s ? s : n, false, [i, k] { put(i, k); }};
+  if (fit) {
+    El *s = t->up(".slot");
+    const int i = indexOf(fit), k = s ? indexOf(s) : -1;
+    if (i == V->me.sel) return To{fit, true, [] { toast("조종 중인 유닛에게는 끼울 수 없습니다", "#ff9b86"), Sound::no(); }};
+    return To{s ? s : fit, false, [i, k] { put(i, k); }};
   }
   const int at = drag->i;
   if (slot) {
@@ -170,14 +170,18 @@ void mapSize(int step) {
   kept("#mapbox")->setClass(cat("m", mapN));
   if (step) Store::set("map", mapN), Sound::select();
 }
+/** 점수판의 줄: 위는 우리 편, 아래는 상대 */
 static Mate rowOf(int k, const char *side) {
-  const ElP b = el("button", "mate", cat("<i class=\"bust\"></i><b class=\"down\"></b><span class=\"who\">", D.kinds[k].name, "</span><span class=\"hp\"><i></i></span><b class=\"lv\"></b><span class=\"orbs\"><i></i><i></i><i></i></span><i class=\"ult\">", roleIcon(k), "</i>", Keys::cap(cat("soul", k + 1))));
-  if (side[1] == 'a') { // 누르고 있으면 그 유닛의 시점, 숫자를 누르면 영혼이 옮겨 간다. 깃든 유닛이 쓰러졌을 때는 어디를 눌러도 옮겨 간다
+  const bool own = side[1] == 'a';
+  const ElP b = el(own ? "button" : "div", "mate", cat("<i class=\"bust\"></i><b class=\"down\"></b><span class=\"who\">", D.kinds[k].name, "</span><span class=\"hp\"><i></i></span><b class=\"lv\"></b><span class=\"orbs\"><i></i><i></i><i></i></span><b class=\"n\"></b><b class=\"n\"></b><b class=\"n\"></b><b class=\"n\"></b><i class=\"ult\">", roleIcon(k), "</i>", own ? Keys::cap(cat("soul", k + 1)) : ""));
+  if (own) { // 누르고 있으면 그 유닛의 시점, 숫자를 누르면 영혼이 옮겨 간다. 깃든 유닛이 쓰러졌을 때는 어디를 눌러도 옮겨 간다
     b->hear("pointerdown", [k](Event &e) { if (e.button) return; const UnitSeen *q = mineNow(); if (e.target->tag == "kbd" || !q || !q->alive) App::soul(k); else App::gaze("mouse", k); });
     hover(b->find("kbd"), [k] { return cat("<h4>영혼 옮기기", Keys::cap(cat("soul", k + 1)), "</h4><small>재사용 ", RULE.SWAP / 60, "분</small><p>", D.kinds[k].name, "에게 영혼이 옮겨 갑니다. 깃든 유닛이 쓰러졌을 때는 기다리지 않습니다.</p>"); });
   }
   $(side)->append(b);
-  Mate m{b.get(), b->find(".bust"), b->find(".down"), b->find(".hp"), b->find(".lv"), {}, b->find(".ult")};
+  Mate m{b.get(), b->find(".bust"), b->find(".down"), b->find(".hp"), b->find(".lv"), {}, {}, b->find(".ult")};
+  int at = 0;
+  for (El *n : b->all(".n")) m.n[at++] = n;
   for (int i = 0; i < 3; i++) m.orb[i] = b->find(".orbs")->kid(i);
   return m;
 }
@@ -231,6 +235,7 @@ void build() {
     });
     $(n ? "#f1" : "#f0")->append(b), forts[n].push_back({b.get()});
   }
+  for (const char *q : {"#allies", "#foes"}) $(q)->append(el("header", "", "<b></b><span>구슬</span><span>처치</span><span>죽음</span><span>도움</span><span>막타</span>"));
   for (int k = 0; k < TEAM; k++) allies.push_back(rowOf(k, "#allies"));
   for (int k = 0; k < TEAM; k++) foes.push_back(rowOf(k, "#foes"));
   // 상점
@@ -260,6 +265,7 @@ void start(int p, const string names[2], function<void(Json)> sender) {
     for (size_t k = 0; k < s.size();) em += Ui::decode(s, k) > 0x1100 ? 1 : 0.55;
     $(i ? "#n1" : "#n0")->say(s).style("--fs", fixed(em ? clampd(118 / em, 9.5, 13.5) : 13.5, 1));
   }
+  $("#allies header b")->say(names[p]), $("#foes header b")->say(names[1 - p]);
   kept("#foes")->add("red"), base = nullptr; // 내 편은 언제나 파랑, 상대는 언제나 빨강
   for (int k = 0; k < TEAM; k++) allies[k].bust->style("--k", k), foes[k].bust->style("--k", k), $("#fit")->kid(k)->find(".bust")->style("--k", k);
   kept("#hud")->hide(false);
@@ -443,22 +449,6 @@ void shop(bool on) {
   Desk::open();
   if (V) drawShop(*V);
 }
-static void drawBoard(const Seen &v) {
-  const auto side = [&](int p) {
-    string o = cat("<table class=\"", p != me ? "red" : "blue", "\"><thead><tr><th colspan=\"2\">", esc(v.names[p]), "</th><th>레벨</th><th>처치 / 죽음 / 도움</th><th>막타</th><th>구슬</th></tr></thead><tbody>");
-    for (int i = 0; i < TEAM; i++) {
-      const UnitSeen &q = v.u[p * TEAM + i];
-      o += cat("<tr class=\"", q.alive ? "" : "dead", p == me && v.me.sel == q.slot ? " sel" : "", "\"><td><i class=\"bust", p != me ? " red" : "", "\" style=\"--k:", q.slot, "\"></i></td><td>", D.kinds[q.slot].name, q.alive ? "" : cat("<small>", ceil(q.down), "초</small>"), "</td><td>", q.lv, "</td><td>", q.kda[0], " / ", q.kda[1], " / ", q.kda[2], "</td><td>", q.cs, "</td><td class=\"orbs\">", join(q.o, [](const OrbAt &a) { return orbHtml(a); }), "</td></tr>");
-    }
-    return o + "</tbody></table>";
-  };
-  setHtml(kept("#board .body"), side(me) + side(1 - me));
-}
-void board(bool on) {
-  if (kept("#board")->hidden == !on) return;
-  kept("#board")->hide(!on);
-  if (on && V) drawBoard(*V);
-}
 
 // ------------------------------------------------ 한 장면
 static string effects(const Seen &v) {
@@ -479,13 +469,21 @@ static void mates(vector<Mate> &list, const UnitSeen *us, const Seen &v, bool ow
   for (int i = 0; i < TEAM; i++) {
     const Mate &b = list[i];
     const UnitSeen &q = us[i];
-    const bool sel = own && v.me.sel == i, seen = own && App::look && App::look->i == i, over = drag && drag->to && drag->to->n == b.b;
-    setCls(b.b, cat("mate", sel ? " sel" : "", seen ? " seen" : "", own && !sel && q.alive && (v.me.so <= 0 || !us[v.me.sel].alive) ? " go" : "", q.alive ? "" : " dead", q.mix ? " mix" : "", own && q.hide ? " hide" : "", q.hid ? " unseen" : "", q.call ? " call" : "", over ? (drag->to->bad ? " no" : " over") : ""));
+    const bool sel = own && v.me.sel == i, seen = own && App::look && App::look->i == i;
+    setCls(b.b, cat("mate", sel ? " sel" : "", seen ? " seen" : "", own && !sel && q.alive && (v.me.so <= 0 || !us[v.me.sel].alive) ? " go" : "", q.alive ? "" : " dead", q.mix ? " mix" : "", own && q.hide ? " hide" : "", q.hid ? " unseen" : "", q.call ? " call" : ""));
     setText(b.lv, num(q.lv)), setText(b.down, q.alive ? "" : num(ceil(q.down)));
     if (q.max > 0) b.hp->style("--k", fixed(q.hp / q.max, 3)); // 보이지 않는 상대는 마지막으로 본 체력
+    for (int n = 0; n < 4; n++) setText(b.n[n], num(n < 3 ? q.kda[n] : q.cs));
     for (int n = 0; n < 3; n++) setHtml(b.orb[n], n < (int)q.o.size() ? orbHtml(q.o[n]) : "");
     if (own) setCls(b.ult, q.sk[1] && q.cd[1] <= 0 ? "ult on" : "ult");
   }
+}
+static void drawBoard(const Seen &v) { mates(allies, &v.u[me * TEAM], v, true), mates(foes, &v.u[(1 - me) * TEAM], v, false); }
+void board(bool on) {
+  if (kept("#board")->hidden == !on) return;
+  kept("#board")->hide(!on);
+  if (on && V) drawBoard(*V);
+  if (!on && tip && tip->n->up("#board")) tip.reset(), drawTip();
 }
 static string mmss(double s) { char b[24]; snprintf(b, sizeof b, "%d:%02d", (int)(s / 60), (int)ceil(s) % 60); return b; }
 static void until(const char *b, const char *span, const char *box, double s, string_view name, bool hot) { setText(kept(b), mmss(ceil(s))), setText(kept(span), name), setCls(kept(box), hot ? "until hot" : "until"); }
@@ -493,7 +491,7 @@ static void until(const char *b, const char *span, const char *box, double s, st
 void draw(const SeenP &p, double dt, int aim) {
   V = p;
   const Seen &v = *p;
-  const UnitSeen *mine = &v.u[me * TEAM], *theirs = &v.u[(1 - me) * TEAM];
+  const UnitSeen *mine = &v.u[me * TEAM];
   const auto &M = v.me;
   const UnitSeen &q = mine[M.sel];
   const bool fight = v.ph == "fight";
@@ -532,7 +530,7 @@ void draw(const SeenP &p, double dt, int aim) {
   const bool lost = fight && !q.alive && M.fly <= 0 && some;
   string text;
   if (!fight) {}
-  else if (lost) text = "영혼이 옮겨 갈 유닛을 고르세요. " + Keys::span("soul");
+  else if (lost) { text = "옮겨 갈 유닛을 고르세요. "; for (int i = 0, n = 0; i < TEAM; i++) if (mine[i].alive) text += cat(n++ ? " · " : "", Keys::name(cat("soul", i + 1)), " ", D.kinds[i].name); }
   else if (App::look) text = App::look->i >= 0 ? D.kinds[App::look->i].name + "의 시점" : "지도로 보는 중";
   else if (M.ral > 0) text = cat("집합! 아군이 ", ceil(M.ral), "초 동안 곁에서 함께 싸웁니다");
   else if (gate >= 0) text = D.laneNames[gate] + " 거점으로 이동합니다";
@@ -541,7 +539,6 @@ void draw(const SeenP &p, double dt, int aim) {
   else if (text = effects(v); text.empty() && hurry) text = "곧 달이 집니다. 타워가 더 온전한 쪽이 이깁니다";
   setText(kept("#band"), text);
   setCls(kept("#top"), hurry ? "danger" : lost || App::look || M.ral > 0 || v.fate.spin > 0 ? "day" : "");
-  mates(allies, mine, v, true), mates(foes, theirs, v, false);
   for (int s = 0; s < 2; s++) for (int i = 0; i < 4; i++) { El *n = kept(s ? "#b1" : "#b0")->kid(i); const double t = fight ? v.bn[s ? 1 - me : me][i] : 0; n->hide(t <= 0); if (t > 0) setText(n->find("b"), num(t)), n->style("--f", fixed(t / D.rift.BOON, 3)); }
 
   // 조작판
@@ -687,10 +684,10 @@ static void draw() {
   El *roles = kept("#roles"), *kit = kept("#kit"), *go = kept("#prepgo");
   for (int i = 0; i < roles->count(); i++) roles->kid(i)->on("on", sel == i).attr("aria-pressed", sel == i ? "true" : "false");
   kit->clear();
-  for (int s = 0; s < 2; s++) kit->append(el("div", "", cat("<i class=\"icon\" style=\"", iconAt(skillIcon(sel, s)), "\"></i><div><small>", SKILL_KIND[s], "</small><b>", D.skills[sel][s].name, Keys::cap(SKILL_KEYS[s]), "</b><p>", skillText(sel, s, 1, D.kinds[sel].dmg), "</p></div>")));
+  for (int s = 0; s < 2; s++) kit->append(el("div", "", cat("<i class=\"icon\" style=\"", iconAt(skillIcon(sel, s)), "\"></i><h4>", D.skills[sel][s].name, "<small>", SKILL_KIND[s], "</small>", Keys::cap(SKILL_KEYS[s]), "</h4><p>", skillText(sel, s, 1, D.kinds[sel].dmg), "</p>")));
   go->say(ready ? "준비 취소" : "준비 완료").on("gold", !ready);
 }
-static void choose(int i) { sel = i, Sound::select(), draw(); Json j = Json::object(); j.set("sel", i), tell(std::move(j)); }
+static void choose(int i) { sel = i, Sound::select(), Stand::choose(i), draw(); Json j = Json::object(); j.set("sel", i), tell(std::move(j)); }
 void open(const Seen &, function<void(Json)> sender, int first) {
   static bool made = false;
   sel = first, ready = false, tell = std::move(sender);
@@ -709,7 +706,7 @@ void open(const Seen &, function<void(Json)> sender, int first) {
   }
   draw();
   kept("#prep")->drop("out").hide(false);
-  Cards::cast(kept("#roles"));
+  Cards::cast(kept("#roles")), Stand::open(sel);
 }
 void pick(int i) { if (sel >= 0 && !kept("#prep")->hidden && !kept("#prep")->has("out")) choose(i); }
 void update(const Seen &v) {

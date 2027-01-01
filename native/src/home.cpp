@@ -71,6 +71,13 @@ static ElP picks(const vector<Pick> &list, const string &now, function<void(stri
   }
   return b;
 }
+/** 켜고 끄는 단추 */
+static ElP flip(const string &name, bool now, function<void(bool)> on) {
+  const ElP x = button("sw", "<i></i>", nullptr);
+  x->attr("aria-label", name), x->attr("aria-checked", now ? "true" : "false");
+  x->click([on, x = x.get()](Event &) { const bool v = x->attr("aria-checked") != "true"; Sound::click(), x->attr("aria-checked", v ? "true" : "false"); const auto f = on; f(v); });
+  return x;
+}
 static ElP line(const string &name, const vector<ElP> &n) { const ElP r = el("div", "row", cat("<label>", name, "</label>")); for (const ElP &e : n) r->append(e); return r; }
 static ElP range(double min, double max, double step, double now) { return Ui::parse(cat("<input type=\"range\" min=\"", min, "\" max=\"", max, "\" step=\"", step, "\" value=\"", now, "\">"))[0]; }
 static string percent(double v) { return cat(jround(v * 100), "%"); }
@@ -90,33 +97,27 @@ static string page = "base"; // 보고 있던 설정 쪽
 using Redo = function<void(string)>;
 static vector<ElP> basePage() {
   vector<ElP> l;
-  for (const auto &[k, name] : {std::pair{"sfx", "효과음"}, {"bgm", "배경 음악"}}) {
-    const ElP i = range(0, 1, 0.05, muted ? 0 : vol(k));
-    i->hear("input", [k = k, i = i.get()](Event &) { Json v = Json::object(); v.set("sfx", vol("sfx")), v.set("bgm", vol("bgm")), v.set(k, atof(i->value.c_str())), Store::set("vol", v), quiet(false); });
-    l.push_back(line(name, {i}));
-  }
+  for (const auto &[k, name] : {std::pair{"sfx", "효과음"}, {"bgm", "배경 음악"}})
+    l.push_back(bar(name, 0, 1, 0.05, muted ? 0 : vol(k), [k = k](double to) { Json v = Json::object(); v.set("sfx", vol("sfx")), v.set("bgm", vol("bgm")), v.set(k, to), Store::set("vol", v), quiet(false); }));
   l.push_back(bar("에임 감도", 0.3, 3, 0.05, opt.sens, [](double v) { opt.sens = jround(v * 100) / 100, setOpt(); }));
   l.push_back(line("스킬 쓰기", {picks({{"1", "키를 떼면 바로"}, {"0", "키를 누르고 클릭"}}, opt.smart ? "1" : "0", [](const string &v) { opt.smart = v == "1", setOpt(); })}));
   l.push_back(line("크기", {picks({{"0", "창"}, {"1", "전체 화면"}}, Install::wide ? "1" : "0", [](const string &v) { Install::full(v == "1"); })}));
   return l;
 }
 static vector<ElP> gfxPage(const Redo &redo) {
-  const vector<Pick> ONOFF = {{"1", "켜기"}, {"0", "끄기"}};
-  const auto flag = [](bool b) { return b ? "1" : "0"; };
   string now = "";
   vector<Pick> names;
   for (const Preset &q : PRESETS) {
     names.push_back({q.id, q.name});
     if (now.empty() && (gfx.autoRes ? q.autoRes : !q.autoRes && gfx.res == q.res && gfx.shadow == q.shadow && gfx.refl == q.refl && gfx.bloom == q.bloom && gfx.aa == q.aa)) now = q.id;
   }
-  vector<ElP> l = {line("품질", {picks(names, now, [redo](const string &k) { for (const Preset &q : PRESETS) if (k == q.id) gfx.autoRes = q.autoRes, gfx.res = q.res, gfx.shadow = q.shadow, gfx.refl = q.refl, gfx.bloom = q.bloom, gfx.aa = q.aa; setGfx(), redo(""); })})};
-  if (gfx.autoRes) l.push_back(el("p", "dim", "높음과 같은 모습입니다. 느려질 때만 해상도를 잠시 낮춥니다."));
+  vector<ElP> l = {line(gfx.autoRes ? "품질<small>느려질 때만 해상도를 잠시 낮춥니다</small>" : "품질", {picks(names, now, [redo](const string &k) { for (const Preset &q : PRESETS) if (k == q.id) gfx.autoRes = q.autoRes, gfx.res = q.res, gfx.shadow = q.shadow, gfx.refl = q.refl, gfx.bloom = q.bloom, gfx.aa = q.aa; setGfx(), redo(""); })})};
   l.push_back(bar("해상도", 0.5, 1, 0.05, gfx.res, [redo](double v) { static int timer = 0; Ui::cancel(timer), timer = Ui::after(180, [redo, v] { gfx.res = v, setGfx(), redo(""); }); }));
   l.push_back(line("그림자", {picks({{"2048", "높음"}, {"1024", "보통"}, {"0", "끄기"}}, num(gfx.shadow), [redo](const string &v) { gfx.shadow = atoi(v.c_str()), setGfx(), redo(""); })}));
-  l.push_back(line("바닥에 비친 모습", {picks(ONOFF, flag(gfx.refl), [redo](const string &v) { gfx.refl = v == "1", setGfx(), redo(""); })}));
-  l.push_back(line("빛 번짐", {picks(ONOFF, flag(gfx.bloom), [redo](const string &v) { gfx.bloom = v == "1", setGfx(), redo(""); })}));
+  l.push_back(line("바닥에 비친 모습", {flip("바닥에 비친 모습", gfx.refl, [redo](bool v) { gfx.refl = v, setGfx(), redo(""); })}));
+  l.push_back(line("빛 번짐", {flip("빛 번짐", gfx.bloom, [redo](bool v) { gfx.bloom = v, setGfx(), redo(""); })}));
   l.push_back(line("프레임 제한", {picks({{"-1", "자동"}, {"144", "144"}, {"60", "60"}, {"0", "없음"}}, num(gfx.cap), [](const string &v) { gfx.cap = atoi(v.c_str()), setGfx(); })}));
-  l.push_back(line("프레임 보기", {picks(ONOFF, flag(gfx.fps), [](const string &v) { gfx.fps = v == "1", setGfx(); })}));
+  l.push_back(line("프레임 보기", {flip("프레임 보기", gfx.fps, [](bool v) { gfx.fps = v, setGfx(); })}));
   return l;
 }
 /** 키: 단추를 누른 뒤 새 키를 누른다. 이미 쓰는 키면 두 동작의 키를 맞바꾼다 */
@@ -175,7 +176,8 @@ ElP options(const ElP &more) {
       if (!told.empty()) if (El *p = b->find(".ks-foot p")) p->say(told);
     }
   };
-  d->append(picks({{"base", "기본"}, {"gfx", "그래픽"}, {"keys", "키"}}, page, [to, more](const string &v) { page = v, Draw::now(to, more, ""); }, "set-tabs")), d->append(body), Draw::now(to, more, "");
+  static const char *BASE = "<svg class=\"ic\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3.5 7h8.500M16 7h4.500M3.500 12h2.500M10 12h10.500M3.500 17h10M17.500 17h3M12 5v4M16 5v4M12 5h4v4h-4M6 10v4M10 10v4M6 10h4v4h-4M13.500 15v4M17.500 15v4M13.500 15h4v4h-4\"/></svg>", *GFX = "<svg class=\"ic\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4.500 5h15a1 1 0 0 1 1 1v9.500a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM8.500 20h7M12 16.500V20M7 13l3-3.500 2.500 2.500 2-2 2.500 3\"/></svg>", *KEYS = "<svg class=\"ic\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4.500 6.500h15A1.500 1.500 0 0 1 21 8v8a1.500 1.500 0 0 1-1.500 1.500h-15A1.500 1.500 0 0 1 3 16V8a1.500 1.500 0 0 1 1.500-1.500zM6.500 10.300h.01M10.200 10.300h.01M13.800 10.300h.01M17.500 10.300h.01M8 14h8\"/></svg>";
+  d->append(picks({{"base", cat(BASE, "기본")}, {"gfx", cat(GFX, "그래픽")}, {"keys", cat(KEYS, "키")}}, page, [to, more](const string &v) { page = v, Draw::now(to, more, ""); }, "set-tabs")), d->append(body), Draw::now(to, more, "");
   return d;
 }
 
@@ -640,17 +642,16 @@ static Later<void> climb() {
 }
 
 // ------------------------------------------------ 홈의 단추
-static ElP modeCard(int k, int row, const char *name, const char *text, function<void()> on, const char *tag = "", const char *kind = "") {
-  return button("mode-card fp", cat("<span class=\"mc-art\"><i style=\"--k:", k, ";--row:", row, "\"></i></span>", *tag ? cat("<span class=\"mode-tag ", kind, "\">", tag, "</span>") : "", "<b class=\"ft\">", name, "</b><small class=\"ft\">", text, "</small>"), [on] { Sound::click(), on(); });
+static ElP modeCard(const char *art, const char *name, const char *text, function<void()> on, const char *tag = "", const char *kind = "") {
+  return button("mode-card fp", cat("<span class=\"mc-art\"><i style=\"background:url(assets/card-", art, ".webp) 50% 20% / cover no-repeat\"></i></span>", *tag ? cat("<span class=\"mode-tag ", kind, "\">", tag, "</span>") : "", "<b class=\"ft\">", name, "</b><small class=\"ft\">", text, "</small>"), [on] { Sound::click(), on(); });
 }
 static void cards() {
   El *m = $("#modes"), *l = $("#levels");
-  const ElP r = modeCard(0, 0, "경쟁전", "이기면 진행도가 오르고, 티어가 올라갑니다.", [] { view("rank"); }, "티어", "tier"), mark = el("span", "mc-rank");
-  r->add("art"), r->find(".mc-art i")->style("background-image", "url(assets/card-ranked.webp)"), mark->attr("data-emblem", ""), r->find(".mc-art")->append(mark);
-  m->append(r), m->append(modeCard(2, 0, "빠른 대전", "지금 접속한 사람과 바로 겨룹니다.", [] { find("match"); }, "실시간", "live")), m->append(modeCard(4, 1, "컴퓨터와 대전", "난이도를 골라 연습합니다.", [] { view("level"); }, "연습", "red")), m->append(modeCard(1, 0, "친구와 대전", "방 코드를 보내 초대합니다.", friendly, "친구", "blue"));
-  int k = 0;
-  for (const auto &[name, text] : {std::pair{"쉬움", "손이 느리고 피해가 15% 낮습니다."}, {"보통", "제때 물러나고 구슬을 골라 씁니다."}, {"어려움", "스킬을 잘 피하고 피해가 12% 높습니다."}})
-    l->append(modeCard(k++, 1, name, text, [name = string(name)] { level = name, Store::set("level", name); Start s; s.level = name, s.mode = "ai", s.names[0] = myName(), s.names[1] = cat("떠도는 영혼 (", name, ")"), begin("solo", s); }));
+  const ElP r = modeCard("ranked", "경쟁전", "이기면 진행도가 오르고, 티어가 올라갑니다.", [] { view("rank"); }, "티어", "tier"), mark = el("span", "mc-rank");
+  mark->attr("data-emblem", ""), r->find(".mc-art")->append(mark);
+  m->append(r), m->append(modeCard("quick", "빠른 대전", "지금 접속한 사람과 바로 겨룹니다.", [] { find("match"); }, "실시간", "live")), m->append(modeCard("bot", "컴퓨터와 대전", "난이도를 골라 연습합니다.", [] { view("level"); }, "연습", "red")), m->append(modeCard("friend", "친구와 대전", "방 코드를 보내 초대합니다.", friendly, "친구", "blue"));
+  for (const auto &[art, name, text] : {std::tuple{"easy", "쉬움", "손이 느리고 피해가 15% 낮습니다."}, {"normal", "보통", "제때 물러나고 구슬을 골라 씁니다."}, {"hard", "어려움", "스킬을 잘 피하고 피해가 12% 높습니다."}})
+    l->append(modeCard(art, name, text, [name = string(name)] { level = name, Store::set("level", name); Start s; s.level = name, s.mode = "ai", s.names[0] = myName(), s.names[1] = cat("떠도는 영혼 (", name, ")"), begin("solo", s); }));
 }
 static void choose(int i) {
   if (i == hall.sel || hall.dive) return;
@@ -784,6 +785,12 @@ static void hallTick(double dt) {
   hall.side = wideOf($(".lb-side"));
   View::home(dt, hall);
 }
+/** 경쟁전 화면에서는 그림이 장면을 덮는다. 가장자리로 비치는 만큼만 세 번에 한 번 그린다 */
+static bool covered() {
+  static int n = 0;
+  if (hallView != "rank" || hall.dive || Ui::doc.body->has("meeting")) return n = 0;
+  return ++n % 3;
+}
 /** 준비 화면과 전투 화면을 불러오는 막 뒤에서 한 번 그려 둔다. 처음 나타나는 순간에 멈칫하지 않는다 */
 static Later<void> warm() {
   Sim s(Json::array({"영혼", "영혼"}), [] { return dice(); });
@@ -851,7 +858,7 @@ void frame(double t) {
   const double ms = last ? t - last : 16;
   last = t;
   if (gfx.fps && (seen++, t - seenAt > 500)) setText($("#fps"), cat(jround(seen * 1000 / (t - seenAt)), " FPS")), seen = 0, seenAt = t;
-  if (!match) { if (Ui::doc.body->attr("data-screen") == "home") R::pace(ms, wish()), hallTick(std::min(ms / 1000, 0.05)); return; }
+  if (!match) { if (Ui::doc.body->attr("data-screen") == "home") { static double late = 0; late += std::min(ms / 1000, 0.05); if (!covered()) R::pace(ms, wish()), hallTick(late), late = 0; } return; }
   if (!match->v || !match->v->ho) R::pace(ms, wish());
   match->tick(std::min(ms / 1000, 0.25));
 }

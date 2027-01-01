@@ -3,6 +3,8 @@
 const Install = {
   open() {
     const b = document.createElement('div');
-    b.append(Object.assign(document.createElement('button'), { className: 'btn red', textContent: '끝내기', onclick: () => Modal.close() })), Modal.open('게임을 끝낼까요?', b, { slim: true });
+    const r = Object.assign(document.createElement('div'), { className: 'row' });
+    for (const [c, t] of [['btn red', '끝내기'], ['btn stone', '계속하기']]) r.append(Object.assign(document.createElement('button'), { className: c, textContent: t, onclick: () => Modal.close() }));
+    b.append(r), Modal.open('게임을 끝낼까요?', b, { slim: true });
   },
 };

@@ -95,6 +95,8 @@ Later<void> intro(ElP box, Show s, Later<void> skip, function<void()> onStart);
 /** 돌고 있는 구슬 한 알의 그림 (Direct2D 의 것, 위아래가 뒤집혀 있다). 다른 장면을 그리는 중이면 null */
 void *brush(int type, double yaw, double tilt, double t, double hot);
 } // namespace Forge
+/** 유닛 고르기 카드 앞에 서는 3D 유닛들 (stand.cpp) */
+namespace Stand { void open(int sel), choose(int i), frame(double ms); }
 namespace Desk {
 struct Spot { double x, y, r; };
 struct Row { vector<OrbAt> o; bool can, sel; int on, gone; };

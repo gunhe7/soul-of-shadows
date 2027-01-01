@@ -24,31 +24,20 @@ const Ranked = (() => {
     const p = Rank.profile(), r = rankOf(p.points);
     return `${emblem(r)}<span><b>${r.tier < 0 ? '배치 경기' : r.label}</b>${r.tier < 0 ? slots(p) : `${bar(r)}<small>${r.pct}%</small>`}<small>${r.tier < 0 ? `티어까지 ${PLACEMENTS - p.placed}판` : `${p.wins}승 ${p.losses}패`}</small></span>`;
   }
-  /** 경쟁전 화면 */
+  /** 경쟁전 화면: 큰 원판 문 앞에 날개 단 휘장이 떠 있고, 아래에 티어의 길이 놓인다. 배경은 css 의 .hall-shade 가 깐다 */
   function page() {
-    const p = Rank.profile(), r = rankOf(p.points), best = rankOf(p.peak), placing = r.tier < 0;
-    return `<div class="lb-panel fp rk-me">
-      <div class="rk-big">${emblem(r)}</div>
+    const p = Rank.profile(), r = rankOf(p.points), best = rankOf(p.peak), placing = r.tier < 0, stat = (a, b) => `<div><dd>${b}</dd><dt>${a}</dt></div>`, rule = (i, a, b) => `<li>${ICON[i]}<b>${a}</b><small>${b}</small></li>`;
+    return `<div class="rk-me t${placing ? 8 : r.tier}">
+      <div class="rk-big"><img class="rk-wing" src="assets/rank-wing${placing ? 8 : r.tier}.webp" alt="" draggable="false">${emblem(r)}</div>
       <h2 class="rk-name ft">${placing ? '배치 경기' : r.label}</h2>
-      ${placing ? slots(p) : `<div class="rk-prog">${bar(r)}<b>${r.pct}%</b></div>`}
+      ${placing ? slots(p) : `<div class="rk-prog"><span class="rk-steps">${[0, 1, 2, 3, 4].map((i) => `<i><u style="width:${i < 5 - r.div ? 100 : i === 5 - r.div ? r.pct : 0}%"></u></i>`).join('')}</span><b>${r.pct}%</b></div>`}
       <p class="rk-line">${placing ? `${PLACEMENTS - p.placed}판을 더 겨루면 티어가 정해집니다` : p.guard ? '강등 보호를 썼습니다. 다음에 지면 내려갑니다' : r.pct >= 100 ? '가장 높은 곳에 올랐습니다' : `다음 단계까지 ${100 - r.pct}%`}</p>
-      <dl class="rk-stats"><div><dt>승</dt><dd>${p.wins}</dd></div><div><dt>패</dt><dd>${p.losses}</dd></div><div><dt>승률</dt><dd>${rate(p)}</dd></div><div><dt>최고</dt><dd>${best.tier < 0 ? '-' : best.label}</dd></div></dl>
-      <button class="v-play fp" data-ranked><span class="ft">경쟁전 시작</span></button>
+      <div class="rk-act"><dl>${stat('승', p.wins)}${stat('패', p.losses)}</dl><button class="v-play fp" data-ranked><span class="ft">경쟁전 시작</span></button><dl>${stat('승률', rate(p))}${stat('최고', best.tier < 0 ? '-' : best.label)}</dl></div>
       <p class="rk-note">${Rank.botPlays(p) ? '1분 동안 상대가 없으면 AI와 겨룹니다 (골드까지)' : '플래티넘부터는 사람하고만 겨룹니다'}</p>
     </div>
-    <div class="lb-panel fp rk-ladder">
-      <h2 class="section-title ft">티어</h2>
-      <ol class="rk-tiers">${TIERS.map((t, i) => `<li class="${i === r.tier ? 'on' : ''}">${emblem(rankOf(i * TIER_SPAN))}<b>${t.name}</b></li>`).join('')}</ol>
-      <p class="rk-note">티어마다 5에서 1까지 다섯 단계, 1이 가장 높습니다</p>
-      <ul class="rk-rules">
-        <li>${ICON.match}<b>배치 5판</b><small>끝나면 첫 티어가 정해집니다</small></li>
-        <li>${ICON.bars}<b>진행도 100%</b><small>가득 차면 한 단계 오릅니다</small></li>
-        <li>${ICON.flame}<b>3연승부터 추가</b><small>이어 갈수록 더 많이 오릅니다</small></li>
-        <li>${ICON.shield}<b>강등 보호</b><small>0%에서 한 번은 버텨 줍니다</small></li>
-        <li>${ICON.exit}<b>나가면 패배</b><small>도중에 나가면 진 것으로 칩니다</small></li>
-      </ul>
-      <p class="rk-note low">${Ladder.on() ? '티어와 전적은 서버에 저장됩니다. 다른 컴퓨터에서는 설정의 복구 코드로 이어집니다.' : '티어와 전적은 이 브라우저에만 저장됩니다.'} 상대는 티어와 관계없이 먼저 만난 사람과 이어집니다.</p>
-    </div>`;
+    <ol class="rk-tiers t${placing ? 8 : r.tier}" style="--at:${placing ? 0 : r.tier}">${TIERS.map((t, i) => `<li class="${placing ? '' : i === r.tier ? 'on' : i < r.tier ? 'past' : 'far'}">${emblem(rankOf(i * TIER_SPAN))}<b>${t.name}</b></li>`).join('')}</ol>
+    <div class="rk-help" tabindex="0">${ICON.shield}규칙</div>
+    <ul class="rk-rules">${rule('bars', '티어와 단계', '티어마다 5에서 1까지 다섯 단계, 1이 가장 높습니다')}${rule('match', '배치 5판', '끝나면 첫 티어가 정해집니다')}${rule('ranked', '진행도 100%', '가득 차면 한 단계 오릅니다')}${rule('flame', '3연승부터 추가', '이어 갈수록 더 많이 오릅니다')}${rule('shield', '강등 보호', '0%에서 한 번은 버텨 줍니다')}${rule('exit', '나가면 패배', '도중에 나가면 진 것으로 칩니다')}<li class="low">${Ladder.on() ? '티어와 전적은 서버에 저장됩니다. 다른 컴퓨터에서는 설정의 복구 코드로 이어집니다.' : '티어와 전적은 이 브라우저에만 저장됩니다.'} 상대는 티어와 관계없이 먼저 만난 사람과 이어집니다.</li></ul>`;
   }
   /** 기록이 바뀌었을 때 홈에 보이는 티어를 모두 새로 그린다 */
   function render() {

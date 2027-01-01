@@ -62,7 +62,11 @@ void show() {
   shown = true, cloak(TRUE), ShowWindow(Window::hwnd, SW_SHOW), SetForegroundWindow(Window::hwnd);
   glBindFramebuffer(GL_FRAMEBUFFER, 0), glClearColor(0, 0, 0, 1), glClear(GL_COLOR_BUFFER_BIT), Window::present(), DwmFlush(), cloak(FALSE);
 }
-void open() { Modal::open("게임을 끝낼까요?", button("btn red", "끝내기", quit), {.slim = true}); }
+void open() {
+  const ElP b = el("div"), r = el("div", "row");
+  r->append(button("btn red", "끝내기", quit)), r->append(button("btn stone", "계속하기", [] { Modal::close(); })), b->append(r);
+  Modal::open("게임을 끝낼까요?", b, {.slim = true});
+}
 
 // 에임 감도를 바꿨을 때: 윈도우 커서를 가운데에 붙잡아 두고, 움직인 만큼에 감도를 곱해 게임의 커서를 옮긴다
 static bool held = false;
@@ -359,7 +363,7 @@ static void frame() {
   View::target = keep ? still.f : 0;
   veil.mine(), lap(0);
   Jobs::safely([&] { App::frame(now); }), lap(1), words.done(), Jobs::drain();
-  Forge::frame(now), Desk::frame(now), lap(2);
+  Forge::frame(now), Desk::frame(now), Stand::frame(now), lap(2);
   Ui::tick(now / 1000), Ui::settle(), lap(3);
   const auto &panes = Ui::split();
   haze = Ui::haze();

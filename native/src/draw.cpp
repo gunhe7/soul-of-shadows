@@ -740,17 +740,16 @@ struct Painter {
   void field(El &e, const Rect &in, const Spot &p) {
     const string type = e.attr("type");
     const Color gold = css("#c99a4a");
-    if (type == "range") { // 크롬의 모습대로
-      const double lo = atof(e.attr("min").c_str()), hi = e.attr("max").empty() ? 100 : atof(e.attr("max").c_str()), k = clampd((atof(e.value.c_str()) - lo) / std::max(1e-9, hi - lo)), y = dot(in.y + in.h / 2 - 4), t = 16, x = in.x + k * (in.w - t);
-      const Round all{{{4, 4}, {4, 4}, {4, 4}, {4, 4}}, true};
-      const Rect rail{in.x + 1, y, in.w - 2, 8};
-      c->FillGeometry(shapeOf(rail, all).get(), of(css("#3b3b3b")));
-      const float one[4] = {1, 1, 1, 1};
-      const Rect line = grow(rail, -1);
-      const Round lr = inset(all, one);
-      pushClip({in.x, y, x + t / 2 - in.x, 8}, NONE), c->FillGeometry(shapeOf(rail, all).get(), of(gold)), popClip(NONE);
-      c->FillGeometry(shapeOf(rail, all, &line, &lr).get(), of(css("#858585")));
-      c->FillEllipse({{(float)(x + t / 2), (float)(in.y + in.h / 2)}, 8, 8}, of(gold));
+    if (type == "range") { // 어두운 홈, 차오른 보랏빛, 금테를 두른 보석 손잡이
+      const double lo = atof(e.attr("min").c_str()), hi = e.attr("max").empty() ? 100 : atof(e.attr("max").c_str()), k = clampd((atof(e.value.c_str()) - lo) / std::max(1e-9, hi - lo)), t = in.h, h = dot(t * 0.22), y = dot(in.y + (t - h) / 2), x = in.x + k * (in.w - t);
+      const float r = (float)h / 2, in1[4] = {1, 1, 1, 1};
+      const Round all{{{r, r}, {r, r}, {r, r}, {r, r}}, true};
+      const Rect rail{in.x + t / 2 - 4, y, in.w - t + 8, h}, line = grow(rail, -1);
+      const Round lr = inset(all, in1);
+      c->FillGeometry(shapeOf(rail, all).get(), of(css("#07040f")));
+      pushClip({rail.x, y, x + t / 2 - rail.x, h}, NONE), c->FillGeometry(shapeOf(rail, all).get(), of(css("#6c45d0"))), c->FillRectangle(box({rail.x, y + 1, rail.w, h * 0.34}), of(css("rgba(214, 190, 255, .42)"))), popClip(NONE);
+      c->FillGeometry(shapeOf(rail, all, &line, &lr).get(), of(css("rgba(196, 168, 240, .42)")));
+      if (Pic *p = Draw::pic("assets/ui/beads.webp")) blit(*p, {0, 0, p->w / 3.0, (double)p->h}, {x, in.y, t, t});
       return;
     }
     if (type == "checkbox") {

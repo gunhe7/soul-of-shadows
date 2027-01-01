@@ -193,7 +193,7 @@ void showCaret(El &e) { // 글자 막대가 칸 밖으로 나가면 글을 민�
 void slide(El &e, double x) { // 막대를 끈다
   const Rect in = innerOf(e);
   const double lo = atof(e.attr("min").c_str()), hi = e.attr("max").empty() ? 100 : atof(e.attr("max").c_str()), step = e.attr("step").empty() ? 1 : atof(e.attr("step").c_str());
-  const double v = clampd(lo + jround(clampd((x - in.x - 8) / std::max(1.0, in.w - 16)) * (hi - lo) / step) * step, lo, hi);
+  const double v = clampd(lo + jround(clampd((x - in.x - in.h / 2) / std::max(1.0, in.w - in.h)) * (hi - lo) / step) * step, lo, hi);
   char b[32];
   snprintf(b, sizeof b, "%.6g", v);
   if (e.value == b) return;

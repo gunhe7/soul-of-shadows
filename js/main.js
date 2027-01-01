@@ -332,7 +332,7 @@ const App = (() => {
       say(16, '금화는 우리 편 다섯이 함께 씁니다. 미니언의 막타를 치면 금화가 들어오고 레벨도 빨리 오릅니다');
       say(50, `큰 싸움에서는 ${Keys.name('rally')} 키를 눌러 집합하세요. 아군 넷이 모두 달려옵니다. 다시 쓰려면 6분이 걸립니다`);
       say(27, `${Keys.span('soul')} 키를 누르면 영혼이 그 유닛으로 옮겨 갑니다. 한 번 옮기면 2분을 기다려야 합니다`);
-      say(38, `${Keys.span('look')} 키나 왼쪽 목록을 누르고 있으면 그 아군의 시점으로 봅니다. 작은 지도를 눌러도 그곳을 볼 수 있습니다`);
+      say(38, `${Keys.name('board')} 키를 누르고 있으면 양 팀의 정보가 보입니다. ${Keys.span('look')} 키를 누르고 있으면 그 아군의 시점으로 봅니다`);
     }
     once(key, text, s) {
       if (!this.teach || this.told.has(key)) return;
@@ -436,18 +436,11 @@ const App = (() => {
     });
     g.turn(page), Modal.open('게임 방법', g, { wide: true, onClose: back });
   }
-  function sliders() {
-    const d = el('div');
-    for (const [k, name] of [['sfx', '효과음'], ['bgm', '배경 음악']]) {
-      const r = el('div', 'row', `<label>${name}</label><input type="range" min="0" max="1" step="0.05" value="${Sound.vol[k]}" aria-label="${name}">`);
-      $('input', r).oninput = (e) => (Store.set('vol', { ...Sound.vol, [k]: +e.target.value }), quiet(false));
-      d.append(r);
-    }
-    return d;
-  }
 
   /** 고르는 단추 한 줄 */
   const picks = (list, now, on, cls = '') => { const b = el('div', `picks ${cls}`); list.forEach(([v, name]) => { const x = Object.assign(el('button', '', name), { onclick: () => (Sound.click(), b.childNodes.forEach((n) => n.setAttribute('aria-checked', n === x)), on(v)) }); x.setAttribute('role', 'radio'), x.setAttribute('aria-checked', v === now), b.append(x); }); return b; };
+  /** 켜고 끄는 단추 */
+  const flip = (name, now, on) => { const x = Object.assign(el('button', 'sw', '<i></i>'), { onclick: () => { const v = x.getAttribute('aria-checked') !== 'true'; Sound.click(), x.setAttribute('aria-checked', v), on(v); } }); x.setAttribute('role', 'switch'), x.setAttribute('aria-label', name), x.setAttribute('aria-checked', !!now); return x; };
   const line = (name, ...n) => { const r = el('div', 'row', `<label>${name}</label>`); r.append(...n); return r; };
   /** 막대 하나. text = 오른쪽에 적는 값 */
   function bar(name, min, max, step, now, text, on) {
@@ -468,21 +461,22 @@ const App = (() => {
   const setGfx = (q) => { Object.assign(gfx, q), Store.set('gfx', gfx), R.quality({ auto: gfx.auto, res: gfx.res, shadow: gfx.shadow, refl: gfx.refl, bloom: gfx.bloom, aa: gfx.aa }), ($('#fps').hidden = !gfx.fps); };
 
   let page = 'base'; // 보고 있던 설정 쪽
+  const TAB_ICON = { base: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7h8.500M16 7h4.500M3.500 12h2.500M10 12h10.500M3.500 17h10M17.500 17h3M12 5v4M16 5v4M12 5h4v4h-4M6 10v4M10 10v4M6 10h4v4h-4M13.500 15v4M17.500 15v4M13.500 15h4v4h-4"/></svg>', gfx: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4.500 5h15a1 1 0 0 1 1 1v9.500a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM8.500 20h7M12 16.500V20M7 13l3-3.500 2.500 2.500 2-2 2.500 3"/></svg>', keys: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4.500 6.500h15A1.500 1.500 0 0 1 21 8v8a1.500 1.500 0 0 1-1.500 1.500h-15A1.500 1.500 0 0 1 3 16V8a1.500 1.500 0 0 1 1.500-1.500zM6.500 10.300h.01M10.200 10.300h.01M13.800 10.300h.01M17.500 10.300h.01M8 14h8"/></svg>' };
   const PAGES = {
     base() {
-      return [...sliders().children, bar('에임 감도', 0.3, 3, 0.05, opt.sens, (v) => `${Math.round(v * 100)}%`, (v) => setOpt('sens', +v.toFixed(2))), line('스킬 쓰기', picks([[true, '키를 떼면 바로'], [false, '키를 누르고 클릭']], opt.smart, (v) => setOpt('smart', v))), line('크기', picks([[false, '창'], [true, '전체 화면']], !!document.fullscreenElement, full))];
+      const loud = (k, name) => bar(name, 0, 1, 0.05, Sound.vol[k], (v) => `${Math.round(v * 100)}%`, (v) => (Store.set('vol', { ...Sound.vol, [k]: v }), quiet(false)));
+      return [loud('sfx', '효과음'), loud('bgm', '배경 음악'), bar('에임 감도', 0.3, 3, 0.05, opt.sens, (v) => `${Math.round(v * 100)}%`, (v) => setOpt('sens', +v.toFixed(2))), line('스킬 쓰기', picks([[true, '키를 떼면 바로'], [false, '키를 누르고 클릭']], opt.smart, (v) => setOpt('smart', v))), line('크기', picks([[false, '창'], [true, '전체 화면']], !!document.fullscreenElement, full))];
     },
     gfx(redo) {
-      const level = gfx.auto ? 'auto' : Object.keys(GFX).find((k) => Object.entries(GFX[k]).every(([n, v]) => gfx[n] === v)) || '', ONOFF = [[true, '켜기'], [false, '끄기']];
+      const level = gfx.auto ? 'auto' : Object.keys(GFX).find((k) => Object.entries(GFX[k]).every(([n, v]) => gfx[n] === v)) || '';
       return [
-        line('품질', picks([['auto', '자동'], ['high', '높음'], ['mid', '보통'], ['low', '낮음']], level, (k) => (setGfx(GFX[k]), redo()))),
-        ...(gfx.auto ? [el('p', 'dim', '높음과 같은 모습입니다. 느려질 때만 해상도를 잠시 낮춥니다.')] : []),
+        line(gfx.auto ? '품질<small>느려질 때만 해상도를 잠시 낮춥니다</small>' : '품질', picks([['auto', '자동'], ['high', '높음'], ['mid', '보통'], ['low', '낮음']], level, (k) => (setGfx(GFX[k]), redo()))),
         bar('해상도', 0.5, 1, 0.05, gfx.res, (v) => `${Math.round(v * 100)}%`, (v) => { clearTimeout(bar.t), (bar.t = setTimeout(() => (setGfx({ res: v }), redo()), 180)); }),
         line('그림자', picks([[2048, '높음'], [1024, '보통'], [0, '끄기']], gfx.shadow, (v) => (setGfx({ shadow: v }), redo()))),
-        line('바닥에 비친 모습', picks(ONOFF, gfx.refl, (v) => (setGfx({ refl: v }), redo()))),
-        line('빛 번짐', picks(ONOFF, gfx.bloom, (v) => (setGfx({ bloom: v }), redo()))),
+        line('바닥에 비친 모습', flip('바닥에 비친 모습', gfx.refl, (v) => (setGfx({ refl: v }), redo()))),
+        line('빛 번짐', flip('빛 번짐', gfx.bloom, (v) => (setGfx({ bloom: v }), redo()))),
         line('프레임 제한', picks([[-1, '자동'], [144, '144'], [60, '60'], [0, '없음']], gfx.cap, (v) => setGfx({ cap: v }))),
-        line('프레임 보기', picks(ONOFF, gfx.fps, (v) => setGfx({ fps: v }))),
+        line('프레임 보기', flip('프레임 보기', gfx.fps, (v) => setGfx({ fps: v }))),
       ];
     },
     /** 키: 단추를 누른 뒤 새 키를 누른다. 이미 쓰는 키면 두 동작의 키를 맞바꾼다 */
@@ -517,7 +511,7 @@ const App = (() => {
   /** 설정: 기본, 그래픽, 키 */
   function options(more = null) {
     const d = el('div', 'set'), body = el('div', 'set-page'), draw = (told) => { body.replaceChildren(...PAGES[page](draw)); if (page === 'base' && more) body.append(more); if (told) $('.ks-foot p', body).textContent = told; };
-    d.append(picks([['base', '기본'], ['gfx', '그래픽'], ['keys', '키']], page, (v) => ((page = v), draw()), 'set-tabs'), body), draw();
+    d.append(picks([['base', TAB_ICON.base + '기본'], ['gfx', TAB_ICON.gfx + '그래픽'], ['keys', TAB_ICON.keys + '키']], page, (v) => ((page = v), draw()), 'set-tabs'), body), draw();
     return d;
   }
   /** 전체 화면에서는 Ctrl+W 와 Esc 도 게임이 받는다 */
@@ -867,21 +861,21 @@ const App = (() => {
     $('.lb-tab').classList.toggle('on', v === 'main');
     if (v === 'rank') Ranked.render();
   }
-  /** 모드와 난이도를 고르는 큰 카드. k, row = 유닛 카드 그림의 자리 */
+  /** 모드와 난이도를 고르는 큰 카드. art = 카드 그림의 이름 (assets/card-*.webp) */
   function cards() {
-    const card = (k, row, name, text, on, tag = '', kind = '') => {
-      const b = el('button', 'mode-card fp', `<span class="mc-art"><i style="--k:${k};--row:${row}"></i></span>${tag ? `<span class="mode-tag ${kind}">${tag}</span>` : ''}<b class="ft">${name}</b><small class="ft">${text}</small>`);
+    const card = (art, name, text, on, tag = '', kind = '') => {
+      const b = el('button', 'mode-card fp', `<span class="mc-art"><i style="background:url(assets/card-${art}.webp) 50% 20% / cover no-repeat"></i></span>${tag ? `<span class="mode-tag ${kind}">${tag}</span>` : ''}<b class="ft">${name}</b><small class="ft">${text}</small>`);
       b.onclick = () => (Sound.unlock(), Sound.click(), on());
       return b;
     };
-    const ranked = card(0, 0, '경쟁전', '이기면 진행도가 오르고, 티어가 올라갑니다.', () => view('rank'), '티어', 'tier');
-    ranked.classList.add('art'), ($('.mc-art i', ranked).style.backgroundImage = 'url(assets/card-ranked.webp)'), $('.mc-art', ranked).append(Object.assign(el('span', 'mc-rank'), { innerHTML: '' })), ($('.mc-rank', ranked).dataset.emblem = '');
+    const ranked = card('ranked', '경쟁전', '이기면 진행도가 오르고, 티어가 올라갑니다.', () => view('rank'), '티어', 'tier');
+    $('.mc-art', ranked).append(Object.assign(el('span', 'mc-rank'), { innerHTML: '' })), ($('.mc-rank', ranked).dataset.emblem = '');
     $('#modes').append(
       ranked,
-      card(2, 0, '빠른 대전', '지금 접속한 사람과 바로 겨룹니다.', () => find('match'), '실시간', 'live'),
-      card(4, 1, '컴퓨터와 대전', '난이도를 골라 연습합니다.', () => view('level'), '연습', 'red'),
-      card(1, 0, '친구와 대전', '방 코드를 보내 초대합니다.', friend, '친구', 'blue'));
-    $('#levels').append(...Object.entries(LEVEL).map(([level, [k, text]]) => card(k, 1, level, text, () => (Store.set('level', (hall.level = level)), begin('solo', { level, mode: 'ai', names: [myName(), `떠도는 영혼 (${level})`] })))));
+      card('quick', '빠른 대전', '지금 접속한 사람과 바로 겨룹니다.', () => find('match'), '실시간', 'live'),
+      card('bot', '컴퓨터와 대전', '난이도를 골라 연습합니다.', () => view('level'), '연습', 'red'),
+      card('friend', '친구와 대전', '방 코드를 보내 초대합니다.', friend, '친구', 'blue'));
+    $('#levels').append(...Object.entries(LEVEL).map(([level, [art, text]]) => card(art, level, text, () => (Store.set('level', (hall.level = level)), begin('solo', { level, mode: 'ai', names: [myName(), `떠도는 영혼 (${level})`] })))));
   }
   function choose(i) {
     if (i === hall.sel || hall.dive) return;
@@ -890,7 +884,7 @@ const App = (() => {
     Store.set('unit', (hall.sel = i));
     $('#myface').style.setProperty('--k', i);
   }
-  const LEVEL = { 쉬움: [0, '손이 느리고 피해가 15% 낮습니다.'], 보통: [1, '제때 물러나고 구슬을 골라 씁니다.'], 어려움: [2, '스킬을 잘 피하고 피해가 12% 높습니다.'] };
+  const LEVEL = { 쉬움: ['easy', '손이 느리고 피해가 15% 낮습니다.'], 보통: ['normal', '제때 물러나고 구슬을 골라 씁니다.'], 어려움: ['hard', '스킬을 잘 피하고 피해가 12% 높습니다.'] };
   /** 설정의 복구 코드: 다른 컴퓨터에서 같은 이름, 티어, 전적, 친구로 이어 한다 */
   function keycode() {
     const b = el('section', 'keycode', `<b>복구 코드</b><p>다른 컴퓨터에서 이 코드를 넣으면 이름, 티어, 전적, 친구가 이어집니다. 남에게 보여 주지 마세요. (친구에게 알려 주는 #숫자 코드와 다릅니다)</p>

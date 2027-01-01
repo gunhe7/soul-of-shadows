@@ -103,6 +103,7 @@ if (which === '취소') {
   else ok('끊기면 알리고, 다시 누르면 못 받은 것만 받는다', /\.bad: 받지 못했습니다/.test(s) && pak === 2 && exe === 1, `${exe}, ${pak}`);
   ok('새 파일로 바뀌었다', sha(fs.readFileSync(at(EXE))) === sha(next['SoulOfShadows.exe']) && sha(fs.readFileSync(at('game.pak'))) === sha(next['game.pak']) && !fs.existsSync(at('next')));
   ok('새 버전으로 다시 켜지고, 창은 다시 뜨지 않는다', /다시켜짐/.test(s) && s.split('9.8.7').length === 2);
+  ok('SHADOW.net 을 거치지 않아도 이때만은 문을 지난다', (s.match(/문 \d/g) || []).join() === '문 0,문 1', (s.match(/문 \d/g) || []).join());
 }
 if (bad) console.log(s);
 server.close(), server.closeAllConnections(), p.kill();

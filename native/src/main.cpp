@@ -1,4 +1,5 @@
 // 윈도우의 창: 키와 마우스를 받고, 모니터의 박자에 맞춰 장면과 메뉴를 그려 내보낸다
+#include "pass.hpp"
 #include "care.hpp"
 #include "sanctum.hpp"
 #include "game.hpp"
@@ -497,13 +498,16 @@ static LONG WINAPI fell(EXCEPTION_POINTERS *p) {
   if (!afterFrame) MessageBoxW(nullptr, L"게임에 문제가 생겨 닫습니다. 다시 열어 주세요.", TITLE, MB_ICONERROR | MB_TOPMOST);
   ExitProcess(3);
 }
+/** 켜져 있는 게임의 창을 앞으로 가져온다 */
+static void raise() { if (HWND w = FindWindowW(nullptr, TITLE)) { if (IsIconic(w)) ShowWindow(w, SW_RESTORE); SetForegroundWindow(w); } }
 int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR line, int) {
   if (line && *line && !afterFrame) { CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED); if (Care::remove(line)) return 0; }
-  const HANDLE one = CreateMutexW(nullptr, TRUE, L"SoulOfShadows.Game");
-  if (GetLastError() == ERROR_ALREADY_EXISTS && !afterFrame) { // 이미 켜져 있으면 그 창을 앞으로 가져온다
-    if (HWND w = FindWindowW(nullptr, TITLE)) { if (IsIconic(w)) ShowWindow(w, SW_RESTORE); SetForegroundWindow(w); }
+  if (!afterFrame && !Pass::good(line ? line : L"")) { // SHADOW.net 을 거치지 않고 직접 켰다. 이미 하고 있었으면 그 창으로, 아니면 SHADOW.net 으로 간다
+    if (const HANDLE on = OpenMutexW(SYNCHRONIZE, FALSE, L"SoulOfShadows.Game")) CloseHandle(on), raise(); else Pass::away();
     return 0;
   }
+  const HANDLE one = CreateMutexW(nullptr, TRUE, L"SoulOfShadows.Game");
+  if (GetLastError() == ERROR_ALREADY_EXISTS && !afterFrame) { raise(); return 0; }
   wchar_t me[MAX_PATH * 4];
   GetModuleFileNameW(nullptr, me, (DWORD)std::size(me));
   folder = me, folder.resize(folder.find_last_of(L'\\') + 1);
@@ -519,7 +523,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR line, int) {
     const bool altered = strstr(e.what(), "원래 것과 다릅니다");
     std::wstring s(MultiByteToWideChar(CP_UTF8, 0, e.what(), -1, nullptr, 0), 0);
     MultiByteToWideChar(CP_UTF8, 0, e.what(), -1, s.data(), (int)s.size());
-    if (!afterFrame) MessageBoxW(Window::hwnd, ((altered ? L"게임을 열 수 없습니다. 홈페이지에서 설치 파일을 다시 받아 설치하면 고쳐집니다.\n\n" : shown && App::ready ? L"게임에 문제가 생겨 닫습니다. 다시 열어 주세요.\n\n" : paint ? L"이 컴퓨터의 그래픽 드라이버로 게임을 열지 못했습니다. 그래픽 드라이버를 새로 설치하면 고쳐질 수 있습니다.\n\n" : L"게임을 열지 못했습니다. 다시 설치하면 고쳐질 수 있습니다.\n\n") + s).c_str(), TITLE, MB_ICONERROR), out = 1;
+    if (!afterFrame) MessageBoxW(Window::hwnd, ((altered ? L"게임을 열 수 없습니다. SHADOW.net의 게임 관리에서 파일 검사를 누르면 고쳐집니다.\n\n" : shown && App::ready ? L"게임에 문제가 생겨 닫습니다. 다시 열어 주세요.\n\n" : paint ? L"이 컴퓨터의 그래픽 드라이버로 게임을 열지 못했습니다. 그래픽 드라이버를 새로 설치하면 고쳐질 수 있습니다.\n\n" : L"게임을 열지 못했습니다. SHADOW.net의 게임 관리에서 파일 검사를 누르면 고쳐질 수 있습니다.\n\n") + s).c_str(), TITLE, MB_ICONERROR), out = 1;
   }
   Sound::close(), Net::rtcClose(), Web::close();
   if (afresh) { if (!Care::swap(folder, one)) Care::start(folder, one); ExitProcess(0); } // 바꾸지 못했으면 있던 것으로 다시 켠다

@@ -2,7 +2,7 @@
 
 보드게임 SHADOWS와 세계관만 공유하는 별도의 게임입니다. 위에서 내려다보는 5대5 전략 액션이고, 플레이어는 그림자 사이를 옮겨 다니는 영혼입니다.
 
-SHADOW.net 앱에서 설치하고 켭니다 (윈도우 10, 11). 컴퓨터 대전은 인터넷 없이도 할 수 있습니다. 지울 때는 SHADOW.net의 게임 관리나 윈도우 설정의 설치된 앱에서 지웁니다.
+SHADOW.net 앱에서 설치하고 켭니다 (윈도우 10, 11). 바탕 화면의 아이콘을 누르면 SHADOW.net이 이 게임의 화면으로 열립니다. SHADOW.net에 로그인해 두면 컴퓨터 대전은 인터넷 없이도 할 수 있습니다. 지울 때는 SHADOW.net의 게임 관리나 윈도우 설정의 설치된 앱에서 지웁니다.
 
 새 버전이 나오면 게임의 홈에 업데이트 창이 뜹니다. 업데이트를 누르면 바뀐 파일만 받아 새 버전으로 다시 켜집니다. 나중에를 누르면 다음에 켤 때 다시 묻습니다. 이름, 설정, 전적은 그대로 남습니다.
 
@@ -140,7 +140,10 @@ node native/test/view.mjs
 node native/test/sound.mjs
 node native/test/net.mjs
 node native/test/update.mjs 받기
+node native/test/pass.mjs
 ```
+
+게임은 켜질 때 자신을 켠 프로그램이 `SHADOW.net.exe`인지 보고, 아니면 게임 대신 SHADOW.net을 엽니다(`native/src/pass.cpp`). 게임 안에서 새 버전으로 바뀌며 스스로 다시 켤 때는 한 번만 쓸 수 있는 표를 넘깁니다.
 
 설치 파일은 `dist\SoulOfShadows-Setup.exe` 하나로 만들어집니다. 버전은 `native/src/care.cpp`의 `VERSION`에, 업데이트 창에 보일 바뀐 점은 `tools/app/news.txt`에 적습니다. 만들어진 `SoulOfShadows.exe`, `game.pak`, 설치 파일을 깃허브의 릴리스에 올린 다음 `dist\app.json`을 `docs/app.json`에 넣어 올리면, 켜져 있는 게임에 업데이트 창이 뜹니다. 릴리스의 파일과 `docs/app.json`은 SHADOW.net도 받아 가므로 지우지 않습니다.
 

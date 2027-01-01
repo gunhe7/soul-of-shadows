@@ -6,6 +6,7 @@
 #include "../src/gl.hpp"
 #include "../src/panel.hpp"
 #include "../src/window.hpp"
+#include "../src/pass.hpp"
 #include <dbghelp.h>
 
 extern void (*afterFrame)(double now);
@@ -286,6 +287,12 @@ static const bool on = [] {
   log_ = fopen(l ? l : "drive.log", getenv("SOUL_NEWS") ? "ab" : "wb"); // 다시 켜져도 이어서 적는다
   std::ifstream s(f);
   for (string t; std::getline(s, t);) { while (!t.empty() && (u8)t.back() <= 32) t.pop_back(); if (!t.empty() && t[0] != '#') todo.push_back(t); }
+  if (getenv("SOUL_NEWS")) { // 업데이트 시험: 켜질 때 받은 말로 문(pass.cpp)을 지날 수 있는지 적는다
+    std::wstring l = GetCommandLineW();
+    l.erase(0, l[0] == L'"' ? l.find(L'"', 1) + 1 : std::min(l.find(L' '), l.size()));
+    while (!l.empty() && l[0] == L' ') l.erase(0, 1);
+    say("문 %d\n", (int)Pass::good(l));
+  }
   SetUnhandledExceptionFilter(died), afterFrame = step, Window::loaded = onGl;
   return true;
 }();

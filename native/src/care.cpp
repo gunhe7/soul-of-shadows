@@ -1,5 +1,6 @@
 // 옛 프로그램의 기록 가져오기, 새 버전 받기, 지우기
 #include "care.hpp"
+#include "pass.hpp"
 #include <map>
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -10,7 +11,7 @@
 
 namespace Care {
 using std::wstring;
-const char *VERSION = "2.6.0"; // 내보낼 때마다 올린다 (tools/app/build.ps1 이 여기서 읽는다)
+const char *VERSION = "2.7.0"; // 내보낼 때마다 올린다 (tools/app/build.ps1 이 여기서 읽는다)
 constexpr const wchar_t *TITLE = L"Soul of Shadows", *EXE = L"Soul of Shadows.exe", *PAK = L"game.pak", *KEY = L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\SoulOfShadows";
 static bool exists(const wstring &p) { return GetFileAttributesW(p.c_str()) != INVALID_FILE_ATTRIBUTES; }
 static vector<wstring> files(const wstring &dir, const wchar_t *what) {
@@ -167,13 +168,7 @@ static string site = "https://gunhe7.github.io/soul-of-shadows/app.json", from =
 void trial(const string &s) { site = s + "app.json", from = s; }
 bool start(const wstring &folder, void *one) {
   if (one) CloseHandle((HANDLE)one);
-  STARTUPINFOW s{sizeof s};
-  PROCESS_INFORMATION p{};
-  const wstring mine = folder + EXE;
-  wstring line = L"\"" + mine + L"\"";
-  if (!CreateProcessW(mine.c_str(), line.data(), nullptr, nullptr, FALSE, 0, nullptr, folder.c_str(), &s, &p)) return false;
-  AllowSetForegroundWindow(p.dwProcessId), CloseHandle(p.hThread), CloseHandle(p.hProcess);
-  return true;
+  return Pass::again(folder + EXE, folder);
 }
 /** 다른 프로그램(백신 따위)이 잠깐 쥐고 있을 수 있어 조금 기다려 가며 옮긴다 */
 static bool put(const wstring &a, const wstring &b) {

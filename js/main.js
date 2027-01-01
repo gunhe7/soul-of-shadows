@@ -41,7 +41,7 @@ const App = (() => {
       if (aim) return void (aim = null);
       if (HUD.shopping) return HUD.shop(false);
       if (match) return match.menu();
-      if (hall.view !== 'main') return view(hall.view === 'level' ? 'play' : 'main');
+      if (hall.view !== 'main') return DO.back();
     }
     const id = Keys.act(e.code), way = Keys.dir(e.code), [, kind, no] = /^(soul|look)(\d)$/.exec(id) || [];
     if (Modal.shown && way?.[0]) $('#modal .guide')?.turn(way[0]);
@@ -858,7 +858,7 @@ const App = (() => {
     if (hall.view === v) return;
     ($('#home').dataset.view = hall.view = v);
     document.querySelectorAll('.lb-view').forEach((n) => n.classList.toggle('hidden', n.dataset.view !== v));
-    $('.lb-tab').classList.toggle('on', v === 'main');
+    setText($('.section-title'), { play: '모드 선택', level: '난이도 선택', rank: '경쟁전' }[v] || '');
     if (v === 'rank') Ranked.render();
   }
   /** 모드와 난이도를 고르는 큰 카드. art = 카드 그림의 이름 (assets/card-*.webp) */
@@ -917,7 +917,7 @@ const App = (() => {
     orbs: () => Cards.codex(),
     how: showHow,
     settings: () => Modal.open('설정', options(Cloud.on() ? keycode() : null), { mid: true }),
-    hall: () => (Modal.close(), view('main')),
+    back: () => view(hall.view === 'level' ? 'play' : 'main'), // 한 화면 앞으로
     install: () => Install.open(),
     mute: () => quiet(!hall.mute),
     rename: () => $('#myname').select(),
@@ -949,7 +949,7 @@ const App = (() => {
     HUD.build(), Keys.paint(), setGfx({});
     View.init($('#over'), (name) => match?.scene(name));
     $('#myface').style.setProperty('--k', hall.sel), cards(), friendly(), View.reset(0);
-    $('#home').addEventListener('pointerdown', (e) => { const i = hall.view === 'main' && !e.target.closest('.lb-top, .lb-side') ? View.pickAt(e.clientX, e.clientY) : -1; if (i >= 0) choose(i); });
+    $('#home').addEventListener('pointerdown', (e) => { const i = hall.view === 'main' && !e.target.closest('.lb-side, button') ? View.pickAt(e.clientX, e.clientY) : -1; if (i >= 0) choose(i); });
     sceneReady = R.init($('#scene'));
     const forge = Forge.load();
     sceneReady.catch((e) => {
@@ -1053,7 +1053,8 @@ const App = (() => {
     if (hall.dive) hall.dive = Math.min(1, hall.dive + dt / 0.95);
     const k = 1 - Math.exp(-dt * 3);
     (hall.mx = mix(hall.mx || 0, (mouse.x / innerWidth) * 2 - 1, k)), (hall.my = mix(hall.my || 0, (mouse.y / innerHeight) * 2 - 1, k));
-    hall.side = $('.lb-side').offsetWidth;
+    const s = $('.lb-side').getBoundingClientRect(), left = s.width * 1.41, right = innerWidth - s.left; // 왼쪽 단추들과 오른쪽 명패가 차지하는 너비
+    (hall.side = right - left), (hall.edge = right + left);
     View.home(dt, hall);
   }
   return { boot, begin, home, mouse, key, push, cast, spell, soul, gaze, get look() { return look; }, cam, opt, hall, hallTick, find, view, beat, get seek() { return seek; }, get pair() { return pair; }, get match() { return match; } };

@@ -278,7 +278,6 @@ void start(Mode m) { mode = m, drawn = nowMs(), gap = 0, Kit::warm(Kit::K_RELIEF
 void draw(Pane &p, double dt) { p.begin(), Kit::frame((float)dt, p.g.w, p.g.h), p.end(); }
 
 // ================================================ 홈
-constexpr const char *HOOD = "M50 0C61 7 73 20 77 36C80 48 79 56 85 62C100 69 110 82 115 106H-15C-10 82 0 69 15 62C21 56 20 48 23 36C27 20 39 7 50 0ZM50 23C39 28 32 38 32 50C32 62 39 69 50 73C61 69 68 62 68 50C68 38 61 28 50 23ZM50 79L43 106H57ZM22 74L7 106H15ZM78 74L93 106H85Z";
 struct Button { ElP el; Ids ids; float hot = 0; };
 struct { bool on = false, first = true, rest = false; vector<Button> parts; double awake = 0, queued = 0, mx = 0, my = 0; int news = 0; string sign; } hm;
 void wake(double ms) { hm.awake = std::max(hm.awake, nowMs() + ms), gap = 0; }
@@ -287,10 +286,10 @@ Rect wider(const Rect &r, double l, double t, double rt, double b) { return {r.x
 /** 다시 놓아야 하는지를 가늠하는 글: 보이는 것들의 자리와 글 */
 string signOf(El &host) {
   string s;
-  for (El *e : host.all(".lb-side, .lb-top, .lb-panel, .lb-play, .lb-tab, .logo-en, .tagline, .v-play, .v-btn, .v-round, .section-title, .rk-name, .mode-card")) if (e->shown) {
+  for (El *e : host.all(".lb-play, .lb-tile, .logo-en, .tagline, .v-play, .v-btn, .v-round, .section-title, .rk-name, .mode-card")) if (e->shown) {
     const Rect r = e->rect();
     s += cat(jround(r.x * 4), ",", jround(r.y * 4), ",", jround(r.w * 4), ",", jround(r.h * 4), e->has("on") ? "!" : ";");
-    if (e->has("v-round")) { for (El *q : e->all("path")) s += q->attr("d"); } else if (!e->has("lb-side") && !e->has("lb-top")) s += e->words();
+    if (e->has("v-round")) { for (El *q : e->all("path")) s += q->attr("d"); } else s += e->words();
   }
   return s;
 }
@@ -302,71 +301,24 @@ void layout() {
   center.reset(), O = box;
   hall.mount(host, box, 4e6), K = hall.scale;
   Kit::begin(Kit::S_FLAT, (float)box.w, (float)box.h, 0), hm.parts.clear();
-  const bool small = box.h < 700;
   int n = 0;
   const auto lag = [&] { return hm.first ? 0.05 * n++ : 0; };
   const auto all = [&](El *e, Ids ids) { hm.parts.push_back({e->shared_from_this(), std::move(ids)}); };
-  // 위쪽 메뉴 띠와 오른쪽 기둥: 화면 밖까지 걸친 큰 판이라 안쪽 테두리만 보인다
-  for (El *e : among(host, ".lb-side")) plate(wider(e->rect(), 0, 40, 40, 40), {.u = small ? 0.7 : 0.86, .fill = night, .cx = 0, .cy = 0, .shadow = 0.9, .seed = 0.63, .pad = 26});
-  for (El *e : among(host, ".lb-top")) plate(wider(e->rect(), 40, 40, 40, 0), {.u = small ? 0.7 : 0.86, .fill = night, .cx = 0, .cy = 0, .shadow = 0.95, .seed = 0.31, .pad = 26});
-  int i = 0;
-  for (El *e : among(host, ".lb-panel")) plate(e->rect(), {.u = small ? 0.8 : 1, .fill = night, .beads = 1, .cx = 22, .cy = 22, .shadow = 0.85, .seed = 0.2 + i++ * 0.4});
-  // 플레이: 화살 판과 왼쪽 끝에 물린 둥근 문장
-  for (El *e : among(host, ".lb-play")) {
-    const Rect r = e->rect();
-    const double R = r.h * 0.69, cy = r.y + r.h / 2, s = R * 1.34;
-    Ids id{plate(r, {.u = small ? 0.66 : 0.8, .fill = enamel, .cx = r.h * 0.36, .cy = r.h / 2, .glow = {0.13, 0.07, 0.025, 10}, .shadow = 0.9, .seed = 0.4})};
-    id.push_back(plate({r.x - R, cy - R, R * 2, R * 2}, {.u = small ? 0.74 : 0.9, .fill = enamel, .beads = 1, .cx = -1, .glow = {0.15, 0.08, 0.03, 9}, .shadow = 1, .tint = {0.05f, 0.02f, 0.22f}, .seed = 0.12}));
-    Carve o;
-    o.bevel = R * 0.07, o.rim = 1, o.k = 3;
-    id.push_back(carve(cat("med", jround(s)), {r.x - s / 2, cy - s / 2, s, s}, [&](Pad &c) {
-      const Matrix3x2F was = c.M;
-      c.move(s * 0.255, s * 0.16), c.size(s * 0.49 / 100, s * 0.49 / 100), c.fill(Ui::path(HOOD, true).get()), c.ellipse(41.5, 49, 6.4, 3.2, 0.38), c.ellipse(58.5, 49, 6.4, 3.2, -0.38);
-      c.M = was, c.set();
-      for (int q = 0; q < 4; q++) c.star(s / 2 + sin(q * PI / 2) * s * 0.455, s / 2 - cos(q * PI / 2) * s * 0.455, s * 0.05, s * 0.02);
-    }, o));
-    Text t = say(0.1, 0.044);
-    t.o.detail = 0.5, t.o.k = 3, also(id, text(e, t)), all(e, id);
-  }
-  for (El *e : among(host, ".lb-tab")) {
-    const bool on = e->has("on");
-    const Rect r = e->rect();
-    Text t = on ? say(0.09, 0.04) : say(0.08, 0.04, ivory);
-    if (!on) t.o.tint = {0.5f, 0.3f, 1};
-    Ids id = text(e, t);
-    if (on) {
-      const double w = r.w * 0.86;
-      Carve o;
-      o.bevel = 2.4, o.rim = 0.8, o.glow = {0.34, 0.18, 0.05, 7};
-      id.push_back(carve(cat("tab", jround(w)), {r.x + (r.w - w) / 2, r.y + r.h - 15, w, 18}, [&](Pad &c) { for (const int d : {-1, 1}) c.poly({{w / 2 + d * 12, 7.6}, {w / 2 + d * w / 2, 9}, {w / 2 + d * 12, 10.4}}); c.star(w / 2, 9, 9, 3.6); }, o));
-    }
-    all(e, id);
-  }
+  // 단추의 판은 구워 둔 그림(css)이고, 여기서는 그 위의 금 글씨만 새긴다
+  for (El *e : among(host, ".lb-play, .v-play")) { Text t = say(0.09, 0.05, ivory); t.o.soft = 1, t.o.shadow = 0.9, t.o.at.delay = lag(), all(e, text(e, t)); }
+  for (El *e : among(host, ".lb-tile")) { Text t = say(0.09, 0.045); t.o.at.delay = lag(), all(e, text(e, t)); }
   for (El *e : among(host, ".logo-en")) { const Rect r = e->rect(); logo(r.x + r.w / 2, r.y + r.h * 0.84, r.w, lag()); }
   for (El *e : among(host, ".tagline")) { Text t = say(0.08, 0.05, ivory); t.o.shadow = 1, t.o.at.delay = lag(), text(e, t); }
-  // 경쟁전 시작: 큰 단추. 양 끝에 보석이 물려 있다
-  for (El *e : among(host, ".v-play")) {
-    const Rect r = e->rect();
-    const double d = lag();
-    Ids id{plate(r, {.u = r.h > 60 ? 1 : 0.8, .fill = enamel, .beads = 1, .cx = r.w * 0.07, .cy = r.h / 2, .glow = {0.17, 0.09, 0.03, 14}, .shadow = 0.85, .seed = 0.4, .pad = 46, .at = {0, d}})};
-    Text t = say(0.1, 0.044);
-    t.o.slope = 0.9, t.o.detail = 0.5, t.o.k = 3, t.o.at.delay = d + 0.05, also(id, text(e, t));
-    for (const double x : {r.x, r.x + r.w}) id.push_back(plate({x - 12, r.y + r.h / 2 - 12, 24, 24}, {.u = 0.36, .fill = enamel, .cx = 12, .cy = 12, .glow = {0.42, 0.17, 0.03, 9}, .tint = {1, 0.3f, 0.04f}, .hot = {1, 0.85f, 0.5f}, .seed = 0.7, .at = {0, d + 0.1}}));
-    all(e, id);
-  }
   for (El *e : among(host, ".v-btn")) {
-    const Rect r = e->rect();
-    Ids id{plate(r, {.u = r.h > 50 ? 0.68 : 0.58, .fill = enamel, .cx = 12, .cy = 12, .shadow = 0.8, .tint = {0.05f, 0.02f, 0.2f}, .seed = 0.55})};
-    also(id, text(e, say(0.09, 0.045))), also(id, icon(e->find("svg"), 1.8, 0.8)), all(e, id);
+    Ids id = text(e, say(0.09, 0.045)); also(id, icon(e->find("svg"), 1.8, 0.8)), all(e, id);
   }
-  for (El *e : among(host, ".v-round")) { Ids id{plate(e->rect(), {.u = 0.6, .beads = 1, .cx = -1, .seed = 0.2})}; also(id, icon(e->find("svg"), 2, 0.9)), all(e, id); }
+  for (El *e : among(host, ".v-round")) all(e, icon(e->find("svg"), 2, 0.9));
   for (El *e : among(host, ".section-title, .rk-name")) { Text t = say(0.085, 0.045); t.o.at.delay = lag(), text(e, t); }
-  i = 0;
   for (El *e : among(host, ".mode-card")) {
-    const double d = lag();
-    Ids id{plate(e->rect(), {.u = small ? 0.72 : 0.88, .fill = night, .beads = 1, .cx = 14, .cy = 14, .shadow = 0.85, .seed = 0.15 + i++ * 0.27, .at = {0, d}})};
     Text t = say(0.09, 0.045), m = say(0.07, 0.03, ivory);
-    t.o.at.delay = m.o.at.delay = d + 0.04, also(id, text(e->find("b"), t)), also(id, text(e->find("small"), m)), all(e, id);
+    t.o.at.delay = m.o.at.delay = lag();
+    Ids id = text(e->find("b"), t);
+    also(id, text(e->find("small"), m)), all(e, id);
   }
   sweep();
   if (!hm.first) draw(hall, 3);

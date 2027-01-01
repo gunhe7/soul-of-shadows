@@ -434,92 +434,27 @@ async function start() {
       parts.clear();
       const q = (s) => [...host.querySelectorAll(s)].filter(shown);
       const all = (btn, ids) => parts.set(btn, ids.flat());
-      const small = box.height < 700;
       let n = 0;
       const lag = () => (first ? 0.05 * n++ : 0);
       const at = (el) => el.getBoundingClientRect();
-      const grow = (r, l, t, rt, b) => ({ left: r.left - l, top: r.top - t, width: r.width + l + rt, height: r.height + t + b });
-      // 위쪽 메뉴 띠와 오른쪽 기둥: 화면 밖까지 걸친 큰 판이라 안쪽 테두리만 보인다
-      for (const el of q('.lb-side')) {
-        const r = at(el);
-        plate(grow(r, 0, 40, 40, 40), { u: small ? 0.7 : 0.86, fill: FILL.night, cut: [0, 0], shadow: 0.9, seed: 0.63, pad: 26 });
-      }
-      for (const el of q('.lb-top')) {
-        const r = at(el);
-        plate(grow(r, 40, 40, 40, 0), { u: small ? 0.7 : 0.86, fill: FILL.night, cut: [0, 0], shadow: 0.95, seed: 0.31, pad: 26 });
-      }
-      for (const [i, el] of q('.lb-panel').entries()) plate(at(el), { u: small ? 0.8 : 1, fill: FILL.night, beads: 1, cut: [22, 22], shadow: 0.85, seed: 0.2 + i * 0.4 });
-      // 플레이: 화살 판 + 왼쪽 끝에 물린 둥근 문장
-      for (const el of q('.lb-play')) {
-        const r = at(el);
-        const R = r.height * 0.69;
-        const cy = r.top + r.height / 2;
-        const id = [plate(r, { u: small ? 0.66 : 0.8, fill: FILL.enamel, beads: 0, cut: [r.height * 0.36, r.height / 2], tint: VIOLET, hot2: VIOLET_HOT, glow: [0.13, 0.07, 0.025, 10], shadow: 0.9, pad: 34, seed: 0.4 })];
-        const m = { left: r.left - R, top: cy - R, width: R * 2, height: R * 2 };
-        id.push(plate(m, { u: small ? 0.74 : 0.9, fill: FILL.enamel, beads: 1, cut: 'round', tint: [0.05, 0.02, 0.22], hot2: VIOLET_HOT, shadow: 1, seed: 0.12, glow: [0.15, 0.08, 0.03, 9] }));
-        const s = R * 1.34;
-        id.push(carve(`med${Math.round(s)}`, { left: r.left - s / 2, top: cy - s / 2, width: s, height: s }, (c) => {
-          c.save();
-          c.translate(s * 0.255, s * 0.16);
-          c.scale((s * 0.49) / 100, (s * 0.49) / 100);
-          c.fill(new Path2D(HOOD), 'evenodd');
-          c.beginPath(), c.ellipse(41.5, 49, 6.4, 3.2, 0.38, 0, 7), c.ellipse(58.5, 49, 6.4, 3.2, -0.38, 0, 7), c.fill();
-          c.restore();
-          for (let i = 0; i < 4; i++) {
-            const a = (i * Math.PI) / 2;
-            STAR4(c, s / 2 + Math.sin(a) * s * 0.455, s / 2 - Math.cos(a) * s * 0.455, s * 0.05, s * 0.02);
-          }
-        }, { bevel: R * 0.07, soft: 1, rim: 1, k: 3 }));
-        id.push(text(el, { bevel: 0.1, rim: 0.044, detail: 0.5, k: 3 }));
-        all(el, id);
-      }
-      for (const el of q('.lb-tab')) {
-        const on = el.classList.contains('on');
-        const r = at(el);
-        const id = [text(el, on ? { bevel: 0.09, rim: 0.04 } : { mat: MAT.ivory, bevel: 0.08, rim: 0.04, tint: [0.5, 0.3, 1] })];
-        if (on) {
-          const w = r.width * 0.86;
-          const b = { left: r.left + (r.width - w) / 2, top: r.bottom - 15, width: w, height: 18 };
-          id.push(carve(`tab${Math.round(w)}`, b, (c) => {
-            for (const d of [-1, 1]) c.beginPath(), c.moveTo(w / 2 + d * 12, 7.6), c.lineTo(w / 2 + (d * w) / 2, 9), c.lineTo(w / 2 + d * 12, 10.4), c.closePath(), c.fill();
-            STAR4(c, w / 2, 9, 9, 3.6);
-          }, { bevel: 2.4, rim: 0.8, glow: [0.34, 0.18, 0.05, 7] }));
-        }
-        all(el, id);
-      }
+      // 단추의 판은 구워 둔 그림(css)이고, 여기서는 그 위의 금 글씨만 새긴다
+      for (const el of q('.lb-play, .v-play')) all(el, [text(el, { mat: MAT.ivory, bevel: 0.09, rim: 0.05, soft: 1, shadow: 0.9, delay: lag() })]);
+      for (const el of q('.lb-tile')) all(el, [text(el, { bevel: 0.09, rim: 0.045, delay: lag() })]);
       for (const el of q('.logo-en')) {
         const r = at(el);
         logo(r.left + r.width / 2, r.top + r.height * 0.84, r.width, { soul: true, sub: false, delay: lag(), glow: [0.2, 0.1, 0.03, 0] });
       }
       for (const el of q('.tagline')) text(el, { mat: MAT.ivory, bevel: 0.08, rim: 0.05, shadow: 1, delay: lag() });
-      for (const el of q('.v-play')) {
-        const r = at(el);
-        const d = lag();
-        const id = [plate(r, { u: r.height > 60 ? 1 : 0.8, fill: FILL.enamel, beads: 1, cut: [r.width * 0.07, r.height / 2], tint: VIOLET, hot2: VIOLET_HOT, glow: [0.17, 0.09, 0.03, 14], shadow: 0.85, pad: 46, seed: 0.4, delay: d })];
-        id.push(text(el, { bevel: 0.1, rim: 0.044, soft: 1, slope: 0.9, detail: 0.5, k: 3, delay: d + 0.05 }));
-        // 양 끝의 보석
-        for (const s of [-1, 1]) {
-          const g = { left: (s < 0 ? r.left : r.right) - 12, top: r.top + r.height / 2 - 12, width: 24, height: 24 };
-          id.push(plate(g, { u: 0.36, fill: FILL.enamel, beads: 0, cut: [12, 12], tint: [1, 0.3, 0.04], hot2: [1, 0.85, 0.5], glow: [0.42, 0.17, 0.03, 9], seed: 0.7, delay: d + 0.1 }));
-        }
-        all(el, id);
-      }
       for (const el of q('.v-btn')) {
-        const r = at(el);
-        all(el, [plate(r, { u: r.height > 50 ? 0.68 : 0.58, fill: FILL.enamel, cut: [12, 12], tint: [0.05, 0.02, 0.2], hot2: VIOLET_HOT, shadow: 0.8, seed: 0.55 }), text(el, { bevel: 0.09, rim: 0.045 }), icon(el.querySelector('svg'), { bevel: 1.8, rim: 0.8 })]);
+        all(el, [text(el, { bevel: 0.09, rim: 0.045 }), icon(el.querySelector('svg'), { bevel: 1.8, rim: 0.8 })]);
       }
       for (const el of q('.v-round')) {
-        all(el, [plate(at(el), { u: 0.6, fill: FILL.obsidian, beads: 1, cut: 'round', seed: 0.2 }), icon(el.querySelector('svg'), { bevel: 2, rim: 0.9 })]);
+        all(el, [icon(el.querySelector('svg'), { bevel: 2, rim: 0.9 })]);
       }
       for (const el of q('.section-title, .rk-name')) text(el, { bevel: 0.085, rim: 0.045, delay: lag() });
-      for (const [i, el] of q('.mode-card').entries()) {
-        const r = at(el);
+      for (const el of q('.mode-card')) {
         const d = lag();
-        const id = [plate(r, { u: small ? 0.72 : 0.88, fill: FILL.night, beads: 1, cut: [14, 14], seed: 0.15 + i * 0.27, shadow: 0.85, delay: d })];
-        id.push(text(el.querySelector('b'), { bevel: 0.09, rim: 0.045, delay: d + 0.04 }));
-        const more = el.querySelector('small');
-        if (more) id.push(text(more, { mat: MAT.ivory, bevel: 0.07, rim: 0.03, delay: d + 0.04 }));
-        all(el, id);
+        all(el, [text(el.querySelector('b'), { bevel: 0.09, rim: 0.045, delay: d }), text(el.querySelector('small'), { mat: MAT.ivory, bevel: 0.07, rim: 0.03, delay: d })]);
       }
       sweepCache();
       for (const [b, ids] of parts) if (b.matches(':hover, :focus-visible')) ids.forEach((i) => x.hot(i, 1));

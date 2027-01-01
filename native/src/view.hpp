@@ -16,8 +16,8 @@ struct Aim { double x, z; int k; };
 /** 들여다보는 아군(i)이나 지도의 한 곳(i 가 -1) */
 struct Gaze { int i = -1; double x = 0, z = 0; };
 struct More { std::optional<Aim> aim; double zoom = 1, fire = 0; std::optional<Gaze> look; bool range = false; double way = 0; bool bare = false; double dive = 0; };
-/** 홈: sel 고른 유닛, mx my 마우스(-1 에서 1), dive 대전으로 빨려 드는 정도, side 오른쪽 기둥의 너비, orbs 유닛마다 도는 구슬 */
-struct Hall { int sel = 0; double mx = 0, my = 0, dive = 0, side = 0; vector<OrbAt> orbs[TEAM]; };
+/** 홈: sel 고른 유닛, mx my 마우스(-1 에서 1), dive 대전으로 빨려 드는 정도, edge 왼쪽 단추들과 오른쪽 명패가 차지하는 너비, side 둘의 차이, orbs 유닛마다 도는 구슬 */
+struct Hall { int sel = 0; double mx = 0, my = 0, dive = 0, side = 0, edge = 0; vector<OrbAt> orbs[TEAM]; };
 
 void init(Canvas *over, std::function<void(const char *)> stage = {});
 void reset(int p, bool keep = false);

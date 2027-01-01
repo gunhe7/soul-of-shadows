@@ -98,10 +98,10 @@ void home(double dt, const Hall &o) {
   const int sel = o.sel;
   N.time += dt, N.tick++, work(dt);
   if (N.soul) { flySoul(dt); if (!N.soul) begin(N.units[sel], N.units[sel].k ? 'b' : 'q', 0.34); }
-  // side = 오른쪽 기둥의 너비(px). 원판이 남은 자리의 가운데에 온다
-  const double dive = o.dive, e = dive * dive * (3 - 2 * dive), asp = (R::viewW - o.side) / R::viewH, td = 38 * max(1.0, 1.5 / asp), off = (o.side * td * std::tan(R::cam.fov / 2)) / R::viewH;
+  // 원판이 왼쪽 단추들과 오른쪽 명패 사이의 가운데에 온다
+  const double dive = o.dive, e = dive * dive * (3 - 2 * dive), asp = (R::viewW - o.edge) / R::viewH, td = 37 * max(1.0, 0.97 / asp), off = (o.side * td * std::tan(R::cam.fov / 2)) / R::viewH;
   const Pos H = hallPose();
-  cam.x = (o.mx * 0.5 + off) * (1 - e), cam.z = (o.my * 0.35 + 1.7) * (1 - e), cam.dist = mix(td, H.d, e);
+  cam.x = (o.mx * 0.5 + off) * (1 - e), cam.z = (o.my * 0.35 + 0.35) * (1 - e), cam.dist = mix(td, H.d, e);
   R::cam.pitch = H.p;
   R::look(cam.x, cam.z + H.z, cam.dist);
   if (dive && !N.left0) {

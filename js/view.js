@@ -681,12 +681,12 @@ const View = (() => {
   const HOME_R0 = 7.7, HOME_BIG = (1.75 * K0) / K, seatAt = (i) => [Math.sin((i * TAU) / 5) * HOME_R0, -Math.cos((i * TAU) / 5) * HOME_R0];
   const HOME_V = { ph: 'home', p: 0, fate: { in: 0, k: -1, spin: 0 }, fx: [0, 0, 0, 0, 0], b: TOWERS.map(() => [1000, 1000, -1, 1, 0]), m: [], s: [] };
   /** sel 고른 유닛, mx my 마우스(-1 에서 1), dive 대전으로 빨려 드는 정도(0 에서 1), orbs 유닛마다 도는 구슬 */
-  function home(dt, { sel, mx = 0, my = 0, dive = 0, side = 0, orbs = [] }) {
+  function home(dt, { sel, mx = 0, my = 0, dive = 0, side = 0, edge = 0, orbs = [] }) {
     time += dt, tickNo++;
     for (let i = jobs.length - 1; i >= 0; i--) if ((jobs[i].t -= dt) <= 0) jobs.splice(i, 1)[0].f();
     if (soul) flySoul(dt), soul || begin(units[sel], units[sel].k ? 'b' : 'q', 0.34);
-    const e = dive * dive * (3 - 2 * dive), asp = (innerWidth - side) / innerHeight, td = 38 * Math.max(1, 1.5 / asp), H = hallPose(), off = (side * td * Math.tan(R.cam.fov / 2)) / innerHeight; // side = 오른쪽 기둥의 너비(px). 원판이 남은 자리의 가운데에 온다
-    (cam.x = (mx * 0.5 + off) * (1 - e)), (cam.z = (my * 0.35 + 1.7) * (1 - e)), (cam.dist = mix(td, H.d, e));
+    const e = dive * dive * (3 - 2 * dive), asp = (innerWidth - edge) / innerHeight, td = 37 * Math.max(1, 0.97 / asp), H = hallPose(), off = (side * td * Math.tan(R.cam.fov / 2)) / innerHeight; // edge = 왼쪽 단추들과 오른쪽 명패가 차지하는 너비(px), side = 둘의 차이. 원판이 남은 자리의 가운데에 온다
+    (cam.x = (mx * 0.5 + off) * (1 - e)), (cam.z = (my * 0.35 + 0.35) * (1 - e)), (cam.dist = mix(td, H.d, e));
     R.cam.pitch = H.p;
     R.look(cam.x, cam.z + H.z, cam.dist);
     if (dive && !left0) {

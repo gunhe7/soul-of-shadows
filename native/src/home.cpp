@@ -37,7 +37,7 @@ void view(const string &v) {
   if (hallView == v) return;
   hallView = v, $("#home")->attr("data-view", v);
   for (El *n : $$(".lb-view")) n->on("hidden", n->attr("data-view") != v);
-  $(".lb-tab")->on("on", v == "main");
+  setText($(".section-title"), v == "play" ? "모드 선택" : v == "level" ? "난이도 선택" : v == "rank" ? "경쟁전" : "");
   if (v == "rank") Ranked::render();
 }
 static void record();
@@ -771,7 +771,7 @@ static void act(const string &what) {
   else if (what == "orbs") Cards::codex();
   else if (what == "how") showHow();
   else if (what == "settings") Modal::open("설정", options(Cloud::on() ? keycode() : nullptr), {.mid = true});
-  else if (what == "hall") Modal::close(), view("main");
+  else if (what == "back") view(hallView == "level" ? "play" : "main"); // 한 화면 앞으로
   else if (what == "install") Install::open();
   else if (what == "mute") quiet(!muted);
   else if (what == "rename") Ui::focus($("#myname")), Ui::pickAll(*$("#myname"));
@@ -782,7 +782,9 @@ static void hallTick(double dt) {
   if (hall.dive) hall.dive = std::min(1.0, hall.dive + dt / 0.95);
   const double k = 1 - exp(-dt * 3);
   hall.mx = mix(hall.mx, mouse.x / Ui::doc.w * 2 - 1, k), hall.my = mix(hall.my, mouse.y / Ui::doc.h * 2 - 1, k);
-  hall.side = wideOf($(".lb-side"));
+  const auto s = $(".lb-side")->rect();
+  const double left = s.w * 1.41, right = Ui::doc.w - s.x; // 왼쪽 단추들과 오른쪽 명패가 차지하는 너비
+  hall.side = right - left, hall.edge = right + left;
   View::home(dt, hall);
 }
 /** 경쟁전 화면에서는 그림이 장면을 덮는다. 가장자리로 비치는 만큼만 세 번에 한 번 그린다 */
@@ -834,7 +836,7 @@ Later<void> boot() {
   $("#modal")->hear("pointerdown", [](Event &e) { if (e.target->id == "modal") Modal::close(); });
   $("#pill")->click([](Event &e) { const string how = e.target->attr("data-seek"), mode = seek ? seek->mode : ""; if (how.empty()) return; Sound::click(), unseek(); if (how == "again") find(mode); });
   $(".lb-ranked")->click([](Event &e) { if (e.target->up("[data-ranked]")) Sound::click(), find("ranked"); });
-  $("#home")->hear("pointerdown", [](Event &e) { const int i = hallView == "main" && !e.target->up(".lb-top, .lb-side") ? View::pickAt(e.x, e.y) : -1; if (i >= 0) choose(i); });
+  $("#home")->hear("pointerdown", [](Event &e) { const int i = hallView == "main" && !e.target->up(".lb-side, button") ? View::pickAt(e.x, e.y) : -1; if (i >= 0) choose(i); });
   Ui::every(500, tock);
   HUD::build(), Keys::paint(), setGfx();
   $("#myface")->style("--k", hall.sel), cards(), people(), View::reset(0);

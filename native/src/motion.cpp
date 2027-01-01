@@ -94,12 +94,12 @@ static Limb limb(V3 a, V3 b, double l1, double l2, V3 pole) {
 
 /** 손목이 편한 각도: 팔뚝과 쥔 것이 이루는 각 {아래, 위}, 유닛마다 오른손과 왼손 (js/motion.js 의 GRIP 과 같다) */
 struct Wrist { double lo, hi; };
-static constexpr Wrist SWORD = {0.5, 1.5}, WRIST[5][2] = {{SWORD, {0.8, 1.72}}, {SWORD, SWORD}, {SWORD, SWORD}, {{0.3, 1.15}, {0.3, 1.15}}, {SWORD, SWORD}};
+static constexpr Wrist SWORD = {0.61, 1.31}, THROW = {0.35, 1.05}, WRIST[5][2] = {{SWORD, {0.91, 1.6}}, {SWORD, SWORD}, {SWORD, SWORD}, {THROW, THROW}, {SWORD, SWORD}};
 /** 쥔 것의 방향 d 를 손목이 꺾일 수 있는 데까지만 꺾는다. 팔뚝과 나란해질 때에는 팔꿈치가 접히는 쪽(pole 의 반대)으로 기울여 손이 뒤집히지 않게 한다 */
 static V3 ease(V3 fore, V3 d, V3 pole, Wrist w) {
   const double c = dot(fore, d);
   const V3 e = d - fore * c;
-  const double s = hypotv(e.x, e.y, e.z), a = atan2(s, c), b = a < w.lo ? w.lo - (w.lo - a) / 3 : a > w.hi ? w.hi + (a - w.hi) / 3 : a;
+  const double s = hypotv(e.x, e.y, e.z), a = atan2(s, c), b = a < w.lo ? w.lo - (w.lo - a) / 8 : a > w.hi ? w.hi + (a - w.hi) / 8 : a;
   return fore * cos(b) + norm(e - orth(pole, fore) * max(0.0, 0.4 - s)) * sin(b);
 }
 
@@ -226,7 +226,7 @@ void step(Body &m, const Step &o) {
     if (abs(dot(fore, d)) > 0.96) y = orth(ap(RC, 0, 1, -0.3), d);
     M3 R = axes(cross(y, d), y, d);
     if (p[i + 6]) R = mulM(R, RZ(p[i + 6]));
-    pos[ua] = a, rot[ua] = down(a, el, pole * -1), pos[ua + 1] = el, rot[ua + 1] = down(el, wr, pole * -1), pos[ua + 2] = wr, rot[ua + 2] = R;
+    pos[ua] = a, rot[ua] = down(a, el, pole * -1), pos[ua + 1] = el, rot[ua + 1] = down(el, wr, k == 2 ? pole * -1 : d), pos[ua + 2] = wr, rot[ua + 2] = R;
     pos[pr] = wr + ap(R, J[pr] - J[ua + 2]), rot[pr] = R;
     if (n && k == 0) { const V3 up = orth(ap(RC, p[35], p[36], p[37]), d); rot[pr] = axes(cross(up, d), up, d); }
     if (n && k == 2) pos[pr] = (wr + ap(R, 0, -0.06, 0)) + ap(RC, p[35], p[36], p[37]), rot[pr] = RC, m.orb = pos[pr];

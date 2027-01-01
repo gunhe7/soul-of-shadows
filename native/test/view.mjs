@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 const ME = fileURLToPath(import.meta.url), ROOT = path.resolve(path.dirname(ME), '../..'), B = path.join(ROOT, 'native/build');
 // 이름: [너비, 높이, 내 편, 씨앗, 한 장의 시간, 장면 수, 하는 일]
 const PLAYS = {
-  start: [1920, 1080, 0, 5, 1 / 60, 3600, { home: 420 }], // 홈, 의식, 첫 싸움
+  start: [1920, 1080, 0, 5, 1 / 60, 3200, {}], // 의식, 첫 싸움
   long: [1920, 1080, 0, 11, 1 / 30, 9000, {}],
   other: [2560, 1080, 1, 12, 1 / 30, 9000, { slow: 1 }],
   tour: [1280, 1024, 0, 13, 1 / 30, 8000, { tour: 1 }], // 지도와 아군을 들여다보며 겨눈다
@@ -126,7 +126,7 @@ const send = (o) => cpp.stdin.write(JSON.stringify(o) + '\n');
 let frameNo = 0;
 async function shown(o, note) {
   const px = WIDE * (0.5 + 0.4 * Math.sin(frameNo * 0.031)), py = HIGH * (0.5 + 0.4 * Math.cos(frameNo * 0.017)), c = View.cam(), qx = c.x + 13 * Math.sin(frameNo), qz = c.z + 9 * Math.cos(frameNo * 1.7);
-  rec(12, View.way(px, py), View.pickAt(px, py), View.inView(qx, qz));
+  rec(12, View.way(px, py), View.inView(qx, qz));
   send({ ...o, px, py, qx, qz }), queue.push({ out, at: `${frameNo}번째 장면 (${note})` }), (out = []), frameNo++;
   if (queue.length > 24) await until(() => queue.length <= 12);
 }
@@ -136,17 +136,10 @@ const rng = () => ((rs = (Math.imul(rs, 1664525) + 1013904223) >>> 0) / 42949672
 for (let i = 0; i < 5; i++) rng();
 
 dice(), View.reset(0), send({ op: 'reset', p: 0, r: luck });
-// 홈
-for (let i = 0; i < (job.home || 0) && !wrong && !dead; i++) {
-  const r = dice(), sel = i < 90 ? 0 : i < 200 ? 3 : 2, orbs = KINDS.map((_, k) => (k % 2 ? [[ORB_IDS[(k * 5 + 2) % 20], 1 + (k % 3)], [ORB_IDS[(k * 3) % 20], 3]] : []));
-  if (i === 90 || i === 200) View.moveTo(i === 90 ? 0 : 3, sel), send({ op: 'move', a: i === 90 ? 0 : 3, b: sel, r });
-  const h = { sel, mx: Math.sin(i * 0.02), my: Math.cos(i * 0.03), side: 340, dive: Math.max(0, (i - 340) / 80), orbs };
-  View.home(DT, h), await shown({ op: 'home', dt: DT, r, ...h }, `홈 ${i}`);
-}
 // 대전
 const S0 = new Sim({ rng }), bots = [new Bot(0, job.slow ? '초보' : undefined, rng), new Bot(1, undefined, rng)];
 for (const b of bots) b.join(S0);
-dice(), View.reset(side, !!job.home), send({ op: 'reset', p: side, keep: !!job.home, r: luck });
+dice(), View.reset(side), send({ op: 'reset', p: side, r: luck });
 let v = null, acc = 0, turn = 0, over = 0;
 const more = {};
 /** 화면 가까이에서 온갖 소식을 하나씩 */

@@ -1,5 +1,6 @@
 // 그리기 (js/render.js). 물건은 인스턴스로 한꺼번에, 효과는 네모 한 장씩, 마지막에 빛 번짐과 색을 맞춘다
 #pragma once
+#include <functional>
 #include "gl.hpp"
 
 /** 흐르는 시간(ms). 시험할 때는 정해 준 시간으로 바꾼다 */
@@ -24,7 +25,7 @@ struct Thing { double x = 0, y = 0, z = 0, s = 1; V3 c{1, 1, 1}; double seed = 0
 /** 유닛 하나 */
 struct Body { double x = 0, y = 0, z = 0, s = 1; V3 c{1, 1, 1}; double seed = 0, flash = 0, dz = 0, real = 0, ghost = 0, hot = 0, sq = 1; };
 /** 한 장 전체의 분위기 */
-struct Mood { double time = 0, glow = 1, night = 0, altar = 0, gray = 0, hurt = 0, shift = 0, lid = 1; V3 altarCol{1, 1, 1}, tint, flame{0.5, 0.2, 1.3}; vector<V3> spots; };
+struct Mood { double time = 0, glow = 1, night = 0, altar = 0, gray = 0, hurt = 0, shift = 0, lid = 1; V3 altarCol{1, 1, 1}, tint, flame{0.5, 0.2, 1.3}; vector<V3> spots; std::function<void(double)> hall; double veil = 0; }; // hall 은 홈의 배경을 veil 만큼 덮어 그리는 일. veil 이 1 이면 맵은 그리지 않는다
 
 extern Cam cam;
 extern State state;
@@ -53,6 +54,8 @@ struct Stand { int k = 0; const float *bones = nullptr; double x = 0, y = 0, w =
 /** 차례대로 target 에 겹쳐 그린다. w h 는 하나를 그리는 크기(점) */
 void stands(const vector<Stand> &list, GLuint target, int w, int h, double time);
 const Program &program(const string &name);
+Program build(const char *vs, const char *fs);
+void whole(); // 화면을 덮는 세모 하나
 const Tex &orbTex();
 } // namespace R
 

@@ -1,4 +1,4 @@
-// 한 장면을 차례대로 놓는 곳: 대전(frame)과 홈(home)
+// 대전의 한 장면을 차례대로 놓는 곳
 #include "stage.hpp"
 
 namespace View {
@@ -89,86 +89,11 @@ void frame(const SeenP &now, double dt, const More &more) {
             .altarCol = F.slot >= 0 ? A.fates[F.slot].tint : V3{0.45, 0.35, 0.9}, .tint = N.flashC * N.flash, .flame = {mix(0.55, 0.3, N.nightK), mix(0.2, 0.1, N.nightK), mix(1.35, 0.8, N.nightK)}, .spots = N.spots}, target);
   overlay(v, more, dt);
 }
-
-// ------------------------------------------------ 홈 화면
-// 맵 한가운데의 원판을 다섯 유닛이 둘러싸고, 그 사이로 영혼의 빛이 흐른다
-void home(double dt, const Hall &o) {
-  constexpr double HOME_R0 = 7.7, HOME_BIG = (1.75 * K0) / K;
-  Camera &cam = N.cam;
-  const int sel = o.sel;
-  N.time += dt, N.tick++, work(dt);
-  if (N.soul) { flySoul(dt); if (!N.soul) begin(N.units[sel], N.units[sel].k ? 'b' : 'q', 0.34); }
-  // 원판이 왼쪽 단추들과 오른쪽 명패 사이의 가운데에 온다
-  const double dive = o.dive, e = dive * dive * (3 - 2 * dive), asp = (R::viewW - o.edge) / R::viewH, td = 37 * max(1.0, 0.97 / asp), off = (o.side * td * std::tan(R::cam.fov / 2)) / R::viewH;
-  const Pos H = hallPose();
-  cam.x = (o.mx * 0.5 + off) * (1 - e), cam.z = (o.my * 0.35 + 0.35) * (1 - e), cam.dist = mix(td, H.d, e);
-  R::cam.pitch = H.p;
-  R::look(cam.x, cam.z + H.z, cam.dist);
-  if (dive && !N.left0) {
-    N.left0 = true;
-    for (int i = 0; i < TEAM; i++) {
-      const bool mine = i == sel;
-      const V3 c = mine ? SOUL : V3{0.5, 0.62, 1.8};
-      later(mine ? 0.12 : 0.05 * i, [=] { const Unit &u = N.units[i]; smoke(u.x, 0.9, u.z, {0.2, 0.15, 0.38}, 7, 0.6, 1.3, 1, 0.4), motes(u.x, u.z, c, 26, 0.8, 2.8), ring(u.x, u.z, c, 0.3, 2.6, 0.6, 0.4); });
-      for (int k = 0; k < 16; k++) later(0.1 + k * 0.03, [=] { const Unit &u = N.units[i]; const double t = k / 15.0, s = t * t; put({.t = GLOW, .x = u.x * (1 - s), .y = 1.2 + sin(t * 3.1) * 1.5, .z = u.z * (1 - s), .s0 = mine ? 1.1 : 0.5, .s1 = 0.1, .c = c, .life = 0.55, .in = 0}); });
-    }
-  }
-  for (Unit &u : N.units) { u.fade = min(0.98, max(0.0, dive * 1.5 - 0.1)); if (N.snap) u.big = HOME_BIG; }
-  auto now = std::make_shared<Seen>();
-  Seen &v = *now;
-  v.ph = "home", v.me.sel = sel, v.me.fly = N.soul ? 1 : 0;
-  for (size_t i = 0; i < D.towers.size(); i++) v.b.push_back({1000, 1000, -1, 1, 0});
-  for (int i = 0; i < TEAM; i++) {
-    UnitSeen q;
-    q.id = q.slot = i, q.big = HOME_BIG, q.x = sin((i * TAU) / 5) * HOME_R0, q.z = -cos((i * TAU) / 5) * HOME_R0, q.yaw = atan2(q.x * 0.55, 9), q.hp = q.max = D.kinds[i].hp, q.o = o.orbs[i];
-    v.u.push_back(std::move(q));
-  }
-  N.last = now;
-  for (const UnitSeen &q : v.u) {
-    figure(v, q, dt, dt, sel, N.soul ? -1 : sel);
-    if (q.id != sel) R::quad(0, CIRCLE, q.x, 0.05, q.z, 0, 1.5, 1.5, {0.3, 0.34, 1.2}, 0.42 * (1 - e), 0);
-  }
-  // 이웃한 두 유닛을 잇는 빛줄기 둘
-  constexpr int M = 15;
-  const V3 cool = {0.42, 0.55, 1.7};
-  const auto pt = [&](int i, double t, int k) {
-    const double a = ((i + mix(0.17, 0.83, t)) * TAU) / 5, w = sin(t * PI), r = HOME_R0 + (0.55 * w + 0.26 * w * sin(t * 7 + i * 2 + k * 2.6 - N.time * 1.7));
-    return V3{sin(a) * r, 0.42 + 0.2 * w * sin(t * 5 + k * 3 + N.time * 1.3 + i), -cos(a) * r};
-  };
-  for (int i = 0; i < 5; i++) {
-    for (int k = 0; k < 2; k++) for (int j = 0; j < M; j++) {
-      const V3 a = pt(i, (double)j / M, k), b = pt(i, (j + 1.12) / M, k);
-      const double s = k ? 0.05 : 0.09;
-      quad(2, LASER, a, 0, s, s, cool, (k ? 0.5 : 0.85) * (1 - e), 0, 0, 0, 0, b.x, b.y, b.z);
-    }
-    const V3 g = pt(i, std::fmod(N.time * 0.22 + i * 0.2, 1), 0);
-    quad(1, GLOW, g, 0, 0.75, 0.75, cool, 0.9 * (1 - e)), R::light(g.x, 0.6, g.z, cool, 1.6, 3.6);
-  }
-  crossings(), forts(v, dt, -1);
-  N.fate.yaw += dt * 0.1;
-  altar(v, dt, dt), scenery(v, dt), effects(dt);
-  N.snap = false;
-  N.altarK = damp(N.altarK, 0.3, 4, dt);
-  R::frame({.time = N.time, .altar = N.altarK, .altarCol = {0.45, 0.35, 0.9}, .flame = {0.55, 0.2, 1.35}}, target);
-  overlay(v, {.dive = dive}, dt);
-}
-void moveTo(int a, int b) {
-  const Unit &u = N.units[a];
-  N.soul = Soul{u.x, u.z, u.x, u.z, b, 0, b > a ? 1. : -1.};
-  depart(&N.units[a], u.x, u.z);
-}
 /** 투사체가 나는 높이로 재므로, 쏜 것이 마우스가 가리키는 점을 지나간다 */
 double way(double px, double py) {
   if (!N.last) return 0;
   const Unit &u = N.units[N.me * TEAM + N.last->me.sel];
   const V3 t = R::ground(px, py, 0.95);
   return atan2(t.x - u.x, t.z - u.z);
-}
-/** 홈에서 화면의 (px, py) 에 서 있는 유닛. 없으면 -1 */
-int pickAt(double px, double py) {
-  int best = -1;
-  double bd = R::viewH * 0.075;
-  for (int i = 0; i < TEAM; i++) { const V3 p = R::screen(N.units[i].x, 1.4, N.units[i].z); if (const double d = hypotv(p.x - px, p.y - py); d < bd) bd = d, best = i; }
-  return best;
 }
 } // namespace View

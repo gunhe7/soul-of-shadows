@@ -98,7 +98,7 @@ struct Notes final : Canvas {
 static Json read(const string &f) { std::ifstream s(f, std::ios::binary); const string t{std::istreambuf_iterator<char>(s), {}}; if (t.empty()) throw std::runtime_error("읽지 못함: " + f); return Json::parse(t); }
 static View::More more(const Json &j) {
   View::More m;
-  m.zoom = j["zoom"].n(1), m.fire = j["fire"].n(), m.range = (bool)j["range"], m.way = j["way"].n(), m.bare = (bool)j["bare"], m.dive = j["dive"].n();
+  m.zoom = j["zoom"].n(1), m.fire = j["fire"].n(), m.range = (bool)j["range"], m.way = j["way"].n(), m.bare = (bool)j["bare"];
   if (const Json &a = j["aim"]; a.kind == Json::Obj) m.aim = View::Aim{a["x"].n(), a["z"].n(), a["k"].str == "r"};
   if (const Json &a = j["look"]; a.kind == Json::Obj) m.look = View::Gaze{a["i"].i(-1), a["x"].n(), a["z"].n()};
   return m;
@@ -121,17 +121,10 @@ int main(int argc, char **argv) try {
     if (j.has("r")) chance = j["r"].n();
     if (op == "reset") View::reset(j["p"].i(), (bool)j["keep"]);
     else if (op == "hear") View::hear(j["e"]);
-    else if (op == "move") View::moveTo(j["a"].i(), j["b"].i());
     else {
-      if (op == "home") {
-        View::Hall h{j["sel"].i(), j["mx"].n(), j["my"].n(), j["dive"].n(), j["side"].n()};
-        for (int i = 0; i < TEAM; i++) h.orbs[i] = orbsOf(j["orbs"][i]);
-        View::home(j["dt"].n(), h);
-      } else {
-        if (j.has("v")) now = std::make_shared<Seen>(Seen::of(j["v"]));
-        View::frame(now, j["dt"].n(), more(j["more"]));
-      }
-      if (j.has("px")) rec(12, View::way(j["px"].n(), j["py"].n()), View::pickAt(j["px"].n(), j["py"].n()), View::inView(j["qx"].n(), j["qz"].n()));
+      if (j.has("v")) now = std::make_shared<Seen>(Seen::of(j["v"]));
+      View::frame(now, j["dt"].n(), more(j["more"]));
+      if (j.has("px")) rec(12, View::way(j["px"].n(), j["py"].n()), View::inView(j["qx"].n(), j["qz"].n()));
       const double n = (double)out.size();
       fwrite(&n, 8, 1, stdout), fwrite(out.data(), 8, out.size(), stdout), fflush(stdout), out.clear();
     }

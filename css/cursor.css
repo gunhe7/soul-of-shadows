@@ -22,7 +22,7 @@
 }
 html, label, select, input[type=range], input[type=checkbox] { cursor: var(--cur-cur); }
 input, textarea { cursor: var(--cur-text); }
-a[href], button { cursor: var(--cur-hand); }
+a[href], button, #home.pick { cursor: var(--cur-hand); }
 body[data-cur=hit] { cursor: var(--cur-hit); }
 body[data-cur=aim] { cursor: var(--cur-aim); }
 /* 에임 감도를 바꿨을 때 게임이 직접 움직이는 커서: 같은 그림을 쓴다 */

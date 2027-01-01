@@ -778,13 +778,15 @@ static void act(const string &what) {
 }
 
 // ------------------------------------------------ 첫 화면
+/** 마우스가 올라간 유닛 */
+static int hover() { return hallView == "main" && !hall.dive && !Modal::shown() && Ui::under() && !Ui::under()->up(".lb-side, button") ? View::pickAt(mouse.x, mouse.y) : -1; }
 static void hallTick(double dt) {
   if (hall.dive) hall.dive = std::min(1.0, hall.dive + dt / 0.95);
   const double k = 1 - exp(-dt * 3);
   hall.mx = mix(hall.mx, mouse.x / Ui::doc.w * 2 - 1, k), hall.my = mix(hall.my, mouse.y / Ui::doc.h * 2 - 1, k);
   const auto s = $(".lb-side")->rect();
   const double left = s.w * 1.41, right = Ui::doc.w - s.x; // 왼쪽 단추들과 오른쪽 명패가 차지하는 너비
-  hall.side = right - left, hall.edge = right + left;
+  hall.side = right - left, hall.over = hover(), $("#home")->on("pick", hall.over >= 0 && hall.over != hall.sel);
   View::home(dt, hall);
 }
 /** 경쟁전 화면에서는 그림이 장면을 덮는다. 가장자리로 비치는 만큼만 세 번에 한 번 그린다 */
@@ -798,7 +800,7 @@ static Later<void> warm() {
   Sim s(Json::array({"영혼", "영혼"}), [] { return dice(); });
   Seen v = Seen::of(s.view(0));
   El *load = $("#load");
-  load->style("opacity", "0.99"), View::ready(), hallTick(0.016), Prep::open(v, [](Json) {}, 0), $("#count")->hide(false), setText($("#count"), "3");
+  load->style("opacity", "0.99"), View::ready(), hall.dive = 0.7, hallTick(0.016), hall.dive = 0, View::reset(0), hallTick(0.016), Prep::open(v, [](Json) {}, 0), $("#count")->hide(false), setText($("#count"), "3");
   co_await wait(0);
   v.ph = "fight", v.c = 1;
   const string names[2] = {"영혼", "영혼"};
@@ -818,8 +820,6 @@ static Later<void> intro() {
 }
 Later<void> boot() {
   hall.sel = std::clamp((int)Store::num("unit", 1), 0, TEAM - 1);
-  int i = 0;
-  for (const char *t : {"will", "shade", "vortex", "hush", "clone"}) hall.orbs[i++] = {{orbOf(t), 1}};
   if (const string l = Store::text("level"); l == "쉬움" || l == "어려움") level = l;
   const Json &o = Store::get("opt"), &g = Store::get("gfx");
   opt.smart = o["smart"].n(1) != 0, opt.sens = clampd(o["sens"].n(1), 0.3, 3);

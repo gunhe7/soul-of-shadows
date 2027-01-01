@@ -20,6 +20,7 @@ bool caret(double &x, double &y, double &h); // 글자 막대의 자리 (한글 
 void pulse(double ms);
 /** 지금 보여 줄 커서 (스타일에 적힌 그대로) */
 const string &cursor();
+El *under(); // 마우스 아래의 것
 string clipboard();
 bool clipboard(const string &s); // 베껴 둔다
 extern void *window; // HWND

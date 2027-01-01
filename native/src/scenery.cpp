@@ -398,8 +398,18 @@ void overlay(const Seen &v, const More &more, double dt) {
     const double k = sizeOf(u) / K0;
     if (!close(u.x, u.z, 1.1) || !lit(u.x, u.z)) continue;
     if (home) {
-      const V3 p = R::screen(u.x, 0, u.z);
-      g->globalAlpha = clampd(1 - more.dive * 3), text(name, p.x, p.y + 30 * z, sel ? 21 : 18, sel ? "#ffe08a" : "#d6cbf0"), g->globalAlpha = 1;
+      const Tag &t = more.tags[q.slot];
+      if (t.a < 0.01) continue;
+      const double y = t.y - 24 * z, W = (name.size() / 3 * 11.5 + 34) * z; // 아래로 가는 금줄과 마름모 하나
+      Gradient back{.kind = Gradient::Radial, .r1 = 1}, line{.x0 = t.x - W, .x1 = t.x + W};
+      back.addColorStop(0, "rgba(7,4,18,.72)"), back.addColorStop(0.55, "rgba(7,4,18,.42)"), back.addColorStop(1, "rgba(7,4,18,0)");
+      line.addColorStop(0, "rgba(226,184,112,0)"), line.addColorStop(0.5, "rgba(244,210,140,.95)"), line.addColorStop(1, "rgba(226,184,112,0)");
+      g->globalAlpha = t.a;
+      g->save(), g->translate(t.x, y + 2 * z), g->scale(W * 1.25, 30 * z), g->fillStyle = back, g->beginPath(), g->arc(0, 0, 1, 0, TAU), g->fill(), g->restore();
+      text(name, t.x, y, 21, sel ? "#ffe3a0" : "#e4dbf7", 800);
+      g->fillStyle = line, g->fillRect(t.x - W, y + 16 * z, W * 2, max(1.0, 1.2 * z));
+      g->fillStyle = "#ffe3a0", g->beginPath(), g->moveTo(t.x, y + 12.5 * z), g->lineTo(t.x + 4 * z, y + 16.6 * z), g->lineTo(t.x, y + 20.7 * z), g->lineTo(t.x - 4 * z, y + 16.6 * z), g->closePath(), g->fill();
+      g->globalAlpha = 1;
       continue;
     }
     const V3 p = R::screen(u.x, u.y + 2.25 * k + 0.2, u.z);

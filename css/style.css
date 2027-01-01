@@ -47,7 +47,7 @@ kbd { font: 700 calc(12 * var(--u)) var(--num); color: var(--dim); }
 /* 홈: 장면을 화면 가득 열어 두고, 왼쪽에 로고와 플레이, 오른쪽에 명패 하나를 띄운다. 판과 틀은 블렌더로 깎아 구운 그림(assets/ui/home-*.webp, 위 줄은 보통 때, 아래 줄은 불이 켜졌을 때)이고, 금 글씨는 대장간(forge.js)이 .ft 자리를 읽어 그 위에 그린다 */
 #home { --u: clamp(.62px, min(.0625vw, .111vh), 2.4px); position: fixed; inset: 0; z-index: 2; display: none; transition: opacity .35s; }
 body[data-screen=home] #home { display: block; } .dive #home { opacity: 0; pointer-events: none; }
-.hall-shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(4, 3, 12, .78), rgba(5, 3, 14, .36) 19%, transparent 36%), linear-gradient(0deg, rgba(4, 3, 11, .74), transparent 27%), linear-gradient(180deg, rgba(4, 3, 12, .46), transparent 17%), linear-gradient(270deg, rgba(4, 3, 12, .5), transparent 25%); transition: background-color .25s; }
+.hall-shade { position: absolute; inset: 0; transition: background-color .25s; } /* 글씨가 놓이는 가장자리는 장면이 스스로 어두워진다 (native/src/sanctum.cpp) */
 #home:is([data-view=play], [data-view=level]) .hall-shade { background-color: rgba(5, 3, 14, .68); } #over { transition: opacity .25s; } body[data-screen=home]:has(#home:is([data-view=play], [data-view=level])) #over { opacity: 0; }
 .lb { position: absolute; inset: 0; z-index: 2; } #home .forge-canvas { z-index: 3; }
 .lb-view { position: absolute; left: 0; top: 0; bottom: 0; right: calc(316 * var(--u)); display: flex; flex-direction: column; align-items: center; } .lb-view.hidden { display: none; }

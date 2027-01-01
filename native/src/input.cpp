@@ -225,6 +225,7 @@ string was; // 글 칸에 들어올 때의 값
 double mouseX() { return M.x; }
 double mouseY() { return M.y; }
 int buttons() { return M.held; }
+El *under() { return M.hot.empty() ? nullptr : M.hot[0].get(); }
 const string &cursor() { return M.cur; }
 void focus(El *e, bool ring) {
   if (doc.focus == e) return;

@@ -1,5 +1,6 @@
 // 윈도우의 창: 키와 마우스를 받고, 모니터의 박자에 맞춰 장면과 메뉴를 그려 내보낸다
 #include "care.hpp"
+#include "sanctum.hpp"
 #include "game.hpp"
 #include "panel.hpp"
 #include "peer.hpp"
@@ -438,7 +439,7 @@ static int run() {
   else place(m["full"].n(1) != 0); // 창은 시작 로고를 그릴 수 있을 때 보인다 (Install::show)
   Ui::Text::open(pack);
   if (!Draw::open(pack, (const char *)glGetString(GL_VENDOR))) throw std::runtime_error("메뉴를 그릴 장치를 열지 못했습니다.");
-  Panel::init(pack), R::init(pack);
+  Panel::init(pack), R::init(pack), Sanctum::init(pack);
   D.load(pack.json("data.json")), A.load(pack.json("art.json")), Menus = pack.json("ui.json");
   for (const char *f : {"style", "guide", "social", "rank", "cursor"}) { const auto d = pack.get(cat("css/", f, ".css")); Ui::sheet({(const char *)d.data(), d.size()}); }
   Ui::doc.html = Ui::make("html", Forge::on ? "forge-on" : "");

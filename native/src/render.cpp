@@ -478,10 +478,9 @@ void quad(int mode, int type, double x, double y, double z, double rot, double s
 bool near(double x, double y, double z, double r) { return near_(x, y, z, r); }
 void light(double x, double y, double z, V3 c, double k, double r) { if (near_(x, y, z, r)) lights.push_back({x, y, z, c, k, r}); }
 
-void frame(const Mood &opt, GLuint target) {
-  clock(true);
+/** 맵과 그 위의 모든 것을 F.msaa 에 그린다 */
+static void scene(const Mood &opt) {
   const double time = opt.time;
-  night = opt.night, glow = opt.glow;
   inst(envMesh, {.c = opt.flame, .kind = 2});
   gather(), sweep();
   for (int k : small) meshes[k].foes = foesFirst(meshes[k].data.data(), meshes[k].k, IF);
@@ -577,6 +576,14 @@ void frame(const Mood &opt, GLuint target) {
     pc.use(), glEnable(GL_BLEND), glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA), glDepthMask(GL_FALSE);
     drawMeshes({glassMesh}), glDepthMask(GL_TRUE), glDisable(GL_BLEND);
   }
+}
+void frame(const Mood &opt, GLuint target) {
+  clock(true);
+  const double time = opt.time;
+  night = opt.night, glow = opt.glow;
+  if (opt.veil < 1) scene(opt);
+  else glBindFramebuffer(GL_FRAMEBUFFER, F.msaa), glViewport(0, 0, W, H), glEnable(GL_DEPTH_TEST), glDisable(GL_SCISSOR_TEST), glDepthMask(GL_TRUE);
+  if (opt.veil >= 1) opt.hall(1);
   // 효과
   if (const int fxN = flat.n + bill.n) {
     glBindBuffer(GL_ARRAY_BUFFER, fxBuf);
@@ -588,6 +595,7 @@ void frame(const Mood &opt, GLuint target) {
     bindTex(0, T.orb.id), f.i1("uOrb", 0);
     glBindVertexArray(fxVao), glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, fxN), glDepthMask(GL_TRUE), glDisable(GL_BLEND);
   }
+  if (opt.veil > 0 && opt.veil < 1) opt.hall(opt.veil); // 넘어가는 동안에는 맵의 불빛까지 함께 덮는다
   glBindFramebuffer(GL_READ_FRAMEBUFFER, F.msaa), glBindFramebuffer(GL_DRAW_FRAMEBUFFER, F.main), glBlitFramebuffer(0, 0, W, H, 0, 0, W, H, GL_COLOR_BUFFER_BIT, GL_NEAREST);
   // 빛 번짐
   glDisable(GL_DEPTH_TEST);
@@ -658,6 +666,10 @@ Program own(const char *vs, const char *fs) {
   for (GLint i = 0; i < n; i++) { char name[128]; GLint size; GLenum type; glGetActiveUniform(p.id, i, sizeof name, nullptr, &size, &type, name), p.u[name] = glGetUniformLocation(p.id, name); }
   return p;
 }
+} // namespace
+Program build(const char *vs, const char *fs) { return own(vs, fs); }
+void whole() { full(); }
+namespace {
 void podium(int w, int h) {
   if (!P.dais.id) {
     P.dais = own(WHOLE_VS, DAIS_FS), P.lay = own(WHOLE_VS, STAND_FS);

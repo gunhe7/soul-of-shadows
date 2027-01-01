@@ -106,7 +106,7 @@ const TESTS = {
   },
   /** 빠른 대전: 기다리는 사람과 이어진다 */
   async 빠른() {
-    const go = ['click [data-do=play]', 'until #modes', 'wait 0.4', 'click #modes .mode-card:nth-child(2)', 'wait 0.5', 'text #pill', 'until body[data-screen=match]', 'until #prep', 'wait 1', 'click #prep .btn.gold', 'wait 12', 'stat'];
+    const go = ['click [data-do=play]', 'until #modes', 'wait 0.4', 'click #modes .mode-card:nth-child(2)', 'wait 0.5', 'text #pill', 'shot find', 'until body[data-screen=match]', 'until #prep', 'wait 1', 'click #prep .btn.gold', 'wait 12', 'stat'];
     const a = play('A', [...go, 'wait 1', 'quit'], { save: { name: '하늘' } }), b = play('B', ['wait 1.5', ...go, 'until #modal', 'wait 14', 'text #modal', 'quit'], { save: { name: '바다' } });
     await Promise.all([a.done, b.done]);
     ok('만나서 싸웠다', [a, b].every((g) => said(g, '판')[0]?.includes('fight')), said(b, '판')[0]);

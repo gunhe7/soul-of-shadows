@@ -3,6 +3,7 @@
 // 몸짓 하나를 열두 장면으로 늘어놓기: models <꾸러미> <그림.ppm> <줄,줄> [타일] [편] seq [쏠림 각도]     줄: 유닛 번호 + 몸짓(run a b c q r), 뒤에 + 를 붙이면 달리면서, < 를 붙이면 뒤로 달리면서, ! 를 붙이면 게임의 카메라로
 // 맵: models <꾸러미> <그림.ppm> <x:z,x:z[:거리[:높이각]]> [타일] 0 map     게임의 카메라로 그 자리를 내려다본다 (다리, 숲, 모닥불, 등불까지)
 // 미니언: models <꾸러미> <그림.ppm> <front,back,side,game,far> [타일] [편] mob     칼, 불, 거신, 상대 칼, 상대 불, 황금
+// 몬스터: models <꾸러미> <그림.ppm> <front,side,back,game,run[/몸짓@때]> [타일] 0 beast [번호들 01234]     몸짓의 때는 1 이 맞는 순간
 #include "../src/render.hpp"
 #include "../src/window.hpp"
 #include "../src/motion.hpp"
@@ -31,13 +32,14 @@ int main(int argc, char **argv) try {
   const GLuint fb = makeFbo({out.id});
   vector<string> rows;
   for (string l = argv[3]; !l.empty();) { const size_t e = l.find(','); rows.push_back(l.substr(0, e)), l = e == string::npos ? "" : l.substr(e + 1); }
-  const bool seq = who == "seq", mob = who == "mob", map = who == "map";
-  const int C = seq ? 12 : mob ? 6 : map ? 1 : (int)who.size(), W = R::W * C, H = R::H * (int)rows.size();
+  const bool seq = who == "seq", mob = who == "mob", map = who == "map", beast = who == "beast";
+  const string pick = beast && argc > 7 ? argv[7] : "0123";
+  const int C = seq ? 12 : mob ? 6 : map ? 1 : beast ? (int)pick.size() : (int)who.size(), W = R::W * C, H = R::H * (int)rows.size();
   vector<u8> img((size_t)W * H * 3), px((size_t)R::W * R::H * 4);
   fake = nowMs(), nowMs = fakeNow;
   const double X = 0, Z = 24;
   for (size_t r = 0; r < rows.size(); r++) for (int c = 0; c < C; c++) {
-    const int k = mob || map ? 0 : (seq ? rows[r][0] : who[c]) - '0';
+    const int k = mob || map || beast ? 0 : (seq ? rows[r][0] : who[c]) - '0';
     const string m = seq ? rows[r].substr(1) : rows[r];
     dice = [] { return 0.37; };
     Motion::Body b = Motion::make(k);
@@ -57,6 +59,24 @@ int main(int argc, char **argv) try {
         for (const LampAt &l : A.lamps) if (close(l.x, l.z)) R::quad(1, 0, l.x, l.y, l.z, 0, 0.8 * l.s, 0.8 * l.s, l.warm ? amber : violet, 0.34 * std::sqrt(l.s));
         mood.time = 1 + i / 60.0, R::frame(mood, fb);
         if (i == 3) printf("@ %s 숲 %d\n", m.c_str(), n);
+      }
+    } else if (beast) { // 균열의 몬스터: 놀이판의 빛깔과 몸짓 그대로
+      const int kind = pick[c] - '0';
+      const size_t sl = m.find('/'), on = m.find('@');
+      const string view_ = m.substr(0, sl), act = sl == string::npos ? "" : m.substr(sl + 1, on - sl - 1);
+      const double T = on == string::npos ? 1 : atof(m.c_str() + on + 1), yaw = view_ == "back" ? PI + 0.5 : view_ == "side" || view_ == "run" ? -PI / 2 + 0.3 : view_ == "game" ? 0.6 : view_ == "far" ? -0.6 : -0.45, sp = view_ == "run" ? 3 : 0;
+      const double size[5] = {2.35, 2.2, 2, 2.1, 2.05}, S = size[kind], wide = kind == 1 ? 1.25 : kind == 4 ? 1.3 : 1;
+      const bool top = view_ == "game" || view_ == "far";
+      Beasts::Body q = Beasts::make(kind);
+      q.t0 = 1;
+      R::Mood mood;
+      const int n = 90 + (int)(T * 60);
+      for (int i = 0; i < n; i++) {
+        if (i == 90 && !act.empty()) Beasts::begin(q, act, 1);
+        fake += 16.7, Beasts::step(q, {.dt = 1 / 60.0, .time = 1 + i / 60.0, .yaw = kind == 4 ? 0 : yaw, .vx = sin(yaw) * sp, .vz = cos(yaw) * sp, .s = S});
+        if (i < n - 3) continue;
+        R::cam.pitch = top ? 0.98 : 0.20, R::cam.fov = 0.30, R::cam.lift = top ? 0.8 : 1.02 * S, R::look(X, Z, view_ == "far" ? 31 : (top ? 8.6 : 9.2) * S * wide);
+        R::hero(q.k, {.x = X, .z = Z, .s = S, .c = {0.6, -1, 1}, .seed = 0.3}, q.out.data()), mood.time = 1 + i / 60.0, R::frame(mood, fb);
       }
     } else if (mob) { // 놀이판의 미니언과 같은 부름
       const int type = c == 2 ? 2 : c == 1 || c == 4 ? 1 : 0;

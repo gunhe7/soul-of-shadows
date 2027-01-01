@@ -234,6 +234,8 @@ static void step(double now) {
       say("둘레 %d\n", most);
     }
     else if (op == "go" && App::match && App::match->sim) { Sim &q = *App::match->sim; Ent &me = q.units[App::match->p * TEAM + q.side[App::match->p].sel]; sscanf(a.c_str(), "%lf %lf", &me.x, &me.z), me.hp = me.max = 90000; } // 내 유닛을 그 자리로 옮긴다
+    else if (op == "rift" && App::match && App::match->sim) { Sim &q = *App::match->sim; if (q.rift.st) q.rift.t = 0; q.step(1 / 30.0), q.rift.bag.push_back(atoi(a.c_str())), q.rift.at = q.age + 2.5; } // 그 번호의 몬스터를 곧 부른다
+    else if (op == "near" && App::match && App::match->sim) { Sim &q = *App::match->sim; Ent &me = q.units[App::match->p * TEAM + q.side[App::match->p].sel]; double x = 0, z = 0; sscanf(a.c_str(), "%lf %lf", &x, &z), me.x = q.rift.x + x, me.z = q.rift.z + z, me.hp = me.max = 90000; } // 내 유닛을 균열 곁으로 옮긴다
     else if (op == "hide") { if (El *e = $(a)) e->style("visibility", "hidden"), e->style("opacity", "0"); } // 메뉴 없이 배경만 찍을 때
     else if (op == "bare") A.woods.clear(); // 숲을 걷어 낸다. 숲이 드는 시간을 잴 때
     else if (op == "cursor") { char q[200] = "", to[300] = ""; sscanf(a.c_str(), "%199s %299s", q, to); if (El *e = $(q)) cursorSeen(e->l().cursor, to); }

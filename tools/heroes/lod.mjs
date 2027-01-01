@@ -169,7 +169,8 @@ for (const [id, D] of Object.entries({ ...box.HERO_DATA, ...box.BEAST_DATA })) {
   // 앞의 번호와의 차이로 적으면 작게 눌린다
   let last = 0;
   const hi = Buffer.alloc(flat.length), lo = Buffer.alloc(flat.length);
-  flat.forEach((v, i) => { const d = v - last, q = ((d << 1) ^ (d >> 31)) & 0xffff; (lo[i] = q & 255), (hi[i] = q >> 8), (last = v); });
+  flat.forEach((v, i) => { const d = ((v - last) << 16) >> 16, q = ((d << 1) ^ (d >> 31)) & 0xffff; (lo[i] = q & 255), (hi[i] = q >> 8), (last = v); }); // 차이는 65536 을 한 바퀴로 친다
+  for (let i = 0, v = 0; i < flat.length; i++) { const q = (hi[i] << 8) | lo[i]; if ((v = (v + ((q >> 1) ^ -(q & 1))) & 65535) !== flat[i]) throw new Error(`${id}: ${i}번째 번호가 풀 때 달라진다`); }
   hi.copy(z, 0), lo.copy(z, flat.length);
   made[id] = { t: L.map((l) => l.length), z: zlib.deflateRawSync(z, { level: 9 }).toString('base64') };
   console.log(id.padEnd(7), '면', D.t, '->', made[id].t.join(' / '), ' 점', M.n, '->', L.map((l) => new Set(l.flat()).size).join(' / '), ` ${Math.round(made[id].z.length / 1024)}KB ${((Date.now() - t0) / 1000).toFixed(1)}초`);

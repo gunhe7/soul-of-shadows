@@ -31,11 +31,12 @@ void main(){
   float ghost=vB.w, dz=vB.y, real=vB.z; if(ghost>0.){ float q=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); if(q<ghost) discard; }
   if(gone(vL,vA,vB)) discard;
   vec3 V=normalize(uEye-vP), N=normalize(vN); if(uMirror>.5) V=normalize(vec3(uEye.x,-uEye.y,uEye.z)-vP); if(dot(N,V)<0.) N=-N;
-  { vec3 a=cross(dy,N), b=cross(N,dx), T=a*ux.x+b*uy.x, B=-(a*ux.y+b*uy.y); float k=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-20)); N=normalize(T*k*n.x+B*k*n.y+N*sqrt(max(1.-dot(n,n),.05))); } // 텍스처의 결을 따라 법선을 기울인다
-  int m=vM; bool red=vA.r>vA.b, cloth=m==0||m==1||m==11, glows=m==5||m==6||m==9;
+  { vec3 a=cross(dy,N), b=cross(N,dx), T=a*ux.x+b*uy.x, B=-(a*ux.y+b*uy.y); float k=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-20)); float q=vA.g<0.?1.3:1.; N=normalize(T*k*n.x*q+B*k*n.y*q+N*sqrt(max(1.-dot(n,n),.05))); } // 텍스처의 결을 따라 법선을 기울인다
+  int m=vM; bool rift=vA.g<0., red=!rift&&vA.r>vA.b, cloth=m==0||m==1||m==11, glows=m==5||m==6||m==9;
   // 게임의 푸른 빛 아래에서도 시안의 보랏빛과 금빛으로 보이게 색을 맞춘다
-  float au=m==2?1.:cloth?smoothstep(.015,.075,C.r-C.b):0.; // 금테와, 천에 수놓은 금실
+  float au=m==2?1.:rift?(cloth?M.b:0.):cloth?smoothstep(.015,.075,C.r-C.b):0.; // 금테와, 천에 수놓은 금실
   vec3 c0=C.rgb, gd=mix(pow(c0,vec3(.68))*vec3(1.16,1.05,.86),vec3(1.,.64,.27)*(.16+1.25*pow(dot(c0,vec3(.30,.55,.15)),.62)),.72); { float y=dot(c0,vec3(.30,.55,.15)); c0=mix(vec3(y),c0,.80)*(cloth?mix(vec3(1.80,1.78,1.36),vec3(.98,.96,.80),smoothstep(.05,.16,y)):vec3(1.06,.98,.84)); }
+  if(rift){ float y=dot(C.rgb,vec3(.30,.55,.15)); c0=mix(vec3(y),C.rgb,.84)*vec3(1.10,1.05,.94)*(cloth?mix(2.5,1.25,smoothstep(.0,.07,y)):mix(1.05,1.55,smoothstep(.0,.30,y))); } // 균열의 몬스터: 구운 색의 명암을 또렷하게
   if(red){ gd*=vec3(1.05,.92,.88); c0=mix(c0,c0.bgr*vec3(.80,.50,.52),cloth?1.:m==7?.75:.45); } // 적
   c0=mix(c0,gd,au);
   c0=mix(c0,c0*vec3(1.22,1.02,.80),real*.3);
@@ -44,19 +45,20 @@ void main(){
   vec3 ex=E*e*(glows?1.18+.35*pow(1.-nv,3.):.85)*(1.+(glows?.9:1.3)*max(vC.y,0.));
   if(m==9){ float q=grain3(vL*21.+vec3(0.,uTime*.5,uTime*.3)); ex*=.72+.62*smoothstep(.35,.85,q); ex+=E*pow(1.-nv,3.)*.6; } // 별을 담은 구슬
   if(cloth&&e>.02) ex*=.78+.30*sin(uTime*1.5-vL.y*7.+vA.w*20.);
+  if(rift) ex*=glows?.80:.66+.24*sin(uTime*1.6-vL.y*2.4+vL.z*2.+vA.w*20.); // 돌 틈과 살 밑으로 공허가 흐른다
   if(m==4){ s.alb*=.25; s.ao*=.2; s.spec=.05; }
   if(m==5) ex+=envMap(reflect(-V,N),.08)*.22;
   if(vC.y<-.5){ float l=dot(C.rgb,vec3(.35,.40,.25)); s.alb=mix(vec3(.026,.021,.044),vec3(.215,.180,.290),smoothstep(.0,.42,l)); s.metal=0.; s.rough=.55; s.wrap=0.; ex=glows?E*e*.65:vec3(0.); } // 석상
   float sh=uMirror>.5?.8:shadowAt(vP,normalize(vN)); if(cloth) sh=mix(sh,1.,.18);
   s.emis=vec3(0.); vec3 c=shade(s,vP,N,V,sh,vec3(0.),0.);
-  c+=s.alb*(vec3(.52,.47,.74)*uFill+vec3(.16,.14,.22))*(.35+.65*nv)*s.ao*(1.-.55*s.metal); // 그린 색이 어두운 데서도 읽히게 하는 옅은 빛
+  c+=s.alb*(vec3(.52,.47,.74)*uFill+vec3(.16,.14,.22))*(.35+.65*nv)*(rift&&!cloth?s.ao*s.ao:s.ao)*(1.-.55*s.metal); // 그린 색이 어두운 데서도 읽히게 하는 옅은 빛
   { float l=max(c.r,max(c.g,c.b)); if(l>.9) c*=(.9+(l-.9)*.28)/l; } c+=ex; // 금속의 번쩍임은 눌러서 번지지 않게
   // 뒤쪽 위에서 흘러드는 테두리 빛
   float rim=pow(1.-nv,2.8)*smoothstep(-.25,.8,dot(N,normalize(vec3(-.45,.55,-.7)))), rim2=pow(1.-nv,3.4)*smoothstep(-.1,.9,dot(N,normalize(vec3(.8,.15,-.5))));
-  if(m!=4) c+=(red?vec3(1.05,.42,.46):vec3(.60,.50,1.25))*rim*(cloth?.50:.80)*mix(.35,1.,s.ao)+(red?vec3(.9,.25,.2):vec3(.28,.34,1.1))*rim2*.28*s.ao;
+  if(m!=4) c+=(red?vec3(1.05,.42,.46):rift?vec3(.74,.52,1.12):vec3(.60,.50,1.25))*rim*(cloth?.50:.80)*mix(.35,1.,s.ao)+(red?vec3(.9,.25,.2):vec3(.28,.34,1.1))*rim2*.28*s.ao;
   c=mix(c,(red?vec3(.16,.022,.05):vec3(.060,.030,.17)),smoothstep(.40,.0,(vP.y-vC.z))*.34); // 발치의 어스름
   if(m!=4) c+=vec3(1.,.70,.28)*pow(1.-nv,cloth?3.2:1.8)*real*.42;
-  vec3 hot=red?vec3(1.7,.85,.55):vec3(.75,1.15,1.8); c+=(vec3(1.)+hot)*vB.x*.9*(.35+.65*pow(1.-nv,1.2));
+  vec3 hot=red?vec3(1.7,.85,.55):rift?vec3(1.45,.90,1.95):vec3(.75,1.15,1.8); c+=(vec3(1.)+hot)*vB.x*.9*(.35+.65*pow(1.-nv,1.2));
   if(dz>0.){ float dn=grain3(vL*vec3(9.,7.,9.)+vA.w*31.)*.75+vL.y*.12, ed=1.-smoothstep(.0,.085,dn-dz*1.1); c+=mix(vec3(1.6,.35,.06),hot*2.,.55)*ed*2.4; }
   o=vec4(clamp(c,0.,40.),1.); if(!(c.r+c.g+c.b<1e5)) o=vec4(0.,0.,0.,1.);
 }

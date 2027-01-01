@@ -37,7 +37,7 @@
     }
 
     const gl = document.querySelector('#c').getContext('webgl2');
-    // 유닛의 텍스처. 그래픽 장치가 바로 읽는 꼴(BC7, 법선은 BC5)로 눌러 작은 것까지 담는다
+    // 유닛과 몬스터의 텍스처. 그래픽 장치가 바로 읽는 꼴(BC7, 법선은 BC5)로 눌러 작은 것까지 담는다
     {
       const VS = '#version 300 es\nvoid main(){ vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2); gl_Position=vec4(p*2.-1.,0.,1.); }', HEAD = '#version 300 es\nprecision highp float; precision highp int; uniform sampler2D T,S; uniform int L; out highp uvec4 o; uint w[4];\nvoid put(int at,int n,uint v){ int k=at>>5, s=at&31; w[k]|=v<<uint(s); if(s+n>32) w[k+1]|=v>>uint(32-s); }\nvec4 at(int i){ ivec2 z=textureSize(T,L), q=min(ivec2(gl_FragCoord.xy)*4+ivec2(i&3,i>>2),z-1); return vec4(texelFetch(T,q,L).rgb,texelFetch(S,q,L).b)*255.; }\n';
       const program = (fs) => { const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, HEAD + fs]]) { const h = gl.createShader(t); gl.shaderSource(h, s), gl.compileShader(h); if (!gl.getShaderParameter(h, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(h)); gl.attachShader(p, h); } gl.linkProgram(p); return p; };
@@ -53,7 +53,7 @@
       const bc5 = program(`void main(){ w[0]=w[1]=w[2]=w[3]=0u; for(int c=0;c<2;c++){ float lo=255., hi=0., v[16]; for(int i=0;i<16;i++) v[i]=at(i)[c], lo=min(lo,v[i]), hi=max(hi,v[i]); lo=floor(lo+.5), hi=floor(hi+.5); put(c*64,8,uint(hi)); put(c*64+8,8,uint(lo));
         for(int i=0;i<16;i++){ int k=hi>lo?clamp(int(floor((hi-v[i])/(hi-lo)*7.+.5)),0,7):0; put(c*64+16+i*3,3,uint(k==0?0:k==7?1:k+1)); } } o=uvec4(w[0],w[1],w[2],w[3]); }`);
       const up = async (id, k) => { const i = Object.assign(new Image(), { src: `/assets/heroes/${id}-${k}.jpg` }); await i.decode(); const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t), gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE), gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, i), gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST_MIPMAP_NEAREST), gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST); return { t, n: i.naturalWidth }; };
-      for (const id of HERO_IDS) if (HERO_DATA[id].tex) {
+      for (const id of [...HERO_IDS, ...BEAST_IDS]) if ((HERO_DATA[id] || BEAST_DATA[id]).tex) {
         const [C, N, M] = await Promise.all(['c', 'n', 'm'].map((k) => up(id, k)));
         for (const [k, p, a, b, alpha] of [['c', bc7, C, N, 1], ['n', bc5, N, N, 0], ['m', bc7, M, M, 0]]) {
           const list = [], n = a.n;

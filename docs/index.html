@@ -4,34 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Soul of Shadows</title>
-<meta name="description" content="SHADOWS의 세계에서 펼쳐지는 5대5 전략 액션. 당신은 그림자 사이를 옮겨 다니는 영혼입니다.">
 <meta name="theme-color" content="#0b0918">
 <link rel="icon" type="image/png" sizes="32x32" href="art/icon-32.png">
-<link rel="icon" type="image/png" sizes="192x192" href="art/icon-192.png">
-<style>
-@font-face { font-family: Cinzel; font-weight: 700; src: url(art/cinzel.woff2) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Nanum Myeongjo'; font-weight: 700; src: url(art/nanum.woff2) format('woff2'); font-display: swap; }
-* { box-sizing: border-box; margin: 0; }
-html { font-size: clamp(16px, .5vw + .5vh + 4px, 30px); }
-body { min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding: 1.5rem 1.5rem clamp(36px, 8vh, 130px); background: #0b0918; color: #e6dcf6; font: 700 1.05rem/1.6 'Nanum Myeongjo', serif; text-align: center; word-break: keep-all; }
-body::before { content: ''; position: fixed; inset: 0; z-index: -1; background: linear-gradient(180deg, rgba(8, 5, 20, .1) 0, rgba(8, 5, 20, .12) 42%, rgba(8, 5, 20, .9) 78%, #080514), url(art/back.webp) 50% 30% / cover no-repeat; }
-img { display: block; width: min(34rem, 84vw); height: auto; filter: drop-shadow(0 6px 18px rgba(0, 0, 0, .85)); }
-p { margin-top: .6rem; text-shadow: 0 1px 4px #000, 0 0 12px rgba(0, 0, 0, .8); }
-.get { display: grid; place-items: center; min-width: 18rem; min-height: 5rem; margin-top: 1.4rem; padding: 0 1.7rem; border: solid transparent; border-width: 20px 20px 25px; border-image: url(art/gold.webp) 34 34 42 34 fill / 20px 20px 25px / 0 stretch; font-size: 1.5rem; line-height: 1.5; color: #2b1503; text-decoration: none; text-shadow: 0 1px 0 rgba(255, 240, 200, .55); }
-.get:hover { filter: brightness(1.12); } .get:active { transform: translateY(2px); } .get:focus-visible { outline: 2px solid #ffe2a0; outline-offset: 4px; }
-.fact { min-height: 1.6em; font: 700 .95rem/1.6 Cinzel, 'Nanum Myeongjo', serif; color: #ffe2a0; }
-.help { font-size: .92rem; color: #c3b4dc; }
-</style>
+<link rel="canonical" href="https://gunhe7.github.io/shadow/soul-of-shadows.html">
+<meta http-equiv="refresh" content="0; url=https://gunhe7.github.io/shadow/soul-of-shadows.html">
+<style>body { min-height: 100vh; margin: 0; display: grid; place-items: center; background: #0b0918; font: 700 1.05rem/1.6 'Nanum Myeongjo', serif; } a { color: #e6dcf6; }</style>
 </head>
 <body>
-<img src="art/logo.webp" width="1000" height="383" alt="Soul of Shadows">
-<p>그림자 사이를 옮겨 다니는 영혼이 되어 싸우는 5대5 전략 액션</p>
-<a class="get" href="https://github.com/gunhe7/soul-of-shadows/releases/latest/download/SoulOfShadows-Setup.exe">내려받기</a>
-<p class="fact">윈도우 10, 11</p>
-<p class="help">받은 파일을 열면 설치됩니다.<br>파란 PC 보호 창이 뜨면 추가 정보, 실행을 차례로 누르세요.</p>
-<script>
-fetch('app.json').then((r) => r.json()).then((j) => { document.querySelector('.fact').textContent = ['윈도우 10, 11', j.setup && Math.round(j.setup / 1048576) + 'MB', '버전 ' + j.version].filter(Boolean).join(' \u00a0/\u00a0 '); }).catch(() => {});
-navigator.serviceWorker?.getRegistration?.().then((r) => r?.update()).catch(() => {}); // 예전에 저장된 게임이 있으면 치운다
-</script>
+<a href="https://gunhe7.github.io/shadow/soul-of-shadows.html">SHADOW 홈페이지로 이동</a>
+<script>navigator.serviceWorker?.getRegistration?.().then((r) => r?.update()).catch(() => {}); // 예전에 저장된 게임이 있으면 치운다</script>
 </body>
 </html>

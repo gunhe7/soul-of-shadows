@@ -13,6 +13,7 @@ extern double laps[8];
 extern vector<Ui::Rect> painted;
 extern void pulse(double &n, double &tick, double &gap);
 #include "../src/audio.hpp"
+#include "../src/art.hpp"
 #include <map>
 #include <mutex>
 #include <random>
@@ -232,6 +233,9 @@ static void step(double now) {
       if (to && me.alive) me.x = to->x - 5, me.z = to->z, me.hp = me.max = 90000;
       say("둘레 %d\n", most);
     }
+    else if (op == "go" && App::match && App::match->sim) { Sim &q = *App::match->sim; Ent &me = q.units[App::match->p * TEAM + q.side[App::match->p].sel]; sscanf(a.c_str(), "%lf %lf", &me.x, &me.z), me.hp = me.max = 90000; } // 내 유닛을 그 자리로 옮긴다
+    else if (op == "hide") { if (El *e = $(a)) e->style("visibility", "hidden"), e->style("opacity", "0"); } // 메뉴 없이 배경만 찍을 때
+    else if (op == "bare") A.woods.clear(); // 숲을 걷어 낸다. 숲이 드는 시간을 잴 때
     else if (op == "cursor") { char q[200] = "", to[300] = ""; sscanf(a.c_str(), "%199s %299s", q, to); if (El *e = $(q)) cursorSeen(e->l().cursor, to); }
     else if (op == "slow") { double sec = 0; sscanf(a.c_str(), "%lf %lf", &sec, &slowAt), slowTo = now + sec * 1000, slowWas = 0; } // 오래 걸린 장면: slow <초> <ms>
     else if (op == "quit") { say("끝\n"); ExitProcess(0); }

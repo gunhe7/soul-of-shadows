@@ -12,7 +12,7 @@ import { data, art, ui } from './data.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'), OUT = path.join(ROOT, 'native/build');
 const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'].find((f) => f && fs.existsSync(f));
-const TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.webp': 'image/webp', '.png': 'image/png' };
+const TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg' };
 const got = new Map();
 // 메뉴의 스타일과 그림. 스타일 안에 글로 적힌 그림(커서, 돌결)은 떼어 내 이름을 붙인다. 귀퉁이 무늬(orn)는 게임이 직접 그린다
 const pictures = [], styles = ['style', 'guide', 'social', 'rank', 'cursor'].filter((f) => fs.existsSync(path.join(ROOT, `css/${f}.css`))).map((f) => {
@@ -55,7 +55,7 @@ const server = http.createServer((q, r) => {
 await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
 const home = fs.mkdtempSync(path.join(os.tmpdir(), 'sos-pack-'));
 const chrome = spawn(CHROME, ['--headless=new', '--no-first-run', '--use-angle=d3d11', `--user-data-dir=${home}`, `http://127.0.0.1:${server.address().port}/native/tools/pack.html`], { stdio: 'ignore' });
-const late = setTimeout(() => finish('시간 초과'), 90000);
+const late = setTimeout(() => finish('시간 초과'), 150000);
 const said = await done;
 clearTimeout(late), chrome.kill(), server.close(), server.closeAllConnections();
 await new Promise((ok) => (chrome.exitCode === null ? chrome.on('exit', ok) : ok()));

@@ -15,10 +15,11 @@ struct OrbArt { string id; V3 tint, hot; string s, f; };
 struct FateArt { string id; V3 tint, orb[2]; string s, f; };
 struct Flame { double x, y, z, s, k, r; int p; };
 struct LampAt { double x, y, z, s; bool warm; };
+struct Wood { int k; double x, y, z, s, yaw; V3 c; double seed; }; // 숲에 놓인 것. k = kit 의 번호
 struct ShopOrb { double x, y, z, r; int n; };
 struct Statue { double x, y, z; int p, k; double yaw; };
 struct Reed { double x, z, yaw, s, seed, push = 0, a = 0; };
-struct RunPose { Pose p; double stride, bob, lift, sway, swing; };
+struct RunPose { Pose p; double cyc, hold, reach, lift, kick, wide, bob, roll, sway, swing; };
 using Frames = vector<std::pair<double, Pose>>;
 struct HeroArt { string id; Pose idle, show, kneel, limp; RunPose run; Frames act[26]; V3 bone[BONES]; double top; };
 using Joint = std::array<double, 6>;
@@ -40,7 +41,9 @@ struct Art {
   vector<LampAt> keepers; // s = 편
   V3 statues[2], gate;
   vector<Statue> heroes;
-  vector<LampAt> floats;
+  vector<Wood> woods;
+  struct Kit { string name; double y, r; }; // 모양과 그것을 감싸는 공
+  vector<Kit> kit;
   vector<Reed> reeds;
   vector<string> neck;
   double HALL_R, PORT_R, PORT_HOME, ORB_Y;

@@ -3,12 +3,12 @@
 GLSL.HERO_VS = `
 layout(location=0) in vec3 aPos; layout(location=1) in vec2 aMat; layout(location=2) in vec4 aNrm; layout(location=3) in vec2 aUv; layout(location=9) in uvec4 aBone;
 layout(location=4) in vec4 iP; layout(location=5) in vec4 iA; layout(location=6) in vec4 iB; layout(location=7) in vec4 iC;
-uniform mat4 uVP; uniform float uMirror,uSize,uGrow; uniform highp sampler2D uBones; out vec3 vP,vN,vL; out vec2 vUv,vE; flat out int vM; flat out vec4 vA,vB,vC;
+uniform mat4 uVP; uniform float uMirror,uSize,uGrow,uUvK; uniform highp sampler2D uBones; out vec3 vP,vN,vL; out vec2 vUv,vE; flat out int vM; flat out vec4 vA,vB,vC;
 mat4x3 bone(uint b){ int x=int(b)*3, y=int(iC.x+.5); vec4 r0=texelFetch(uBones,ivec2(x,y),0), r1=texelFetch(uBones,ivec2(x+1,y),0), r2=texelFetch(uBones,ivec2(x+2,y),0); return mat4x3(r0.x,r1.x,r2.x,r0.y,r1.y,r2.y,r0.z,r1.z,r2.z,r0.w,r1.w,r2.w); }
 void main(){
   float w=float(aBone.z)/255.; mat4x3 B=bone(aBone.x)*(1.-w)+bone(aBone.y)*w; vec3 p0=aPos*uSize;
   vec3 p=B*vec4(p0,1.); vN=mat3(B[0],B[1],B[2])*aNrm.xyz; p=p*iP.w; p.y*=iC.w; p+=iP.xyz; if(uGrow>0.) p+=normalize(vN+vec3(0.,1e-5,0.))*uGrow;
-  vP=p; vL=p0; vUv=aUv*4.095875; vE=vec2(aNrm.w,aMat.y/255.); vM=int(aMat.x+.5); vA=iA; vB=iB; vC=iC; if(uMirror>.5) p.y=-p.y; gl_Position=uGrow>0.&&iA.w<7.?vec4(2.,2.,2.,1.):uVP*vec4(p,1.);
+  vP=p; vL=p0; vUv=aUv*uUvK; vE=vec2(aNrm.w,aMat.y/255.); vM=int(aMat.x+.5); vA=iA; vB=iB; vC=iC; if(uMirror>.5) p.y=-p.y; gl_Position=uGrow>0.&&iA.w<7.?vec4(2.,2.,2.,1.):uVP*vec4(p,1.);
 }
 `;
 GLSL.HERO_CUT = `
@@ -21,6 +21,43 @@ in vec3 vP,vN,vL; in vec2 vUv,vE; flat in int vM; flat in vec4 vA,vB,vC; void ma
 GLSL.HERO_EDGE_FS = GLSL.NOISE + GLSL.HERO_CUT + `
 in vec3 vP,vN,vL; in vec2 vUv,vE; flat in int vM; flat in vec4 vA,vB,vC; out vec4 o;
 void main(){ if(vB.w>0.){ float q=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); if(q<vB.w) discard; } if(gone(vL,vA,vB)) discard; o=vec4(1.05,.028,.022,1.); }
+`;
+/** 구운 텍스처를 입은 유닛: uC 색, uN 법선과 빛나는 정도(색의 알파에 담긴다), uM 가려짐 거칠기 금속. 적은 보랏빛 천을 붉게 물들인다 */
+GLSL.HERO_TEX_FS = GLSL.NOISE + GLSL.LIGHT + GLSL.HERO_CUT + `
+in vec3 vP,vN,vL; in vec2 vUv,vE; flat in int vM; flat in vec4 vA,vB,vC; out vec4 o; uniform float uMirror,uFill; uniform sampler2D uC,uN,uM;
+void main(){
+  vec4 C=texture(uC,vUv); vec3 M=texture(uM,vUv).rgb; vec2 n=texture(uN,vUv).rg*2.-1.; vec3 dx=dFdx(vP), dy=dFdy(vP); vec2 ux=dFdx(vUv), uy=dFdy(vUv);
+  if(uMirror>.5&&vP.y<.0) discard;
+  float ghost=vB.w, dz=vB.y, real=vB.z; if(ghost>0.){ float q=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); if(q<ghost) discard; }
+  if(gone(vL,vA,vB)) discard;
+  vec3 V=normalize(uEye-vP), N=normalize(vN); if(uMirror>.5) V=normalize(vec3(uEye.x,-uEye.y,uEye.z)-vP); if(dot(N,V)<0.) N=-N;
+  { vec3 a=cross(dy,N), b=cross(N,dx), T=a*ux.x+b*uy.x, B=-(a*ux.y+b*uy.y); float k=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-20)); N=normalize(T*k*n.x+B*k*n.y+N*sqrt(max(1.-dot(n,n),.05))); } // 텍스처의 결을 따라 법선을 기울인다
+  int m=vM; bool red=vA.r>vA.b, cloth=m==0||m==1||m==11, glows=m==5||m==6||m==9;
+  // 게임의 푸른 빛 아래에서도 시안의 보랏빛과 금빛으로 보이게 색을 맞춘다
+  vec3 c0=C.rgb; if(m==2) c0=mix(pow(c0,vec3(.68))*vec3(1.16,1.05,.86),vec3(1.,.64,.27)*(.16+1.25*pow(dot(c0,vec3(.30,.55,.15)),.62)),.72); else { float y=dot(c0,vec3(.30,.55,.15)); bool t=m==0||m==1||m==11; c0=mix(vec3(y),c0,.80)*(t?vec3(1.42,1.20,.80):vec3(1.06,.98,.84)); }
+  if(red){ if(m==2) c0*=vec3(1.05,.92,.88); else { float k=cloth?1.:m==7?.75:.45; c0=mix(c0,c0.bgr*vec3(.80,.50,.52),k); } } // 적
+  c0=mix(c0,c0*vec3(1.22,1.02,.80),real*(cloth?.6:.3));
+  vec3 E=C.rgb; if(red){ float w=smoothstep(.25,1.,min(E.r,E.g)); E=vec3(E.b*1.15,mix(E.g*.24,E.g,w),mix(E.r*.35,E.r,w)); } E=mix(E,E*vec3(1.5,1.05,.5),real*.15);
+  float nv=max(dot(N,V),0.), e=C.a; Surf s; s.alb=c0*(1.-.75*e)*vE.y; s.rough=clamp(m==2?M.g*.74:M.g,.06,1.); s.metal=M.b; s.ao=M.r*vE.y; s.wrap=cloth?.24:m==7?.12:0.; s.spec=cloth?.55:1.;
+  vec3 ex=E*e*(glows?1.18+.35*pow(1.-nv,3.):.85)*(1.+(glows?.9:1.3)*max(vC.y,0.));
+  if(m==9){ float q=grain3(vL*21.+vec3(0.,uTime*.5,uTime*.3)); ex*=.72+.62*smoothstep(.35,.85,q); ex+=E*pow(1.-nv,3.)*.6; } // 별을 담은 구슬
+  if(cloth&&e>.02) ex*=.78+.30*sin(uTime*1.5-vL.y*7.+vA.w*20.);
+  if(m==4){ s.alb*=.25; s.ao*=.2; s.spec=.05; }
+  if(m==5) ex+=envMap(reflect(-V,N),.08)*.22;
+  if(vC.y<-.5){ float l=dot(C.rgb,vec3(.35,.40,.25)); s.alb=mix(vec3(.026,.021,.044),vec3(.215,.180,.290),smoothstep(.0,.42,l)); s.metal=0.; s.rough=.55; s.wrap=0.; ex=glows?E*e*.65:vec3(0.); } // 석상
+  float sh=uMirror>.5?.8:shadowAt(vP,normalize(vN)); if(cloth) sh=mix(sh,1.,.18);
+  s.emis=vec3(0.); vec3 c=shade(s,vP,N,V,sh,vec3(0.),0.);
+  c+=s.alb*(vec3(.52,.47,.74)*uFill+vec3(.16,.14,.22))*(.35+.65*nv)*s.ao*(1.-.55*s.metal); // 그린 색이 어두운 데서도 읽히게 하는 옅은 빛
+  { float l=max(c.r,max(c.g,c.b)); if(l>.9) c*=(.9+(l-.9)*.28)/l; } c+=ex; // 금속의 번쩍임은 눌러서 번지지 않게
+  // 뒤쪽 위에서 흘러드는 테두리 빛
+  float rim=pow(1.-nv,2.8)*smoothstep(-.25,.8,dot(N,normalize(vec3(-.45,.55,-.7)))), rim2=pow(1.-nv,3.4)*smoothstep(-.1,.9,dot(N,normalize(vec3(.8,.15,-.5))));
+  if(m!=4) c+=(red?vec3(1.05,.42,.46):vec3(.60,.50,1.25))*rim*(cloth?.50:.80)*mix(.35,1.,s.ao)+(red?vec3(.9,.25,.2):vec3(.28,.34,1.1))*rim2*.28*s.ao;
+  c=mix(c,(red?vec3(.16,.022,.05):vec3(.060,.030,.17)),smoothstep(.40,.0,(vP.y-vC.z))*.34); // 발치의 어스름
+  if(m!=4) c+=vec3(1.,.70,.28)*pow(1.-nv,1.8)*real*.42;
+  vec3 hot=red?vec3(1.7,.85,.55):vec3(.75,1.15,1.8); c+=(vec3(1.)+hot)*vB.x*.9*(.35+.65*pow(1.-nv,1.2));
+  if(dz>0.){ float dn=grain3(vL*vec3(9.,7.,9.)+vA.w*31.)*.75+vL.y*.12, ed=1.-smoothstep(.0,.085,dn-dz*1.1); c+=mix(vec3(1.6,.35,.06),hot*2.,.55)*ed*2.4; }
+  o=vec4(clamp(c,0.,40.),1.); if(!(c.r+c.g+c.b<1e5)) o=vec4(0.,0.,0.,1.);
+}
 `;
 GLSL.HERO_FS = GLSL.NOISE + GLSL.LIGHT + GLSL.BUMP + GLSL.HERO_CUT + `
 in vec3 vP,vN,vL; in vec2 vUv,vE; flat in int vM; flat in vec4 vA,vB,vC; out vec4 o; uniform float uMirror,uFill;

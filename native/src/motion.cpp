@@ -1,4 +1,4 @@
-// 자세(손, 발, 허리, 가슴의 자리)를 적으면 팔꿈치와 무릎은 스스로 굽는다. 달리기는 걸음마다 발을 짚고, 망토와 스카프는 움직임에 따라 흔들린다.
+// 자세(손, 발, 허리, 가슴의 자리)를 적으면 팔꿈치와 무릎은 스스로 굽는다. 달릴 때 짚은 발은 땅에서 미끄러지지 않고, 몸은 나아가고 도는 쪽으로 쏠린다. 공격은 크게 감았다가 허리, 가슴, 손의 차례로 풀린다.
 #include "motion.hpp"
 
 using std::abs, std::atan2, std::cos, std::max, std::min, std::sin, std::sqrt;
@@ -21,7 +21,8 @@ void Art::load(const Json &j) {
   for (int i = 0; i < 2; i++) statues[i] = j["STATUES"][i].v3();
   gate = j["GATE_AT"].v3();
   for (const Json &h : j["HEROES_AT"].arr) heroes.push_back({h["x"].n(), h["y"].n(), h["z"].n(), h["p"].i(), h["k"].i(), h["yaw"].n()});
-  for (const Json &f : j["FLOATS"].arr) floats.push_back({f[0].n(), f[1].n(), f[2].n(), f[3].n(), false});
+  for (const Json &w : j["WOODS"].arr) woods.push_back({w[0].i(), w[1].n(), w[2].n(), w[3].n(), w[4].n(), w[5].n(), w[6].v3(), w[7].n()});
+  for (size_t i = 0; i < j["WOOD_KIT"].arr.size(); i++) kit.push_back({j["WOOD_KIT"][i].str, j["WOOD_BALL"][i][0].n(), j["WOOD_BALL"][i][1].n()});
   for (const Json &r : j["REEDS"].arr) reeds.push_back({r["x"].n(), r["z"].n(), r["yaw"].n(), r["s"].n(), r["seed"].n()});
   for (const Json &n : j["NECK_OF"].arr) neck.push_back(n.str);
   HALL_R = j["HALL_R"].n(), PORT_R = j["PORT_R"].n(), PORT_HOME = j["PORT_HOME"].n(), ORB_Y = j["ORB_Y"].n();
@@ -31,7 +32,7 @@ void Art::load(const Json &j) {
     const Json &h = j["HEROES"][k], &r = h["run"];
     HeroArt &H = hero[k];
     H.id = h["id"].str, H.idle = pose(h["idle"]), H.show = pose(h["show"]), H.kneel = pose(h["kneel"]), H.limp = pose(h["limp"]), H.top = h["top"].n();
-    H.run = {pose(r["p"]), r["stride"].n(), r["bob"].n(), r["lift"].n(), r["sway"].n(), r["swing"].n()};
+    H.run = {pose(r["p"]), r["cyc"].n(), r["hold"].n(), r["reach"].n(), r["lift"].n(), r["kick"].n(), r["wide"].n(), r["bob"].n(), r["roll"].n(), r["sway"].n(), r["swing"].n()};
     for (const auto &[name, list] : h["act"].obj) for (const Json &f : list.arr) H.act[name[0] - 'a'].emplace_back(f[0].n(), pose(f[1]));
     for (int i = 0; i < BONES; i++) H.bone[i] = h["bones"][i].v3();
   }
@@ -70,7 +71,7 @@ Body make(int k) {
   Body m;
   const HeroArt &H = A.hero[k];
   const auto chain = [&](Knot *c, int n) { for (int i = 0; i < 5; i++) { const V3 a = H.bone[n + min(i, 3)]; c[i] = {a.x, a.y - (i > 3 ? 0.25 : 0), a.z - 0.1 * i}; } };
-  m.k = k, m.p = H.idle, m.ph = dice() * TAU, m.t0 = dice() * 9, chain(m.a, 18), chain(m.b, 22);
+  m.k = k, m.p = H.idle, m.ph = dice(), m.t0 = dice() * 9, chain(m.a, 18), chain(m.b, 22);
   return m;
 }
 void begin(Body &m, char name, double hit, double stay) {
@@ -91,6 +92,26 @@ static Limb limb(V3 a, V3 b, double l1, double l2, V3 pole) {
   return {a + (n * x + q * h), b};
 }
 
+/** 발 하나의 걸음. u 는 0 에서 짚고, hold 에서 떼고, 1 에서 다시 짚는다. S 는 짚은 발이 밀고 가는 거리. {앞뒤, 높이, 발끝 내리기} */
+static V3 tread(double u, const RunPose &G, double S) {
+  const double D = G.hold;
+  if (u < D) { const double q = u / D, a = max(0.0, 1 - q * 5), b = max(0.0, (q - 0.55) / 0.45); return {S * (0.5 - q), 0, 0.85 * b * b - 0.3 * a * a}; }
+  const double q = (u - D) / (1 - D), e = q * q * (3 - 2 * q), up = sin(PI * q);
+  return {S * (e - 0.5) - G.kick * up * (1 - q) + 0.07 * up * q, G.lift * sin(PI * q) + G.kick * 0.6 * up * (1 - q), q < 0.3 ? mix(0.85, 1.3, smooth(0, 0.3, q)) : q < 0.75 ? mix(1.3, -0.05, smooth(0.3, 0.75, q)) : mix(-0.05, -0.3, smooth(0.75, 1, q))};
+}
+/** 자세 사이를 잇는 값 하나. 감은 자세와 다 휘두른 자세에서는 멈추고, 그 사이(맞는 순간)는 멈추지 않고 지나간다 */
+static double between(const Frames &K, const Pose &from, const Pose &rest, int j, double t) {
+  const int n = (int)K.size() - 1;
+  int i = 0;
+  while (i < n && t > K[i].first) i++;
+  const double t0 = i ? K[i - 1].first : 0, L = K[i].first - t0, x = clampd((t - t0) / L), a = i ? K[i - 1].second[j] : from[j], b = i == n ? rest[j] : K[i].second[j];
+  if (!i) return b + (a - b) * (1 - x) * (1 - x) * (1 - x);
+  if (i == n) return mix(a, b, x * x * (3 - 2 * x));
+  const auto slope = [&](int q) { return !q || K[q].first > 1 ? 0 : (K[q + 1].second[j] - K[q - 1].second[j]) / (K[q + 1].first - K[q - 1].first) * L; };
+  const double x2 = x * x, x3 = x2 * x;
+  return (2 * x3 - 3 * x2 + 1) * a + (x3 - 2 * x2 + x) * slope(i - 1) + (3 * x2 - 2 * x3) * b + (x3 - x2) * slope(i);
+}
+
 void step(Body &m, const Step &o) {
   const int k = m.k;
   const HeroArt &H = A.hero[k];
@@ -99,52 +120,76 @@ void step(Body &m, const Step &o) {
   const double Lua = len(4, 5), Lfa = len(5, 6), Lth = len(10, 11), Lsh = len(11, 12);
   const double dt = min(o.dt, 0.05), T = o.time + m.t0, f0 = o.still ? 0 : 1, cy = cos(o.yaw), sy = sin(o.yaw);
   const double lf = (o.vx * sy + o.vz * cy) / o.s, ls = (o.vx * cy - o.vz * sy) / o.s, sp = hypotv(lf, ls);
-  m.run = damp(m.run, clampd(sp / 1.4), 14, dt), m.show = damp(m.show, o.show, 7, dt), m.kneel = damp(m.kneel, o.kneel, 9, dt);
+  m.run = damp(m.run, clampd(sp / 1.4), 13, dt), m.show = damp(m.show, o.show, 7, dt), m.kneel = damp(m.kneel, o.kneel, 9, dt);
+  // 몸의 쏠림: 빠르기가 바뀐 쪽(ahead, aside)과 도는 쪽(m.tn). 나아가는 쪽(m.wy)으로 허리와 발이 먼저 돌고, 뒤로 가면 걸음을 거꾸로 밟는다
+  if (m.fresh) m.yw = o.yaw, m.ax = o.vx, m.az = o.vz, m.tn = m.wy = 0;
+  m.ax = damp(m.ax, o.vx, 5, dt), m.az = damp(m.az, o.vz, 5, dt);
+  if (dt > 0) m.tn = damp(m.tn, clampd(atan2(sin(o.yaw - m.yw), cos(o.yaw - m.yw)) / dt, -9, 9), 8, dt), m.yw = o.yaw;
+  const double ex = (o.vx - m.ax) / o.s, ez = (o.vz - m.az) / o.s, ahead = clampd(ex * sy + ez * cy, -3, 3), aside = clampd(ex * cy - ez * sy, -3, 3);
+  double way = sp > 0.3 ? atan2(ls, lf) : 0, back0 = 1;
+  if (abs(way) > 1.85) back0 = -1, way -= way > 0 ? PI : -PI;
+  m.wy = damp(m.wy, way, 14, dt);
   // 쉬는 자세 + 숨쉬기
   Pose w;
   for (int i = 0; i < NP; i++) w[i] = mix(H.idle[i], H.show[i], m.show);
   const double br = sin(T * 1.9) * f0, br2 = sin(T * 1.9 - 0.7) * f0;
-  w[1] += 0.012 * br, w[7] += 0.022 * br2, w[12] += 0.012 * br2, w[19] += 0.012 * br2, w[10] -= 0.014 * br, w[6] += 0.02 * sin(T * 0.8) * f0, w[9] += 0.05 * sin(T * 0.47) * f0;
+  w[1] += 0.012 * br, w[7] += 0.022 * br2, w[12] += 0.012 * br2, w[19] += 0.012 * br2, w[10] -= 0.014 * br, w[0] += 0.014 * sin(T * 0.62) * f0, w[5] += 0.016 * sin(T * 0.62 + 0.5) * f0, w[8] -= 0.022 * sin(T * 0.62 + 0.2) * f0, w[6] += 0.03 * sin(T * 0.8) * f0, w[9] += 0.06 * sin(T * 0.47) * f0, w[13] += 0.014 * sin(T * 0.95) * f0, w[20] += 0.014 * sin(T * 0.95 + 1) * f0, w[15] += 0.03 * sin(T * 1.9 - 1.2) * f0, w[22] += 0.03 * sin(T * 1.9 - 1.5) * f0;
   if (k == 2) w[1] += 0.03 + 0.025 * br, w[36] += 0.03 * sin(T * 1.3) * f0;
-  // 달리기
+  // 달리기: 짚은 발이 땅을 미는 빠르기가 몸의 빠르기와 같도록 걸음의 길이와 빠르기를 정한다
   const RunPose &G = H.run;
-  const double ru = m.run;
-  m.ph = std::fmod(m.ph + (PI * max(sp, 1.2 * ru)) / (2 * G.stride) * dt * f0, TAU);
-  const double c1 = cos(m.ph), s1 = sin(m.ph);
-  if (ru > 0.01) {
-    for (int i = 0; i < 25; i++) w[i] = mix(w[i], G.p[i], ru);
-    w[1] += ru * G.bob * (abs(s1) * 2 - 1), w[3] += ru * G.sway * 0.6 * c1, w[6] -= ru * G.sway * 1.6 * c1, w[9] += ru * G.sway * c1;
-    w[13] -= ru * G.swing * c1, w[20] += ru * G.swing * c1, w[12] += ru * G.swing * 0.4 * abs(c1), w[19] += ru * G.swing * 0.4 * abs(c1);
-    const double dx = sp > 0.05 ? ls / sp : 0, dz = sp > 0.05 ? lf / sp : 1, st = G.stride * clampd(sp / 2.4, 0.35, 1.15);
-    for (int n = 0; n < 2; n++) { // 발: 앞으로 짚고 뒤로 민다
-      const int i = n ? 30 : 25;
-      const double s = n ? 1 : -1, c = n ? -c1 : c1, q = n ? -s1 : s1, up = max(0.0, -q);
-      const double foot[5] = {s * abs(J[10].x) * 0.66 + dx * st * c, G.lift * up * up + 0.012 * up, dz * st * c - 0.02, q < 0 ? 0.75 * up * (c < 0 ? 1.2 : 0.2) : c < 0 ? 0.55 * -c : -0.22 * c, s * 0.1};
-      for (int j = 0; j < 5; j++) w[i + j] = mix(w[i + j], foot[j], ru);
-    }
-  }
+  const double ru = m.run, cyc = clampd(G.reach / (G.hold * max(sp, 0.1)), G.cyc * 0.62, G.cyc * mix(1.25, 1, clampd(sp / 2.6))), S = min(sp * G.hold * cyc, G.reach);
+  m.ph = std::fmod(m.ph + (back0 * dt * f0 * ru) / cyc + 1, 1);
+  if (ru > 0.01) for (int i = 0; i < 25; i++) w[i] = mix(w[i], G.p[i], ru);
   if (m.kneel > 0.01) for (int i = 0; i < 35; i++) if (i < 11 || i > 24) w[i] = mix(w[i], H.kneel[i], m.kneel);
-  // 몸짓
-  double rate = m.run > 0.5 ? 16 : 11;
+  // 몸짓: 허리가 먼저 풀리고, 가슴과 손이 뒤따른다
+  double acting = 0, legs = ru;
   if (m.act) {
     const Frames &K = H.act[m.act - 'a'];
-    m.t += dt * m.sp * f0 * (m.t > 1 ? (m.stay ? m.stay : 1) : 1);
-    if (m.t >= K.back().first) m.act = 0;
+    const bool whole = m.act == 'q' || m.act == 'r';
+    m.t += dt * m.sp * f0 * (m.t > 1 ? (m.stay ? m.stay : 1) * (m.t > 1.5 && !whole ? 1 + 0.4 * ru : 1) : 1);
+    const double end = K.back().first;
+    if (m.t >= end) m.act = 0;
     else {
-      size_t i = 0;
-      while (m.t > K[i].first) i++;
-      const Pose &a = i ? K[i - 1].second : m.from, b = i == K.size() - 1 ? w : K[i].second;
-      const double t0 = i ? K[i - 1].first : 0, x = (m.t - t0) / (K[i].first - t0), t = i == 1 ? x * x * (1.6 - 0.6 * x) : 1 - (1 - x) * (1 - x), feet = m.act != 'q' && m.act != 'r' ? ru : 0;
-      for (int j = 0; j < NP; j++) { const double v = mix(a[j], b[j], t); w[j] = j > 24 && j < 35 ? mix(v, w[j], feet) : j < 3 ? mix(v, w[j], feet * 0.5) : v; }
-      rate = 60;
+      const double t = m.t, lead = clampd((t - 0.25) * 3) * clampd((1.7 - t) * 2), last = K[K.size() - 2].first;
+      acting = t < K[0].first ? t / K[0].first : t > last ? 1 - (t - last) / (end - last) : 1, legs = whole ? ru * (1 - acting) : ru;
+      for (int j = 0; j < NP; j++) {
+        const double v = between(K, m.from, w, j, t + lead * (j < 6 ? 0.1 : j < 9 ? 0.05 : 0)), old = m.p[j];
+        m.p[j] = j < 3 ? mix(v, w[j], legs * 0.5) : v;
+        if (dt > 0) m.v[j] = clampd((m.p[j] - old) / dt, -6, 6) * 0.5;
+      }
+      const double twist = (m.p[3] - w[3]) * legs * 0.75; // 달리는 동안에는 허리 대신 가슴이 튼다
+      m.p[3] -= twist, m.p[6] += twist;
     }
   }
   if (o.limp) for (int j = 0; j < NP; j++) w[j] = mix(w[j], H.limp[j], o.limp);
-  if (m.fresh) m.p = w;
-  const double e = 1 - std::exp(-rate * dt);
-  for (int i = 0; i < NP; i++) m.p[i] += (w[i] - m.p[i]) * e;
-  const Pose &p = m.p;
-  const double rr = o.ra - o.yaw, rk = o.rec;
+  if (m.fresh) m.p = w, m.v.fill(0);
+  else if (!m.act || o.limp) {
+    // 쉬는 자세로는 용수철처럼 조금 넘었다가 돌아온다 (발과 무기의 크기는 곧바로)
+    const double e = 1 - std::exp(-(ru > 0.5 ? 16 : 11) * dt), calm = std::exp(-17 * dt);
+    for (int i = 0; i < NP; i++) {
+      if ((i > 24 && i < 35) || i == 38) { m.p[i] += (w[i] - m.p[i]) * e; continue; }
+      m.v[i] = (m.v[i] + (w[i] - m.p[i]) * 210 * dt) * calm, m.p[i] += m.v[i] * dt;
+    }
+  }
+  // 걸음마다 오르내리고 흔들리는 것, 쏠림은 자세 위에 더한다
+  Pose p = m.p;
+  const double rr = o.ra - o.yaw, rk = o.rec, free_ = ru * (1 - acting), an_ = TAU * m.ph, c1 = cos(an_), s1 = sin(an_), cr = cos(an_ - 0.35), c2 = cos(2 * an_ - 1.6), fa = max(0.0, -cr), fb = max(0.0, cr);
+  p[0] -= 0.5 * G.roll * s1 * ru, p[1] -= G.bob * c2 * ru, p[2] -= 0.02 * ahead;
+  p[3] += ru * (0.7 * G.sway * c1 + 0.8 * m.wy), p[4] += 0.03 * c2 * ru + 0.05 * ahead, p[5] -= G.roll * s1 * ru + 0.05 * aside + 0.022 * m.tn * ru;
+  p[6] -= 1.7 * G.sway * c1 * free_ + 0.8 * m.wy * ru, p[7] += 0.045 * cos(2 * an_ - 0.6) * ru + 0.055 * ahead, p[8] += 1.4 * G.roll * s1 * ru - 0.03 * aside - 0.018 * m.tn * ru;
+  p[9] += G.sway * c1 * free_ + 0.045 * m.tn * ru, p[10] -= 0.05 * c2 * ru + 0.06 * ahead;
+  p[13] -= G.swing * cr * free_, p[20] += G.swing * cr * free_, p[11] += 0.25 * G.swing * fa * free_, p[18] -= 0.25 * G.swing * fb * free_;
+  p[12] += (G.swing * (0.55 * fa + 0.1 * fb) + 0.4 * G.bob * c2) * free_, p[19] += (G.swing * (0.55 * fb + 0.1 * fa) + 0.4 * G.bob * c2) * free_;
+  p[15] += 0.09 * sin(2 * an_ - 1.9) * free_, p[22] += 0.09 * sin(2 * an_ - 2.2) * free_;
+  if (legs > 0.01) {
+    const double cw = cos(m.wy), sw = sin(m.wy), wide = abs(J[10].x) * G.wide;
+    for (int n = 0; n < 2; n++) {
+      const double side = n ? 1 : -1;
+      const V3 t = tread(std::fmod(m.ph + (n ? 0.5 : 0), 1), G, S);
+      const double q = t.x + 0.05, foot[5] = {side * wide * cw + q * sw, t.y, q * cw - side * wide * sw, t.z, 0.9 * m.wy + side * 0.08};
+      for (int j = 0; j < 5; j++) p[(n ? 30 : 25) + j] = mix(p[(n ? 30 : 25) + j], foot[j], legs);
+    }
+  }
 
   // 허리, 가슴, 머리 (유닛의 앞을 보는 좌표)
   const M3 RH = euler(p[3], p[4] + 0.25 * rk * cos(rr), p[5] - 0.25 * rk * sin(rr));
@@ -161,7 +206,9 @@ void step(Body &m, const Step &o) {
   for (int n = 0; n < 2; n++) {
     const double s = n ? 1 : -1;
     const int ua = n ? 7 : 4, i = n ? 18 : 11, pr = n ? 17 : 16;
-    const V3 a = inC(J[ua]), t = inC({p[i], p[i + 1], p[i + 2]}), pole = ap(RC, s * 0.55, -0.5, -0.65);
+    const V3 a = inC(J[ua]), t = inC({p[i], p[i + 1], p[i + 2]});
+    const double high = clampd((p[i + 1] - J[ua].y + 0.1) * 2.5);
+    const V3 pole = ap(RC, s * (0.55 + 0.45 * high), -0.5 + 0.35 * high, -0.65 + 0.3 * high);
     const auto [el, wr] = limb(a, t, Lua, Lfa, pole);
     const V3 d = norm(ap(RC, p[i + 3], p[i + 4], p[i + 5])), fore = norm(wr - el);
     V3 y = orth(fore, d) * -1;
@@ -174,7 +221,7 @@ void step(Body &m, const Step &o) {
     if (n && k == 2) pos[pr] = (wr + ap(R, 0, -0.06, 0)) + ap(RC, p[35], p[36], p[37]), rot[pr] = RC, m.orb = pos[pr];
   }
   // 다리
-  double legs[2][2];
+  double thigh[2][2];
   for (int n = 0; n < 2; n++) {
     const double s = n ? 1 : -1;
     const int th = n ? 13 : 10, i = n ? 30 : 25;
@@ -187,17 +234,17 @@ void step(Body &m, const Step &o) {
     const auto [kn, ft] = limb(a, an, Lth, Lsh, {fw.x, 0.1, fw.z});
     pos[th] = a, rot[th] = down(a, kn, fw), pos[th + 1] = kn, rot[th + 1] = down(kn, ft, fw), pos[th + 2] = ft, rot[th + 2] = RF;
     const V3 l = ap({RH[0], RH[3], RH[6], RH[1], RH[4], RH[7], RH[2], RH[5], RH[8]}, norm(kn - a));
-    legs[n][0] = atan2(l.z, -l.y), legs[n][1] = atan2(l.x, -l.y);
+    thigh[n][0] = atan2(l.z, -l.y), thigh[n][1] = atan2(l.x, -l.y);
   }
   // 옷자락: 허벅지에 밀리고, 달리면 뒤로 날린다
-  const double fw = max(legs[0][0], legs[1][0]), bk = min(legs[0][0], legs[1][0]), robe = k == 2 ? 0.42 : 1, lag = clampd(lf * 0.085, -0.5, 0.75), slag = clampd(ls * 0.08, -0.5, 0.5);
+  const double fw = max(thigh[0][0], thigh[1][0]), bk = min(thigh[0][0], thigh[1][0]), robe = k == 2 ? 0.42 : 1, lag = clampd(lf * 0.085, -0.5, 0.75), slag = clampd(ls * 0.08, -0.5, 0.5);
   const auto wv = [&](double q) { return 0.035 * sin(T * 2.3 + q) * f0; };
   m.wx = damp(m.wx, lag, 7, dt), m.wz = damp(m.wz, slag, 7, dt);
   const double skirt[4][2] = {
     {-(max(0.0, fw) * 0.72 * robe - m.wx * (k == 2 ? 0.6 : 0.28)) - 0.03 + wv(0), m.wz * 0.6},
     {max(0.0, -bk) * 0.6 * robe + max(0.0, m.wx) * 0.95 + 0.05 + wv(2), m.wz * 0.6},
-    {m.wx * 0.5 - max(0.0, legs[1][0]) * 0.35 * robe, max(0.0, legs[1][1]) * 0.7 * robe + 0.03 + wv(4) - m.wz * 0.7},
-    {m.wx * 0.5 - max(0.0, legs[0][0]) * 0.35 * robe, min(0.0, legs[0][1]) * 0.7 * robe - 0.03 + wv(5) - m.wz * 0.7}};
+    {m.wx * 0.5 - max(0.0, thigh[1][0]) * 0.35 * robe, max(0.0, thigh[1][1]) * 0.7 * robe + 0.03 + wv(4) - m.wz * 0.7},
+    {m.wx * 0.5 - max(0.0, thigh[0][0]) * 0.35 * robe, min(0.0, thigh[0][1]) * 0.7 * robe - 0.03 + wv(5) - m.wz * 0.7}};
   for (int i = 0; i < 4; i++) pos[26 + i] = h + ap(RH, J[26 + i] - J[1]), rot[26 + i] = mulM(RY(p[3]), mulM(RX(clampd(skirt[i][0], -1.5, 1.5)), RZ(clampd(skirt[i][1], -1.2, 1.2))));
 
   // 세상 쪽으로 돌린다
@@ -217,7 +264,7 @@ void step(Body &m, const Step &o) {
     ch[0].x = W.x, ch[0].y = W.y, ch[0].z = W.z;
     for (int i = 1; i < 5; i++) {
       Knot &q = ch[i];
-      const double vx = (q.x - q.px) * dr, vy = (q.y - q.py) * dr, vz = (q.z - q.pz) * dr;
+      const double fast = min(1.0, (6.5 * dt) / (hypotv(q.x - q.px, q.y - q.py, q.z - q.pz) + 1e-9)) * dr, vx = (q.x - q.px) * fast, vy = (q.y - q.py) * fast, vz = (q.z - q.pz) * fast; // 너무 빨리 날지 않게
       q.px = q.x, q.py = q.y, q.pz = q.z;
       const double wa = sin(T * 3.1 - i * 1.35 + ph) * wind, wb = cos(T * 2.3 - i * 1.1 + ph) * wind;
       q.x += vx + (back.x * wind * 0.95 + wa * 0.7 * cy + o.gust.x) * dt * dt * 4, q.y += vy + (g + wb * (soft ? 1.7 : 0.4) + (soft ? 1.4 : 0) + o.gust.y) * dt * dt * 4, q.z += vz + (back.z * wind * 0.95 - wa * 0.7 * sy + o.gust.z) * dt * dt * 4;
@@ -229,6 +276,7 @@ void step(Body &m, const Step &o) {
       // 몸 앞으로 넘어오지 않게, 땅에 닿지 않게
       const double bx = q.x - W.x, bz = q.z - W.z, b = bx * back.x + bz * back.z, need = 0.03 * i + (soft ? 0.02 : 0);
       if (b < need) q.x += back.x * (need - b), q.z += back.z * (need - b);
+      q.y = min(q.y, u.y + (soft ? 0.35 : -0.35) * seg); // 망토가 어깨 위로 뒤집히지 않게
       if (q.y < floor) q.y = floor;
     }
     const V3 fwd = back * -1;

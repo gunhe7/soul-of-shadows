@@ -4,6 +4,7 @@
 const MAT = {
   CLOTH: 0, ROBE: 1, GOLD: 2, GEM: 3, VOID: 4, EYE: 5, RIBBON: 6, BASE: 7, CROWN: 8, CRYSTAL: 9, ROCK: 10, FLOAT: 11, STOLE: 12, IRON: 13,
   WOOD: 14, AWNING: 15, LAMP: 16, VELVET: 17, FANG: 18, BLOOM: 19, BLADE: 20, STONE: 21, WINDOW: 22, PORTAL: 23, BANNER: 24, COAL: 25, MARBLE: 26, REED: 27, MOON: 28, GLASS: 29, SAND: 30, TURF: 31, CORE: 32, FALL: 33,
+  LEAF: 34, BARK: 35, ROOF: 36, WALL: 37, WATER: 38, CAP: 39, CRAG: 40,
 };
 
 class Builder {
@@ -126,12 +127,13 @@ function hoodRingAt(k, t) {
   return p;
 }
 
-function buildPiece() {
+/** 섀도우즈의 말에서 발판만 뺀 것. fine 은 면의 촘촘함 */
+function buildPiece(fine = 1) {
+  const N = (n) => Math.max(1, Math.round(((n - 1) * fine) / 2)) * 2 + 1;
   const b = new Builder(), { sin, cos, pow, abs, sqrt, min, max, PI } = Math, M = MAT;
-  // 원본의 받침은 없다. 옷자락 끝이 연기로 흩어지며 떠다닌다
   { // 안쪽 옷
     b.part();
-    const is = b.ni, s = b.nv, nu = 57, nv = 9;
+    const is = b.ni, s = b.nv, nu = N(57), nv = N(9);
     for (let j = 0; j < nv; j++)
       for (let i = 0; i < nu; i++) {
         const a = (2 * PI * i) / (nu - 1), v = j / (nv - 1), r = mix(0.13, 0.285, pow(v, 1.15)) + 0.016 * v * sin(a * 14);
@@ -141,7 +143,7 @@ function buildPiece() {
   }
   { // 바깥 망토
     b.part();
-    const is = b.ni, s = b.nv, nu = 69, nv = 17;
+    const is = b.ni, s = b.nv, nu = N(69), nv = N(17);
     for (let j = 0; j < nv; j++)
       for (let i = 0; i < nu; i++) {
         const v = j / (nv - 1), t = i / (nu - 1), gap = mix(0.24, 0.66, pow(v, 0.8)), a = gap + t * (2 * PI - 2 * gap), front = pow(abs(cos(a * 0.5)), 3);
@@ -155,7 +157,7 @@ function buildPiece() {
   }
   { // 어깨 덮개
     b.part();
-    const is = b.ni, s = b.nv, nu = 61, nv = 9;
+    const is = b.ni, s = b.nv, nu = N(61), nv = N(9);
     for (let j = 0; j < nv; j++)
       for (let i = 0; i < nu; i++) {
         const v = j / (nv - 1), t = i / (nu - 1), gap = mix(0.16, 0.42, v), a = gap + t * (2 * PI - 2 * gap), front = smooth(0.55, 1, cos(a * 0.5) ** 2);
@@ -169,7 +171,7 @@ function buildPiece() {
   }
   { // 앞에 늘어진 띠
     b.part();
-    const is = b.ni, s = b.nv, nu = 7, nv = 10;
+    const is = b.ni, s = b.nv, nu = 7, nv = N(10);
     for (let j = 0; j < nv; j++)
       for (let i = 0; i < nu; i++) {
         const v = j / (nv - 1), x = (i / (nu - 1)) * 2 - 1, w = mix(0.045, 0.085, v), drop = v * 0.4 * (1 + (1 - abs(x)) * 0.16), y = 0.575 - drop;
@@ -179,7 +181,7 @@ function buildPiece() {
     b.grid(s, nu, nv, true); b.smoothNormals(is);
   }
   { // 등: 띠와 별 문장
-    const s0 = b.nv, is = b.ni, nu = 7, nv = 12;
+    const s0 = b.nv, is = b.ni, nu = 7, nv = N(12);
     b.part();
     for (let j = 0; j < nv; j++)
       for (let i = 0; i < nu; i++) {
@@ -207,7 +209,7 @@ function buildPiece() {
       [[0, 1.06, -0.275], [0, 1.04, -0.275], [0, 0.98, -0.275], [0, 0.9, -0.27], [0, 0.82, -0.26], [0, 0.79, -0.255], [0, 0.78, -0.25]],
     ];
     b.part();
-    const is = b.ni, s = b.nv, nu = 53, nv = 17;
+    const is = b.ni, s = b.nv, nu = N(53), nv = N(17);
     for (let j = 0; j < nv; j++)
       for (let i = 0; i < nu; i++) {
         const t = i / (nu - 1), w = (j / (nv - 1)) * 4, k = min(Math.floor(w), 3), q = [];
@@ -226,6 +228,7 @@ function buildPiece() {
   }
   // 두건 속 어둠과 눈
   const ball = (c, r, mat, roll, nu, nv) => {
+    (nu = N(nu)), (nv = N(nv));
     b.part();
     const s = b.nv;
     for (let j = 0; j < nv; j++)
@@ -244,7 +247,7 @@ function buildPiece() {
   b.octa([0, 0.61, 0.282], [0.056, 0.086, 0.046], M.GEM, -0.38);
   for (let side = -1; side <= 1; side += 2) { // 흩날리는 띠
     b.part();
-    const is = b.ni, s = b.nv, nu = 3, nv = 16;
+    const is = b.ni, s = b.nv, nu = 3, nv = N(16);
     for (let j = 0; j < nv; j++)
       for (let i = 0; i < nu; i++) {
         const v = j / (nv - 1), x = i - 1, w = 0.034 * (1 - v * 0.85) * smooth(0, 0.12, v);
@@ -255,7 +258,7 @@ function buildPiece() {
   }
   { // 본체의 금관
     b.part();
-    const is = b.ni, s = b.nv, seg = 40;
+    const is = b.ni, s = b.nv, seg = N(41) - 1;
     for (let j = 0; j < 3; j++)
       for (let i = 0; i <= seg; i++) {
         const a = (2 * PI * i) / seg, sp = pow(abs(cos(a * 2.5)), 1.6), y = j === 0 ? 0 : j === 1 ? 0.035 : 0.05 + 0.085 * sp, r = 0.125 + (j === 2 ? 0.022 * sp : 0);
@@ -338,33 +341,6 @@ function buildSword(len = 1.25, w = 0.085) {
   b.box([0, 0, 0], [0.028, 0.028, 0.12], MAT.IRON);
   b.octa([0.2, 0, 0.13], [0.05, 0.04, 0.05], MAT.GOLD); b.octa([-0.2, 0, 0.13], [0.05, 0.04, 0.05], MAT.GOLD);
   b.octa([0, 0, 0.15], [0.055, 0.05, 0.07], MAT.GEM); b.octa([0, 0, -0.15], [0.045, 0.045, 0.05], MAT.GOLD);
-  return b;
-}
-/** 미니언: 두건을 쓴 작은 넋. 본체 말과 같은 비율이라 같은 천 셰이더가 움직인다 */
-function buildMinion() {
-  const b = new Builder(), M = MAT, { sin, cos, pow, PI, min } = Math, nu = 25;
-  { // 망토
-    b.part();
-    const is = b.ni, s = b.nv, nv = 9;
-    for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
-      const v = j / (nv - 1), a = (2 * PI * i) / (nu - 1), r = 0.15 + 0.24 * pow(v, 1.1) + v * 0.03 * sin(a * 6);
-      b.vtx([sin(a) * r, mix(0.72, 0.12, v), cos(a) * r * 0.92], a, v, M.CLOTH, (1 - v) * 0.6 + 0.02, mix(0.7, 1, v));
-    }
-    b.grid(s, nu, nv, true), b.smoothNormals(is, nu);
-  }
-  const ball = (c, r, mat, nu, nv, cut = 0) => {
-    b.part();
-    const s = b.nv;
-    for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
-      const a = (2 * PI * i) / (nu - 1), t = (PI * j) / (nv - 1), n = [sin(t) * sin(a), cos(t), sin(t) * cos(a)], peak = cut ? 0.12 * pow(Math.max(0, n[1]), 4) : 0;
-      b.vtx([c[0] + n[0] * r[0], c[1] + n[1] * r[1] + peak, c[2] + n[2] * r[2] - (cut && n[2] > 0.35 ? (n[2] - 0.35) * cut : 0) - peak * 0.9], a, j / (nv - 1), mat, cut ? min(1, Math.abs(n[2] - 0.35) * 0.35 + 0.012) : 9, 1, V.norm([n[0] / r[0], n[1] / r[1], n[2] / r[2]]));
-    }
-    b.grid(s, nu, nv, true);
-  };
-  ball([0, 0.86, -0.02], [0.265, 0.27, 0.25], M.CLOTH, 25, 13, 0.3);
-  ball([0, 0.84, 0.045], [0.195, 0.185, 0.14], M.VOID, 13, 9);
-  ball([0.075, 0.845, 0.165], [0.05, 0.022, 0.022], M.EYE, 9, 5), ball([-0.075, 0.845, 0.165], [0.05, 0.022, 0.022], M.EYE, 9, 5);
-  b.octa([0, 0.62, 0.2], [0.05, 0.075, 0.03], M.GOLD, -0.3);
   return b;
 }
 /** 표창: 네 날의 별, 가운데에 보석. 눕혀서 돌린다 */

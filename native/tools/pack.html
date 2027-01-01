@@ -36,8 +36,48 @@
       await post(`hero/${id}.v`, new Uint8Array(buf, 0, D.n * 20)), await post(`hero/${id}.i`, ids);
     }
 
-    // 그림. 게임이 WebGL 에 올렸을 때의 점을 그대로 읽어 낸다
     const gl = document.querySelector('#c').getContext('webgl2');
+    // 유닛의 텍스처. 그래픽 장치가 바로 읽는 꼴(BC7, 법선은 BC5)로 눌러 작은 것까지 담는다
+    {
+      const VS = '#version 300 es\nvoid main(){ vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2); gl_Position=vec4(p*2.-1.,0.,1.); }', HEAD = '#version 300 es\nprecision highp float; precision highp int; uniform sampler2D T,S; uniform int L; out highp uvec4 o; uint w[4];\nvoid put(int at,int n,uint v){ int k=at>>5, s=at&31; w[k]|=v<<uint(s); if(s+n>32) w[k+1]|=v>>uint(32-s); }\nvec4 at(int i){ ivec2 z=textureSize(T,L), q=min(ivec2(gl_FragCoord.xy)*4+ivec2(i&3,i>>2),z-1); return vec4(texelFetch(T,q,L).rgb,texelFetch(S,q,L).b)*255.; }\n';
+      const program = (fs) => { const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, HEAD + fs]]) { const h = gl.createShader(t); gl.shaderSource(h, s), gl.compileShader(h); if (!gl.getShaderParameter(h, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(h)); gl.attachShader(p, h); } gl.linkProgram(p); return p; };
+      // BC7 의 여섯째 꼴: 끝 색 둘(7비트와 덤 1비트)과 점마다 4비트
+      const bc7 = program(`uniform float A; void main(){ vec4 p[16], m=vec4(0.), a, b; for(int i=0;i<16;i++){ p[i]=at(i); if(A<.5) p[i].a=255.; m+=p[i]/16.; }
+        vec4 lo=p[0], hi=p[0], d=vec4(0.); for(int i=1;i<16;i++) lo=min(lo,p[i]), hi=max(hi,p[i]); d=hi-lo+.001; for(int k=0;k<8;k++){ vec4 q=vec4(0.); for(int i=0;i<16;i++) q+=(p[i]-m)*dot(p[i]-m,d); float l=length(q); if(l<1e-4) break; d=q/l; } d/=max(length(d),1e-6);
+        float t0=1e9,t1=-1e9; for(int i=0;i<16;i++){ float t=dot(p[i]-m,d); t0=min(t0,t), t1=max(t1,t); } a=m+d*t0, b=m+d*t1; ivec4 qa,qb; int pa=1,pb=1; int id[16];
+        for(int r=0;r<3;r++){ float ea=1e9, eb=1e9; for(int h=0;h<2;h++){ ivec4 u=clamp(ivec4(floor((a-float(h))*.5+.5)),0,127), v=clamp(ivec4(floor((b-float(h))*.5+.5)),0,127); vec4 x=vec4(u*2+h)-a, y=vec4(v*2+h)-b; if(dot(x,x)<ea) ea=dot(x,x), qa=u, pa=h; if(dot(y,y)<eb) eb=dot(y,y), qb=v, pb=h; }
+          vec4 e0=vec4(qa*2+pa), e1=vec4(qb*2+pb), g=e1-e0; float gg=max(dot(g,g),1e-6), xx=0.,xy=0.,yy=0.; vec4 sx=vec4(0.), sy=vec4(0.); for(int i=0;i<16;i++){ id[i]=clamp(int(floor(dot(p[i]-e0,g)/gg*15.+.5)),0,15); float t=float(id[i])/15.; xx+=(1.-t)*(1.-t), xy+=(1.-t)*t, yy+=t*t, sx+=p[i]*(1.-t), sy+=p[i]*t; }
+          float D=xx*yy-xy*xy; if(r<2){ if(D<1e-4) break; a=clamp((sx*yy-sy*xy)/D,0.,255.), b=clamp((sy*xx-sx*xy)/D,0.,255.); } }
+        if(id[0]>7){ ivec4 q=qa; qa=qb, qb=q; int h=pa; pa=pb, pb=h; for(int i=0;i<16;i++) id[i]=15-id[i]; }
+        w[0]=w[1]=w[2]=w[3]=0u; put(0,7,64u); for(int c=0;c<4;c++){ put(7+c*14,7,uint(qa[c])); put(14+c*14,7,uint(qb[c])); } put(63,1,uint(pa)); put(64,1,uint(pb)); put(65,3,uint(id[0])); for(int i=1;i<16;i++) put(64+i*4,4,uint(id[i])); o=uvec4(w[0],w[1],w[2],w[3]); }`);
+      const bc5 = program(`void main(){ w[0]=w[1]=w[2]=w[3]=0u; for(int c=0;c<2;c++){ float lo=255., hi=0., v[16]; for(int i=0;i<16;i++) v[i]=at(i)[c], lo=min(lo,v[i]), hi=max(hi,v[i]); lo=floor(lo+.5), hi=floor(hi+.5); put(c*64,8,uint(hi)); put(c*64+8,8,uint(lo));
+        for(int i=0;i<16;i++){ int k=hi>lo?clamp(int(floor((hi-v[i])/(hi-lo)*7.+.5)),0,7):0; put(c*64+16+i*3,3,uint(k==0?0:k==7?1:k+1)); } } o=uvec4(w[0],w[1],w[2],w[3]); }`);
+      const up = async (id, k) => { const i = Object.assign(new Image(), { src: `/assets/heroes/${id}-${k}.jpg` }); await i.decode(); const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t), gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE), gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, i), gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST_MIPMAP_NEAREST), gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST); return { t, n: i.naturalWidth }; };
+      for (const id of HERO_IDS) if (HERO_DATA[id].tex) {
+        const [C, N, M] = await Promise.all(['c', 'n', 'm'].map((k) => up(id, k)));
+        for (const [k, p, a, b, alpha] of [['c', bc7, C, N, 1], ['n', bc5, N, N, 0], ['m', bc7, M, M, 0]]) {
+          const list = [], n = a.n;
+          gl.useProgram(p), gl.uniform1i(gl.getUniformLocation(p, 'T'), 0), gl.uniform1i(gl.getUniformLocation(p, 'S'), 1), gl.uniform1f(gl.getUniformLocation(p, 'A'), alpha);
+          gl.activeTexture(gl.TEXTURE1), gl.bindTexture(gl.TEXTURE_2D, b.t), gl.activeTexture(gl.TEXTURE0), gl.bindTexture(gl.TEXTURE_2D, a.t);
+          for (let l = 0; n >> l; l++) {
+            const w = Math.ceil((n >> l) / 4), f = gl.createFramebuffer(), t = gl.createTexture(), px = new Uint32Array(w * w * 4);
+            gl.activeTexture(gl.TEXTURE2), gl.bindTexture(gl.TEXTURE_2D, t), gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32UI, w, w);
+            gl.bindFramebuffer(gl.FRAMEBUFFER, f), gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0), gl.viewport(0, 0, w, w), gl.uniform1i(gl.getUniformLocation(p, 'L'), l), gl.drawArrays(gl.TRIANGLES, 0, 3);
+            gl.readPixels(0, 0, w, w, gl.RGBA_INTEGER, gl.UNSIGNED_INT, px), gl.deleteFramebuffer(f), gl.deleteTexture(t), list.push(px);
+          }
+          const all = new Uint8Array(4 + list.reduce((s, x) => s + x.byteLength, 0));
+          all.set([n & 255, n >> 8]);
+          let o = 4;
+          for (const x of list) all.set(new Uint8Array(x.buffer), o), (o += x.byteLength);
+          await post(`hero/${id}.${k}`, all);
+        }
+        for (const x of [C, N, M]) gl.deleteTexture(x.t);
+        if (gl.getError()) throw new Error('텍스처 ' + id);
+      }
+      gl.activeTexture(gl.TEXTURE0);
+    }
+
+    // 그림. 게임이 WebGL 에 올렸을 때의 점을 그대로 읽어 낸다
     const texels = async (name, pic, w, h) => {
       const t = gl.createTexture(), f = gl.createFramebuffer(), px = new Uint8Array(w * h * 4);
       gl.bindTexture(gl.TEXTURE_2D, t), gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, pic);

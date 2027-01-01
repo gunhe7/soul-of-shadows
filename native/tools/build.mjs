@@ -21,6 +21,7 @@ TARGETS.sound = { name: 'sound', src: ['test/sound.cpp', 'src/sound.cpp', 'src/s
 TARGETS.care = { name: 'care', src: ['test/care.cpp', 'src/web.cpp', 'src/keys.cpp', 'src/data.cpp', ...TARGETS.ui.src.slice(1)], more: ['-municode'] }; // 새 버전 받기와 지우기
 TARGETS.rtc = { name: 'rtc', src: ['test/rtc.cpp', 'src/rtc.cpp', 'src/dtls.cpp', 'src/sctp.cpp', ...TARGETS.care.src.slice(1)] }; // 직접 잇는 줄
 TARGETS.witness = { name: 'witness', src: ['test/witness.cpp', 'src/witness.cpp', ...RULES.slice(1).filter((f) => f !== 'src/data.cpp'), ...TARGETS.care.src.slice(1)] }; // 대전 기록을 되짚어 보는 것
+TARGETS.models = { name: 'models', src: ['test/models.cpp', ...['data', 'motion', 'render', 'wheel', 'camera', 'window'].map((f) => `src/${f}.cpp`)] }; // 유닛을 가까이서 찍는 것
 TARGETS.play = { ...TARGETS.game, name: 'play', src: ['test/drive.cpp', 'test/blank.cpp', ...TARGETS.game.src] }; // trace 는 웹 게임의 규칙과 한 걸음씩 견주는 것
 
 const run = (a) => new Promise((ok) => { const p = spawn(ZIG, a, { cwd: HOME }); let s = ''; p.stdout.on('data', (b) => (s += b)), p.stderr.on('data', (b) => (s += b)), p.on('close', (code) => ok({ code, s })), p.on('error', (e) => ok({ code: 1, s: String(e) })); });

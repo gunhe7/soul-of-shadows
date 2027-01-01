@@ -59,7 +59,7 @@ const R = (() => {
       const key = Math.floor((at(k, 0) + at(k + 1, 0) + at(k + 2, 0)) / 3 / size) * 1000 + Math.floor((at(k, 2) + at(k + 1, 2) + at(k + 2, 2)) / 3 / size);
       let c = cells.get(key);
       if (!c) cells.set(key, (c = [0, 1, 2].map(() => ({ list: [], lo: [1e9, 1e9, 1e9], hi: [-1e9, -1e9, -1e9] }))));
-      const m = Math.round(at(k, 8)), g = c[m === 23 || m > 32 ? 2 : Math.max(at(k, 1), at(k + 1, 1), at(k + 2, 1)) > 0 ? 0 : 1];
+      const m = Math.round(at(k, 8)), g = c[m === 23 || m === 33 ? 2 : Math.max(at(k, 1), at(k + 1, 1), at(k + 2, 1)) > 0 ? 0 : 1];
       g.list.push(d.i[k], d.i[k + 1], d.i[k + 2]);
       for (let q = 0; q < 3; q++) for (let o = 0; o < 3; o++) { const x = at(k + q, o); if (x < g.lo[o]) g.lo[o] = x; if (x > g.hi[o]) g.hi[o] = x; }
     }
@@ -191,9 +191,11 @@ const R = (() => {
     compile('piece', GLSL.PIECE_VS, GLSL.PIECE_FS);
     compile('land', GLSL.PIECE_VS, GLSL.LAND_FS);
     compile('landD', GLSL.PIECE_VS, GLSL.LAND_DEPTH_FS);
+  compile('woodD', GLSL.PIECE_VS, GLSL.WOOD_DEPTH_FS);
     compile('depth', GLSL.PIECE_VS, GLSL.DEPTH_FS);
     compile('pieceE', GLSL.PIECE_VS, GLSL.PIECE_EDGE_FS);
     compile('hero', GLSL.HERO_VS, GLSL.HERO_FS);
+    compile('heroT', GLSL.HERO_VS, GLSL.HERO_TEX_FS);
     compile('heroD', GLSL.HERO_VS, GLSL.HERO_DEPTH_FS);
     compile('heroE', GLSL.HERO_VS, GLSL.HERO_EDGE_FS);
     compile('fx', GLSL.FX_VS, GLSL.FX_FS);
@@ -469,7 +471,7 @@ const R = (() => {
 
   /** opt: { time, glow 빛의 세기(1 이 온전함), night, spots[[x, z, r]] 암전 때 빛이 남는 곳, open[12], altar, altarCol, gray, hurt, shift, tint } */
   const SMALL = ['minion', 'sword', 'dagger', 'staff'];
-  let MOVERS = null, NECKS_IN = [];
+  let MOVERS = null, NECKS_IN = [], WOODS_IN = []; // WOODS_IN: 숲. 땅과 함께 그린다
   const lap = { t: 0, cast: 0, echo: 0, VP: null }; // 그림자와 비친 모습을 마지막으로 새로 그린 때
   function frame(opt) {
     if (gl.isContextLost()) return;
@@ -492,8 +494,9 @@ const R = (() => {
       bind(5, boneTex), gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, BONE.N * 3, boneK, gl.RGBA, gl.FLOAT, boneBuf);
       for (const m of heroes) if (m.k) gl.bindBuffer(gl.ARRAY_BUFFER, m.inst), gl.bufferSubData(gl.ARRAY_BUFFER, 0, m.data.subarray(0, m.k * 16));
     }
-    const small = SMALL, movers = (MOVERS ??= Object.keys(mesh).filter((k) => !['glass', 'env', ...SMALL].includes(k) && !(mesh[k].solid && NECKS_IN.push(k)))); // small 은 테두리를 두르려고 땅 다음에 그린다
+    const small = SMALL, movers = (MOVERS ??= Object.keys(mesh).filter((k) => !['glass', 'env', ...SMALL].includes(k) && !(mesh[k].solid && NECKS_IN.push(k)) && !(k.startsWith('wood') && WOODS_IN.push(k)))); // small 은 테두리를 두르려고 땅 다음에 그린다
     // 땅의 그림자는 1초에 서른 번만 새로 그린다. 화면이 크게 움직였으면 바로
+    const drawWoods = (VP, hard) => { const q = prog.woodD; gl.useProgram(q), gl.uniform1f(q.u.uTime, time), gl.uniform1f(q.u.uMirror, 0), gl.uniform1f(q.u.uHard, hard ? 1 : gfx.aa), gl.uniformMatrix4fv(q.u.uVP, false, VP), hard || gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE), drawMeshes(WOODS_IN), gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); };
     const now = performance.now(), fresh = !still.VP || now - still.t > 32 || Math.hypot(cam.at[0] - still.x, cam.at[2] - still.z) > 0.6;
     if (fresh) {
       const px = 50 / (gfx.shadow || 2048), at = [Math.round(cam.at[0] / px) * px, 0, Math.round((cam.at[2] - 1.5) / px) * px];
@@ -518,7 +521,7 @@ const R = (() => {
       gl.viewport(0, 0, n, n);
       gl.enable(gl.POLYGON_OFFSET_FILL);
       gl.polygonOffset(1.6, 3);
-      if (fresh) gl.bindFramebuffer(gl.FRAMEBUFFER, F.still), gl.clear(gl.DEPTH_BUFFER_BIT), gl.uniformMatrix4fv(ld.u.uVP, false, LVP), drawLand(LVP, [0, 1]), drawMeshes(NECKS_IN);
+      if (fresh) gl.bindFramebuffer(gl.FRAMEBUFFER, F.still), gl.clear(gl.DEPTH_BUFFER_BIT), gl.uniformMatrix4fv(ld.u.uVP, false, LVP), drawLand(LVP, [0, 1]), drawMeshes(NECKS_IN), drawWoods(LVP, true);
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, F.still), gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, F.shadow);
       gl.blitFramebuffer(0, 0, n, n, 0, 0, n, n, gl.DEPTH_BUFFER_BIT, gl.NEAREST);
       gl.bindFramebuffer(gl.FRAMEBUFFER, F.shadow);
@@ -558,7 +561,7 @@ const R = (() => {
     gl.useProgram(ld);
     gl.uniformMatrix4fv(ld.u.uVP, false, cam.VP);
     gl.colorMask(false, false, false, false);
-    drawNecks(false), drawLand(cam.VP, [0, 1]);
+    drawNecks(false), drawLand(cam.VP, [0, 1]), drawWoods(cam.VP, !gfx.aa);
     gl.colorMask(true, true, true, true);
     const fl = prog.floor;
     gl.useProgram(fl);
@@ -575,7 +578,7 @@ const R = (() => {
     const la = prog.land;
     gl.useProgram(la), common(la, time, LVP), gl.uniformMatrix4fv(la.u.uVP, false, cam.VP);
     gl.depthFunc(gl.LEQUAL), gl.depthMask(false);
-    drawNecks(false), drawLand(cam.VP, [0, 1]);
+    drawNecks(false), drawLand(cam.VP, [0, 1]), gl.depthFunc(gl.EQUAL), drawMeshes(WOODS_IN); // 잎 사이의 빈 곳은 칠하지 않는다
     gl.depthFunc(gl.LESS), gl.depthMask(true);
     gl.useProgram(pc), drawLand(cam.VP, [2]);
     const bk = prog.back;
@@ -713,5 +716,5 @@ const R = (() => {
       resize();
     }
   }
-  return { init, resize, quality, gfx, inst, hero, quad, light, look, ground, screen, frame, pace, cam, state, get gl() { return gl; } };
+  return { init, resize, quality, gfx, inst, hero, quad, light, near, look, ground, screen, frame, pace, cam, state, get gl() { return gl; } };
 })();

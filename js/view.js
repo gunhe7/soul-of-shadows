@@ -856,7 +856,7 @@ const View = (() => {
       (m.flash = Math.max(0, m.flash - d * 6)), (m.lun = Math.max(0, m.lun - d * 3)), (m.rec = Math.max(0, m.rec - d * 5));
       m.lag = hp < m.lag ? damp(m.lag, hp, 4, dt) : hp;
       const s = mobSize(type) * smooth(0, 0.4, m.born + 0.1), c = m.rich ? RICH : TEAM_COL[p], sp = Math.hypot(m.vx, m.vz), hit = Math.sin(clamp(1 - m.lun) * Math.PI) * (m.lun > 0 ? 1 : 0);
-      const bob = 0.1 + 0.05 * Math.sin(time * 2.6 + m.seed * 40) + 0.05 * Math.abs(Math.sin(time * 7 + m.seed * 9)) * clamp(sp / 2), step = hit * 0.28, X = m.x + Math.sin(m.yaw) * step, Z = m.z + Math.cos(m.yaw) * step;
+      const go = clamp(sp / 2), pace = time * 7 + m.seed * 9, bob = -0.1 * s + 0.07 * Math.abs(Math.sin(pace)) * go, step = hit * 0.28, X = m.x + Math.sin(m.yaw) * step, Z = m.z + Math.cos(m.yaw) * step;
       const lean = clamp(sp * 0.05, 0, 0.2) + hit * 0.45 - m.rec * 0.35;
       if (type === 3) { // 그림자 분신
         const S = K * KINDS[kind].size, o = m.mo;
@@ -869,13 +869,12 @@ const View = (() => {
         continue;
       }
       R.inst('minion', { x: X, y: bob, z: Z, yaw: m.yaw, s, c, seed: m.seed + (p !== me ? 8 : 0), // 8 을 더하면 붉은 테두리가 둘린다
-        pitch: lean, roll: 0.05 * Math.sin(time * 3 + m.seed * 20), flash: m.flash * 0.55, real: m.rich ? 2 : 0, drag: clamp(sp * 0.2, 0, 1), hot: type === 2 ? 0.5 : 0 });
+        pitch: lean, roll: 0.07 * Math.sin(pace) * go, flash: m.flash * 0.55, real: m.rich ? 2 : 0, crown: m.rich ? 1 : 0, drag: clamp(sp * 0.2, 0, 1), kind: 0.25 });
       const sd = m.seed + (p !== me ? 8 : 0), wx = X + Math.sin(m.yaw + 0.95) * 0.44 * s, wz = Z + Math.cos(m.yaw + 0.95) * 0.44 * s;
       if (type === 1) R.inst('staff', { x: wx, y: bob + 0.62 * s, z: wz, yaw: m.yaw, pitch: mix(-1.25, -0.45, hit), s: 0.62, c, seed: sd, kind: 4, real: m.rich ? 2 : 0 }); // 빛나지 않는 지팡이
       else R.inst(type === 2 ? 'sword' : 'dagger', { x: wx + Math.sin(m.yaw) * hit * 0.4, y: bob + 0.62 * s, z: wz + Math.cos(m.yaw) * hit * 0.4, yaw: m.yaw + 0.2 - hit * 0.5, pitch: mix(-0.7, 0.2, hit), s: type === 2 ? 0.92 : 0.8, c, seed: sd, kind: 4, hot: hit * 0.4, real: m.rich ? 2 : 0 });
       R.quad(0, FXT.BLOB, X, 0.03, Z, 0, 0.72 * s, 0.72 * s, [0, 0, 0], 0.5);
       if (m.rich) R.quad(1, FXT.GLOW, X, 0.6 * s, Z, 0, 1.5 * s, 1.5 * s, [1.5, 0.95, 0.25], (p === me ? 0.32 : 0.12) + 0.06 * Math.sin(time * 5 + m.seed * 30)); // 상대 것은 붉은 테두리가 묻히지 않게 덜 빛난다
-      R.quad(0, FXT.FOG, X, 0.09, Z, m.seed * 9 + time * 0.4, 0.7 * s, 0.7 * s, [mix(0.4, c[0], 0.25), mix(0.32, c[1], 0.2), mix(0.62, c[2], 0.2)], 0.5, 0, m.seed * 5);
       if (m.rich && Math.random() < d * 9) put({ t: FXT.GLOW, x: X + rand(-0.4, 0.4), y: rand(0.2, 1.1), z: Z + rand(-0.3, 0.3), c: [1.6, 1.1, 0.35], s0: rand(0.05, 0.1), life: 0.7, vy: 0.9 });
       if (fl & 2) R.inst('crystal', { x: X, y: -0.2, z: Z, s: 0.95 * s, yaw: m.seed * 6, c: [0.35, 0.85, 1.4], seed: m.seed, kind: 3, hot: 1 });
       else if (fl & 16) R.quad(0, FXT.RUNE, X, 0.06, Z, 0, 0.75 * s, 0.75 * s, [0.5, 0.45, 1.5], 0.8, time);
@@ -888,7 +887,7 @@ const View = (() => {
     for (let i = bodies.length - 1; i >= 0; i--) {
       const b = bodies[i];
       if ((b.t += d) > 1.3) { bodies.splice(i, 1); continue; }
-      R.inst('minion', { x: b.x, y: 0.1, z: b.z, yaw: b.yaw, pitch: -b.t * 0.7, s: b.s, c: b.c, seed: b.seed, dz: b.t * 1.1 + 0.05, flash: Math.max(0, 0.8 - b.t * 3), hot: 1, real: b.rich ? 2 : 0 });
+      R.inst('minion', { x: b.x, y: -0.1 * b.s, z: b.z, kind: 0.25, crown: b.rich ? 1 : 0, yaw: b.yaw, pitch: -b.t * 0.7, s: b.s, c: b.c, seed: b.seed, dz: b.t * 1.1 + 0.05, flash: Math.max(0, 0.8 - b.t * 3), hot: 1, real: b.rich ? 2 : 0 });
     }
   }
 
@@ -1259,7 +1258,7 @@ const View = (() => {
   function scenery(v, d) {
     const violet = [mix(0.55, 0.3, nightK), mix(0.2, 0.1, nightK), 1.4], dim = 1 - 0.45 * nightK;
     for (const [i, f] of FLAMES.entries()) {
-      const s = f.s, k = 0.9 + 0.12 * Math.sin(time * 11 + i * 4) + 0.08 * Math.sin(time * 17 + i), c = f.p < 0 ? violet : f.p !== me ? [1.5, 0.35, 0.16] : [0.25, 0.5, 1.6];
+      const s = f.s, k = 0.9 + 0.12 * Math.sin(time * 11 + i * 4) + 0.08 * Math.sin(time * 17 + i), c = f.p < -1 ? AMBER : f.p < 0 ? violet : f.p !== me ? [1.5, 0.35, 0.16] : [0.25, 0.5, 1.6];
       R.light(f.x * 0.97, f.y + 0.8, f.z * 0.97, c, f.k * k * dim, f.r);
       if (!near(f.x, f.z, 1.2)) continue;
       R.quad(1, FXT.FLAME, f.x, f.y + s * 0.75, f.z, 0, s * 0.6, s, c, 1, 0, i * 0.37);
@@ -1290,11 +1289,8 @@ const View = (() => {
       const o = (idols[h.k] ??= (() => { const m = Motion.make(h.k); for (let n = 0; n < 40; n++) Motion.step(m, { dt: 1 / 60, time: n / 60, yaw: 0, x: 0, y: 0, z: 0, vx: 0, vz: 0, s: 1.7, show: 1 }); return m; })());
       R.hero(h.k, { x: h.x, y: h.y, z: h.z, s: 1.7, c: TEAM_COL[h.p], seed: 0.2 + h.k * 0.13, hot: -1 }, o.out);
     }
-    // 대륙 사이를 떠도는 등불
-    for (const [i, [x, y, z, s]] of FLOATS.entries()) if (near(x, z, 1.25)) {
-      const X = x + 0.7 * Math.sin(time * 0.11 + i * 2), Y = y + 0.4 * Math.sin(time * 0.4 + i * 1.7), Z = z + 0.5 * Math.cos(time * 0.13 + i);
-      R.inst('lamp', { x: X, y: Y, z: Z, s, yaw: time * 0.2 + i, roll: 0.08 * Math.sin(time * 0.7 + i), kind: 5, seed: 0.5 }), R.quad(1, FXT.GLOW, X, Y, Z, 0, 1.1 * s, 1.1 * s, AMBER, 0.3 * dim);
-    }
+    // 둘레의 숲
+    for (const [k, x, y, z, s, yaw, c, seed] of WOODS) if (R.near(x, y + WOOD_BALL[k][0] * s, z, WOOD_BALL[k][1] * s)) R.inst(WOOD_KIT[k], { x, y, z, s, yaw, c, seed, kind: 2 });
     // 달풀: 내 유닛이 들어가면 옆으로 눕고 비쳐 보인다
     const own = v.u.filter((q) => q.p === me && q.alive && !q.hid).map((q) => units[q.id]);
     for (const r of REEDS) {

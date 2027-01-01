@@ -74,7 +74,7 @@ Object.assign(R, {
   inst: (n, o) => rec(1, n, o.x, o.y, o.z, o.s || 1, o.c || WHITE, o.seed, o.yaw, o.pitch, o.roll, o.sq || 1, o.flash, o.dz, o.real, o.ghost, o.crown, o.hot, o.kind, o.drag),
   hero: (k, o, b) => (rec(2, k, o.x, o.y, o.z, o.s || 1, o.c || WHITE, o.seed, o.flash, o.dz, o.real, o.ghost, o.hot, o.sq || 1), rec(20, [...b])),
   quad: (m, t, x, y, z, rot, sx, sy, c, a, q0, q1, q2, q3, ex, ey, ez) => rec(3, m, t, x, y, z, rot, sx, sy, c, a, q0, q1, q2, q3, ex, ey, ez),
-  light: (...a) => rec(4, ...a),
+  light: (...a) => rec(4, ...a), near: (x, y, z, r) => Math.hypot(x - View.cam().x, z - View.cam().z) < 24 + r,
   frame: (m) => {
     rec(5, m.time, m.glow ?? 1, m.night, m.altar, m.gray, m.hurt, m.shift, m.lid ?? 1, m.altarCol, m.tint, m.flame);
     for (const s of m.spots || []) rec(6, s);

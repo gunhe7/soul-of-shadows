@@ -292,17 +292,25 @@ void main(){
     else { H=.80*pow(f,.75); float y=.97-aUv.y*H; p=vec3(aPos.x*glassR(y)*e,-y+.13*min(1.,f*4.)*(1.-e),aPos.z*glassR(y)*e); } if(f<.004) p=vec3(0.); }
   if(iD.z<.5&&body){ // 말: 숨쉬기, 옷자락, 기울기
     if(m==8.){ if(iD.x<.01) p=vec3(0.); else { float a=uTime*.8+iA.w*6.; p.y-=1.36; p=ry(p*iD.x,a); n=ry(n,a); p.y+=1.36+.03*sin(t*1.7); } }
-    if(m==0.||m==1.||m==12.){ float w=clamp((.66-p.y)*1.7,0.,1.); w*=w; float an=atan(p.x,p.z); p.xz*=1.+w*(.07*sin(an*3.+t*2.1)+.05*sin(an*5.-t*2.9)); p.y-=w*.07*(.5+.5*sin(an*4.+t*2.4)); p.x+=w*.030*sin(t*1.5+p.y*7.+p.z*3.); p.z+=w*.026*cos(t*1.25+p.x*6.)-w*iD.w*.24*(1.+.25*sin(t*9.+p.x*9.)); }
+    if((m==0.||m==1.||m==12.)&&iD.z>.1){ float w=clamp((.66-p.y)*1.7,0.,1.); w*=w; p.x+=w*.014*sin(t*1.5+p.y*7.+p.z*3.); p.z+=w*.012*cos(t*1.25+p.x*6.)-w*iD.w*.12*(1.+.2*sin(t*9.+p.x*9.)); } // 미니언: 섀도우즈의 말처럼 잔잔히 흔들린다
+    else if(m==0.||m==1.||m==12.){ float w=clamp((.66-p.y)*1.7,0.,1.); w*=w; float an=atan(p.x,p.z); p.xz*=1.+w*(.07*sin(an*3.+t*2.1)+.05*sin(an*5.-t*2.9)); p.y-=w*.07*(.5+.5*sin(an*4.+t*2.4)); p.x+=w*.030*sin(t*1.5+p.y*7.+p.z*3.); p.z+=w*.026*cos(t*1.25+p.x*6.)-w*iD.w*.24*(1.+.25*sin(t*9.+p.x*9.)); }
     if(m==6.){ float w=aUv.x; p.y+=w*.035*sin(t*2.1-w*5.); p.z+=w*.05*sin(t*1.7-w*4.)-w*iD.w*.34; p.x+=w*.02*cos(t*1.9-w*4.); }
     if(m==5.){ float b=fract(t*.21); float k=1.-.92*(smoothstep(.0,.012,b)-smoothstep(.02,.034,b)); p.y=mix(.845,p.y,k); }
     if(!base){ float br=1.+.010*sin(t*1.6); p.y=(p.y-.1)*br*iB.w+.1; p.xz*=2.-iB.w-(br-1.); p.y-=.1; p=rx(p,iB.y); p=rz(p,iB.z); n=rx(n,iB.y); n=rz(n,iB.z); p.y+=.1; }
   } else { if(m==27.){ float w=aUv.y*aUv.y; vec2 q=iP.xz+p.xz; p.x+=w*(.10*sin(uTime*1.3+q.x*.7+q.y*.4)+.04*sin(uTime*3.1+q.y*2.+aPos.x*9.)); p.z+=w*(.08*cos(uTime*1.1+q.y*.6-q.x*.3)+.03*sin(uTime*2.7+q.x*2.)); }
+    if(m==34.){ float w=clamp(p.y-.3,0.,3.5)*.016; p.x+=w*sin(uTime*.8+iP.x*.6+p.y*.9); p.z+=w*cos(uTime*.67+iP.z*.5+p.x); } // 나뭇잎은 바람에 천천히 일렁인다
     if(m==11.){ float a=uTime*.6+iA.w*9.; p=ry(p,a); n=ry(n,a); } p*=vec3(1.,iB.w,1.); p=rz(p,iB.z); n=rz(n,iB.z); p=rx(p,iB.y); n=rx(n,iB.y); }
   vL=p; p=ry(p*iP.w,iB.x); n=ry(n,iB.x); p+=iP.xyz;
   vP=p; vN=n; vMat=aMat; vUv=aUv; vA=iA; vI=iC; vD=iD; if(uMirror>.5) p.y=-p.y; gl_Position=uVP*vec4(p,1.); if(uOff!=vec2(0.)){ if(iA.w<7.) gl_Position=vec4(2.,2.,2.,1.); else gl_Position.xy+=uOff; }
 }
 `;
-GLSL.PIECE_FS = GLSL.NOISE + GLSL.LIGHT + GLSL.BUMP + `
+/** 잎 달린 가지의 모양. 양수면 잎 안쪽이다. uv.x 는 빛깔 + 가로 자리, uv.y 는 세로 자리에 갈래를 더한 것: 0 넓은 잎, 2 바늘잎, 4 고사리, 6 풀잎, 음수는 속. q 줄기에서 잎끝까지, r 잎맥에서 가장자리까지, id 잎의 번호 */
+GLSL.LEAFY = `
+float leafy(vec2 uv,out float q,out float r,out float id){ q=0.; r=1.; id=0.; if(uv.y<-.25) return 1.; float k=floor((uv.y+.5)*.5), t=uv.y-2.*k, u=(fract(uv.x)-.5)/.45, a=abs(u); if(k>2.5){ q=.5; return 1.; }
+  float rows=k<.5?3.:k<1.5?5.:7., lean=k<.5?1.15:k<1.5?1.7:1.1, W=pow(max(sin(3.1416*clamp(k<.5?.16+.80*t:.20+.78*t,0.,1.)),0.),k<.5?.5:.7), y=t*rows-a*lean+step(0.,u)*.5; id=floor(y)*2.+step(0.,u); r=abs(fract(y)-.5)*2.; q=a/max(W,.02);
+  float w=q<1.?pow(1.-q,.6)*(.50+1.25*q):0.; return max(w*(k<.5?1.05:1.15)-r,(k<.5?.07:.10)*(1.15-t)-a); }
+`;
+GLSL.PIECE_FS = GLSL.NOISE + GLSL.LIGHT + GLSL.BUMP + GLSL.LEAFY + `
 in vec3 vP,vN,vMat,vL; in vec2 vUv; flat in vec4 vA,vI,vD; out vec4 o; uniform float uMirror,uGlow;
 /** 바닥돌과 같은 대리석: 깊은 보랏빛 결, 흰 실금, 드문 금맥. 입체의 어느 면에서도 이어진다 */
 void marble(inout Surf s, vec3 P, float k){
@@ -320,10 +328,11 @@ void main(){
   bool front=gl_FrontFacing!=(uMirror>.5);
   float dn=1.; if(dz>0.){ dn=grain3(vL*vec3(9.,7.,9.)+vA.w*31.)*.75+vL.y*.22; if(dn<dz*1.1) discard; }
   vec3 team=vA.rgb, teamHi=mix(team,vec3(1.),.30), cloth=team*.115+vec3(.008,.007,.012), GOLD=vec3(1.,.70,.33);
+  bool pawn=vD.z>.1&&vD.z<.4; if(pawn&&real<.5){ bool red=team.r>team.b; team=red?vec3(1.,.055,.045):vec3(.10,.24,1.); teamHi=red?vec3(1.,.34,.22):vec3(.36,.62,1.); cloth=red?vec3(.125,.014,.026):vec3(.036,.034,.120); } // 미니언은 섀도우즈의 말과 같은 색
   Surf s; s.emis=vec3(0.); s.wrap=0.; s.metal=0.; s.ao=vMat.z; s.alb=cloth; s.rough=.7; s.spec=1.; vec3 extra=vec3(0.);
   vec3 SP=vD.z>1.5&&vD.z<2.5?vL+vA.w*vec3(37.,0.,37.):vP; // 움직이는 땅에서는 무늬가 땅에 붙어 다닌다
   bool stone=vD.z>.5&&vD.z<1.5, fabric=!stone&&(m==0.||m==1.||m==6.||m==12.);
-  float hem=0.; if(fabric){ s.spec=.35; if(!front) N=-N; if(m!=6.){ hem=smoothstep(.40,.10,vL.y); if(grain3(vec3(vL.x*9.,vL.y*6.+uTime*1.1,vL.z*9.)+vA.w*20.)<hem*.78) discard; } }
+  float hem=0.; if(fabric){ s.spec=.35; if(!front) N=-N; if(m!=6.&&!pawn){ hem=smoothstep(.40,.10,vL.y); if(grain3(vec3(vL.x*9.,vL.y*6.+uTime*1.1,vL.z*9.)+vA.w*20.)<hem*.78) discard; } }
   if(stone&&m!=20.&&m!=3.&&m!=5.){ // 석상
     if(m==8.) discard; if(dot(N,V)<0.) N=-N; float n=fbm3(vL.xy*5.+vL.z*4.), c=smoothstep(.05,.0,abs(fbm3(vL.xy*3.+vL.zx*2.)-.5)); s.alb=mix(vec3(.030,.024,.050),vec3(.125,.105,.170),n)*(1.-.5*c); s.rough=.55; if(m==2.){ s.alb=GOLD*.7; s.metal=1.; s.rough=.34; } N=bump(N,vP,n*.02,1.); if(m==4.) s.alb*=.1; }
   else if(m==0.){
@@ -360,7 +369,7 @@ void main(){
     float n=grain3(vL*2.6), w=grain3(vL*vec3(1.6,2.6,1.6)+n*1.6), v=1.-smoothstep(.0,.055,abs(w-.5)), v2=1.-smoothstep(.0,.05,abs(grain3(vL*4.4+7.)-.5)); s.alb=mix(vec3(.022,.017,.034),vec3(.095,.070,.145),n); s.rough=.5; N=bump(N,vP,n*.14,1.);
     extra=mix(vec3(.34,.13,1.25),vec3(1.7,.40,.10),clamp(vD.y,0.,1.))*(v*1.25+v2*.35+.05)*smoothstep(-3.4,-.3,vL.y)*(.85+.25*sin(uTime*2.+vL.x*2.)+1.6*vD.y); }
   else if(m==33.){ // 빛의 폭포
-    float u=vUv.x, v=vUv.y, n=fbm3(vec2(vUv.x*3.2+vP.x*.3,vUv.y*.55-uTime*1.5)), th=mix(.18,.62,smoothstep(1.5,12.,v))+.34*pow(abs(u),3.); if(n<th&&v>.02) discard; if(dot(N,V)<0.) N=-N; float k=smoothstep(th,th+.35,n); s.alb=vec3(.02,.03,.08); s.rough=.12; extra=mix(vec3(.12,.17,.85),vec3(.75,.85,1.9),k*k)*(.38+.75*k)*mix(1.,.30,smoothstep(3.,12.,v)); }
+    float u=vUv.x, v=vUv.y, n=fbm3(vec2(vUv.x*3.2+vP.x*.3,vUv.y*.55-uTime*1.5)), th=mix(.18,.62,smoothstep(1.5,12.,v))+.34*pow(abs(u),3.); if(n<th&&v>.02) discard; if(dot(N,V)<0.) N=-N; float k=smoothstep(th,th+.35,n); s.alb=vec3(.02,.03,.08); s.rough=.12; extra=mix(vec3(.10,.17,.72),vec3(.42,.56,1.30),k*k)*(.30+.48*k)*mix(1.,.45,smoothstep(2.,9.,v)); }
   else if(m==11.){ float f=pow(1.-max(dot(N,V),0.),2.); s.alb=team*.3; s.rough=.05; extra=team*(1.+1.8*f)+teamHi*pow(.5+.5*sin(uTime*1.2+vA.w*20.),10.); }
   else if(m==18.){ float t=clamp(vUv.y+.06,0.,1.), n=fbm3(vL.xy*13.+vL.z*17.+vA.w*9.), ed=smoothstep(.80,.99,abs(cos(vUv.x*12.5663))); s.alb=mix(vec3(.10,.09,.12),vec3(.52,.48,.56),n*.75); s.alb=mix(s.alb,vec3(.95,.86,.90),ed*.8*t); s.metal=1.; s.rough=.24+.30*n-.14*ed;
     float p=.75+.25*sin(uTime*2.4+vA.w*20.); extra=team*(smoothstep(.62,1.,t)*1.1*p+smoothstep(.20,.0,t)*.7)+vec3(.05,.035,.06)*ed; }
@@ -391,8 +400,22 @@ void main(){
     if(dot(N,V)<0.) N=-N; float n=grain3(vP*5.), k=grain3(vP*1.1+7.), p=grain3(vP*13.); vec3 a=mix(vec3(.30,.075,.30),vec3(.13,.10,.46),smoothstep(.35,.65,k)), c=mix(vec3(.95,.52,.84),vec3(.56,.52,1.),smoothstep(.35,.65,k)); s.alb=mix(a*.55,c*.72,smoothstep(.30,.80,n*.6+p*.35+.22*N.y)); s.rough=.7; s.wrap=.55; s.spec=.3; s.ao*=.72+.28*smoothstep(-.5,.5,N.y); extra=c*(.035+.30*smoothstep(.78,.92,p)); }
   else if(m==28.){ // 월장석: 어두운 대리석과 갈리는 옅은 돌
     if(dot(N,V)<0.) N=-N; vec2 q=vP.xz+vP.y*vec2(.9,-.6); float n=fbm3(q*1.7+2.), v=1.-smoothstep(.0,.03,abs(fbm3(q*1.1+n*1.6)-.5)), c=fbm3(q*7.); s.alb=mix(vec3(.115,.098,.170),vec3(.330,.295,.440),n*.75+.25*c); s.alb=mix(s.alb,vec3(.055,.040,.095),v*.55); s.rough=.34+.28*c; N=bump(N,vP,c*.010,1.); }
+  else if(m==34.){ // 나뭇잎. 한 장의 카드에 잎이 줄지어 돋은 가지 (leafy)
+    float q,r,id,d=leafy(vUv,q,r,id), t=vUv.y<-.25?0.:fract(vUv.y*.5)*2., n=grain3(vP*.9+3.), k=floor(vUv.x)/7., h=hash12(vec2(id,floor(vUv.x)+7.)); if(vUv.y>-.25) t=vUv.y-2.*floor((vUv.y+.5)*.5);
+    bool in0=vUv.y<-.25; float vein=1.-smoothstep(.0,.12,r), rim=smoothstep(.02,.34,d), lit=in0?.13:mix(.30,1.,rim)*(.50+.34*t+.42*q)*(.72+.56*h)*(1.-.22*vein); s.alb=team*lit*(.62+.55*n)*mix(vec3(.84,.95,1.14),vec3(1.16,1.08,.84),k); s.rough=.60; s.wrap=.42; s.spec=in0?0.:.34; extra=s.alb*.10; }
+  else if(m==35.){ float n=fbm3(vec2(vUv.x*9.+vP.x*2.,vP.y*2.2+vP.z)), r=vnoise(vec2(vUv.x*26.,vP.y*3.+vP.x)); if(dot(N,V)<0.) N=-N; s.alb=mix(vec3(.022,.015,.024),vec3(.135,.092,.090),n*.7+r*.4)*(.55+.6*r); s.alb=mix(s.alb,vec3(.030,.075,.066),smoothstep(.35,.9,N.y+n*.4)*.7); s.rough=.85; s.spec=.3; N=bump(N,vP,r*.03,1.); } // 나무껍질
+  else if(m==36.){ // 지붕의 널
+    if(dot(N,V)<0.) N=-N; float n=fbm3(vP.xz*3.+vP.y*2.), k=vUv.x; s.alb=team*(.45+.75*k)*(.55+.9*n)*(.55+.45*vUv.y); s.alb=mix(s.alb,vec3(.028,.078,.066),smoothstep(.52,.72,fbm3(vP.xz*1.1+vP.y))*.65); s.rough=.62; s.spec=.5; N=bump(N,vP,n*.02,1.); }
+  else if(m==37.){ if(dot(N,V)<0.) N=-N; float n=fbm3(vec2(vP.x+vP.z,vP.y)*3.1), c=vnoise(vec2(vP.x+vP.z,vP.y)*11.); s.alb=vec3(.300,.245,.265)*(.55+.55*n+.16*c); s.rough=.85; s.spec=.3; } // 회벽
+  else if(m==38.){ // 못의 물
+    vec2 q=vP.xz+vec2(fbm3(vP.xz*1.1+uTime*.10),fbm3(vP.xz*1.1+7.-uTime*.12))*1.4; float n=fbm3(q*1.5+uTime*.06), k=fbm3(q*2.6-uTime*.08); s.alb=vec3(.010,.022,.055); s.rough=.07; N=normalize(vec3((n-.5)*.22+(k-.5)*.14,1.,(k-.5)*.22)); extra=vec3(.030,.095,.30)*(.30+1.1*pow(1.-abs(n-.5)*2.,9.)+.5*k*k); }
+  else if(m==39.){ if(dot(N,V)<0.) N=-N; float n=grain3(vP*9.), sp=smoothstep(.66,.74,vnoise(vL.xz*13.+vA.w*9.)); s.alb=mix(team*(.35+.5*n),vec3(.55,.50,.48),sp*.7); s.rough=.45; s.wrap=.5; extra=team*(.06+.16*n)*(1.-sp); } // 버섯의 갓과 작은 꽃
+  else if(m==40.){ // 바위산: 켜켜이 쌓인 청보랏빛 바위, 턱에는 이끼
+    if(dot(N,V)<0.) N=-N; vec3 p=vP; float a=fbm3(p.xz*.55+p.y*vec2(.5,-.35)+3.), c=fbm3(p.xz*2.4+p.y*vec2(1.7,-1.4)), st=smoothstep(.25,.75,vnoise(vec2(p.y*2.2+a*2.2,a*2.))), cr=1.-smoothstep(.0,.022,abs(fbm3(p.xz*.9+p.y*vec2(.8,.6)+9.)-.5)), up=smoothstep(-.1,.9,N.y);
+    s.alb=mix(vec3(.085,.078,.145),vec3(.330,.300,.440),clamp(a*.5+st*.3+c*.3-.10,0.,1.))*(.62+.55*up)*(1.-.45*cr); float ms=smoothstep(.62,.88,N.y+a*.3-.06)*smoothstep(.34,.58,c*.7+.45*a); s.alb=mix(s.alb,mix(vec3(.022,.062,.060),vec3(.062,.145,.110),c),ms*.9); s.rough=mix(.74,.9,ms); s.spec=.5; s.wrap=.22; N=bump(N,vP,c*.07+st*.04-cr*.03,1.); extra=s.alb*.10; }
   else if(m==25.){ extra=team*(.25+.9*pow(vnoise(vP.xz*7.+uTime*1.4),2.)); s.alb=vec3(.02); }
   float sh=uMirror>.5?.8:shadowAt(vP,N); if(fabric) sh=mix(sh,1.,.12);
+  if((m==31.||m==10.)&&vMat.y>9.) extra+=min(s.alb,vec3(.060,.075,.075))*(m==31.?vec3(1.9,1.05,.40):vec3(.8,.48,.24))*(vMat.y-9.); // 등불이 비추는 자리
   s.emis=extra*uGlow; vec3 c=shade(s,vP,N,V,sh,vec3(0.),0.);
   bool unit=vD.z<.5&&(m<9.||m==12.||m==13.); if(vD.z>4.5) unit=false;
   if(unit){
@@ -409,14 +432,23 @@ void main(){
 /** 상대 미니언의 붉은 테두리: 조금씩 비껴 놓은 같은 모습을 몸보다 먼저 깐다 */
 GLSL.PIECE_EDGE_FS = GLSL.NOISE + `
 in vec3 vP,vN,vMat,vL; in vec2 vUv; flat in vec4 vA,vI,vD; out vec4 o; uniform float uTime;
-void main(){ float m=floor(vMat.x+.5); if(vI.w>.5) discard; if((m==0.||m==1.||m==12.)&&grain3(vec3(vL.x*9.,vL.y*6.+uTime*1.1,vL.z*9.)+vA.w*20.)<smoothstep(.40,.10,vL.y)*.78) discard; o=vec4(1.05,.028,.022,1.); }
+void main(){ float m=floor(vMat.x+.5); if(vI.w>.5) discard; if(vD.z<.1&&(m==0.||m==1.||m==12.)&&grain3(vec3(vL.x*9.,vL.y*6.+uTime*1.1,vL.z*9.)+vA.w*20.)<smoothstep(.40,.10,vL.y)*.78) discard; o=vec4(1.05,.028,.022,1.); }
 `;
 /** 땅만 칠하는 셰이더. 위와 똑같이 칠하되, 땅에는 없는 것(유닛, 비침, 구멍)을 들어내 가려진 점을 그래픽 장치가 미리 건너뛸 수 있다 */
 GLSL.LAND_FS = GLSL.PIECE_FS.replaceAll('discard;', '{}').replaceAll('uMirror>.5', 'false').replaceAll('vI.', 'LI.').replaceAll('vD.', 'LD.').replace('void main(){', 'const vec4 LI=vec4(0.),LD=vec4(0.,0.,2.,0.); void main(){');
 GLSL.LAND_DEPTH_FS = `void main(){}`;
+/** 숲의 깊이. 잎 사이로 뒤가 비친다: 여러 점으로 그릴 때는 덮인 만큼만 점을 채우고(gl_SampleMask, 웹에서는 alpha to coverage), 아니면 잘라 낸다. uHard = 점 하나를 몇으로 나누어 그리는지 (0, 1 이면 나누지 않음) */
+GLSL.WOOD_DEPTH_FS = GLSL.LEAFY + `
+in vec3 vP,vN,vMat,vL; in vec2 vUv; flat in vec4 vA,vI,vD; out vec4 o; uniform float uHard;
+void main(){ float a=1.; if(vMat.x==34.){ float q,r,id,d=leafy(vUv,q,r,id), w=max(fwidth(d),.02); a=clamp(d/w+.5+max(0.,w-.5),0.,1.); if(a<.5/max(uHard,1.)) discard; } o=vec4(a);
+#ifdef GL_core_profile
+  if(uHard>1.5) gl_SampleMask[0]=(1<<int(a*uHard+.5))-1;
+#endif
+}
+`;
 GLSL.DEPTH_FS = GLSL.NOISE + `
 in vec3 vP,vN,vMat,vL; in vec2 vUv; flat in vec4 vA,vI,vD;
-void main(){ if(vI.w>.5||vMat.x==23.||vMat.x>32.5) discard; float dz=vI.y; if(dz>0.&&grain3(vL*vec3(9.,7.,9.)+vA.w*31.)*.75+vL.y*.22<dz*1.1) discard; }
+void main(){ if(vI.w>.5||vMat.x==23.||vMat.x==33.) discard; float dz=vI.y; if(dz>0.&&grain3(vL*vec3(9.,7.,9.)+vA.w*31.)*.75+vL.y*.22<dz*1.1) discard; }
 `;
 
 // ---------------------------------------------------------------- 대륙 아래로 펼쳐진 달밤의 구름 바다

@@ -15,7 +15,7 @@ const { hypot, abs, max, min, sqrt } = Math;
 function read(D) {
   const raw = zlib.inflateRawSync(Buffer.from(D.z, 'base64')), n = D.n, wide = n > 65535, P = new Float64Array(n * 3), A = new Float64Array(n * K), mat = new Uint8Array(n), pid = new Int32Array(n), at = new Map();
   for (let i = 0; i < n; i++) {
-    const o = i * 20, m = (mat[i] = raw[o + 6]), uv = m === 8 ? 1 : m === 6 ? 0.03 : 0.15, w = raw[o + 18] / 255, a = D.bones[raw[o + 16]], b = D.bones[raw[o + 17]];
+    const o = i * 20, m = (mat[i] = raw[o + 6]), uv = D.tex ? (8000 / 32767) * 1.1 : m === 8 ? 1 : m === 6 ? 0.03 : 0.15, w = raw[o + 18] / 255, a = D.bones[raw[o + 16]], b = D.bones[raw[o + 17]];
     for (let k = 0; k < 3; k++) (P[i * 3 + k] = (raw.readInt16LE(o + k * 2) / 32767) * D.size), (A[i * K + k] = (raw.readInt8(o + 8 + k) / 127) * 0.006), (A[i * K + 7 + k] = (a[k] * (1 - w) + b[k] * w) * 0.06);
     A[i * K + 3] = (raw.readInt8(o + 11) / 127) * 4 * 0.02, A[i * K + 4] = (raw[o + 7] / 255) * 0.006, A[i * K + 5] = (raw.readInt16LE(o + 12) / 8000) * uv, A[i * K + 6] = (raw.readInt16LE(o + 14) / 8000) * uv;
     const key = raw.toString('latin1', o, o + 6);

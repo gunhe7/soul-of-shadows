@@ -96,10 +96,10 @@ if (which === '고침') {
 ok('업데이트한 뒤 처음 켜면 알린다', /#say: \S+ 버전으로 업데이트했습니다/.test(s));
 ok('새 버전과 바뀐 점과 크기가 보인다', /9\.8\.7.*새 유닛 하나가.*업데이트.*나중에.*\d\dMB/s.test(s));
 if (which === '취소') {
-  ok('받는 만큼 보인다', /받는 중 \d+ \/ \d\dMB/.test(s));
+  ok('받는 만큼 보인다', /받는 중 \d+ \/ \d+MB/.test(s));
   ok('취소하면 받지 않고 창이 다시 뜨지 않는다', !fs.existsSync(at('next/ready')) && sha(fs.readFileSync(at('game.pak'))) !== sha(next['game.pak']) && /#modal h2: 게임 방법/.test(s)), ok('다른 창을 닫은 뒤에 알아도 창이 뜬다', /구슬 도감[\s\S]*닫았다[\s\S]*9\.8\.7/.test(s));
 } else {
-  if (which === '받기') ok('받는 만큼 보인다', /받는 중 \d+ \/ \d\dMB/.test(s)), ok('한 번씩만 받는다', pak === 1 && exe === 1, `${exe}, ${pak}`);
+  if (which === '받기') ok('받는 만큼 보인다', /받는 중 \d+ \/ \d+MB/.test(s)), ok('한 번씩만 받는다', pak === 1 && exe === 1, `${exe}, ${pak}`);
   else ok('끊기면 알리고, 다시 누르면 못 받은 것만 받는다', /\.bad: 받지 못했습니다/.test(s) && pak === 2 && exe === 1, `${exe}, ${pak}`);
   ok('새 파일로 바뀌었다', sha(fs.readFileSync(at(EXE))) === sha(next['SoulOfShadows.exe']) && sha(fs.readFileSync(at('game.pak'))) === sha(next['game.pak']) && !fs.existsSync(at('next')));
   ok('새 버전으로 다시 켜지고, 창은 다시 뜨지 않는다', /다시켜짐/.test(s) && s.split('9.8.7').length === 2);

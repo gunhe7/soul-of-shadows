@@ -136,7 +136,7 @@ void crowd(const Seen &v, double d, double dt) {
     m.lag = hp < m.lag ? damp(m.lag, hp, 4, dt) : hp;
     const V3 c = m.rich ? RICH : TEAM_COL[p];
     const double s = mobSize(type) * smooth(0, 0.4, m.born + 0.1), sp = hypotv(m.vx, m.vz), hit = m.lun > 0 ? sin(clampd(1 - m.lun) * PI) : 0, sd = m.seed + (foe ? 8 : 0); // 8 을 더하면 붉은 테두리가 둘린다
-    const double bob = 0.1 + 0.05 * sin(time * 2.6 + m.seed * 40) + 0.05 * abs(sin(time * 7 + m.seed * 9)) * clampd(sp / 2), step = hit * 0.28, sy = sin(m.yaw), cy = cos(m.yaw), X = m.x + sy * step, Z = m.z + cy * step;
+    const double go = clampd(sp / 2), pace = time * 7 + m.seed * 9, bob = -0.1 * s + 0.07 * abs(sin(pace)) * go, step = hit * 0.28, sy = sin(m.yaw), cy = cos(m.yaw), X = m.x + sy * step, Z = m.z + cy * step;
     if (type == 3) { // 그림자 분신
       const double S = K * D.kinds[kind].size;
       Motion::Body &o = *m.mo;
@@ -149,13 +149,12 @@ void crowd(const Seen &v, double d, double dt) {
       continue;
     }
     const double lean = clampd(sp * 0.05, 0, 0.2) + hit * 0.45 - m.rec * 0.35, gold = m.rich ? 2 : 0;
-    R::inst(minion, {.x = X, .y = bob, .z = Z, .s = s, .c = c, .seed = sd, .yaw = m.yaw, .pitch = lean, .roll = 0.05 * sin(time * 3 + m.seed * 20), .flash = m.flash * 0.55, .real = gold, .hot = type == 2 ? 0.5 : 0, .drag = clampd(sp * 0.2, 0, 1)});
+    R::inst(minion, {.x = X, .y = bob, .z = Z, .s = s, .c = c, .seed = sd, .yaw = m.yaw, .pitch = lean, .roll = 0.07 * sin(pace) * go, .flash = m.flash * 0.55, .real = gold, .crown = m.rich ? 1. : 0., .kind = 0.25, .drag = clampd(sp * 0.2, 0, 1)});
     const double wx = X + sin(m.yaw + 0.95) * 0.44 * s, wz = Z + cos(m.yaw + 0.95) * 0.44 * s;
     if (type == 1) R::inst(staff, {.x = wx, .y = bob + 0.62 * s, .z = wz, .s = 0.62, .c = c, .seed = sd, .yaw = m.yaw, .pitch = mix(-1.25, -0.45, hit), .real = gold, .kind = 4}); // 빛나지 않는 지팡이
     else R::inst(type == 2 ? sword : dagger, {.x = wx + sy * hit * 0.4, .y = bob + 0.62 * s, .z = wz + cy * hit * 0.4, .s = type == 2 ? 0.92 : 0.8, .c = c, .seed = sd, .yaw = m.yaw + 0.2 - hit * 0.5, .pitch = mix(-0.7, 0.2, hit), .real = gold, .hot = hit * 0.4, .kind = 4});
     R::quad(0, BLOB, X, 0.03, Z, 0, 0.72 * s, 0.72 * s, {0, 0, 0}, 0.5);
     if (m.rich) R::quad(1, GLOW, X, 0.6 * s, Z, 0, 1.5 * s, 1.5 * s, {1.5, 0.95, 0.25}, (foe ? 0.12 : 0.32) + 0.06 * sin(time * 5 + m.seed * 30)); // 상대 것은 붉은 테두리가 묻히지 않게 덜 빛난다
-    R::quad(0, FOG, X, 0.09, Z, m.seed * 9 + time * 0.4, 0.7 * s, 0.7 * s, {mix(0.4, c.x, 0.25), mix(0.32, c.y, 0.2), mix(0.62, c.z, 0.2)}, 0.5, 0, m.seed * 5);
     if (m.rich && dice() < d * 9) put({.t = GLOW, .x = X + rnd(-0.4, 0.4), .y = rnd(0.2, 1.1), .z = Z + rnd(-0.3, 0.3), .s0 = rnd(0.05, 0.1), .c = {1.6, 1.1, 0.35}, .life = 0.7, .vy = 0.9});
     if (fl & 2) R::inst(crystal, {.x = X, .y = -0.2, .z = Z, .s = 0.95 * s, .c = {0.35, 0.85, 1.4}, .seed = m.seed, .yaw = m.seed * 6, .hot = 1, .kind = 3});
     else if (fl & 16) R::quad(0, RUNE, X, 0.06, Z, 0, 0.75 * s, 0.75 * s, {0.5, 0.45, 1.5}, 0.8, time);
@@ -169,7 +168,7 @@ void fallen(double d) {
   for (size_t i = N.bodies.size(); i--;) {
     Fallen &b = N.bodies[i];
     if ((b.t += d) > 1.3) { N.bodies.erase(N.bodies.begin() + i); continue; }
-    R::inst(minion, {.x = b.x, .y = 0.1, .z = b.z, .s = b.s, .c = b.c, .seed = b.seed, .yaw = b.yaw, .pitch = -b.t * 0.7, .flash = max(0.0, 0.8 - b.t * 3), .dz = b.t * 1.1 + 0.05, .real = b.rich ? 2. : 0., .hot = 1});
+    R::inst(minion, {.x = b.x, .y = -0.1 * b.s, .z = b.z, .s = b.s, .c = b.c, .seed = b.seed, .yaw = b.yaw, .pitch = -b.t * 0.7, .flash = max(0.0, 0.8 - b.t * 3), .dz = b.t * 1.1 + 0.05, .real = b.rich ? 2. : 0., .crown = b.rich ? 1. : 0., .hot = 1, .kind = 0.25});
   }
 }
 

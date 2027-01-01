@@ -9,6 +9,7 @@
 
 #include "../src/render.hpp"
 #include "../src/sound.hpp"
+#include "../src/stage.hpp"
 #include "../src/view.hpp"
 
 static vector<double> out;
@@ -30,6 +31,7 @@ int mesh(std::string_view n) { for (size_t i = 0; i < names.size(); i++) if (nam
 void inst(int id, const Thing &o) { rec(1, names[id], o.x, o.y, o.z, o.s ? o.s : 1, o.c, o.seed, o.yaw, o.pitch, o.roll, o.sq ? o.sq : 1, o.flash, o.dz, o.real, o.ghost, o.crown, o.hot, o.kind, o.drag); }
 void hero(int k, const Body &o, const float *b) { rec(2, k, o.x, o.y, o.z, o.s, o.c, o.seed, o.flash, o.dz, o.real, o.ghost, o.hot, o.sq); const size_t at = out.size(); one(20), one(BONES * 12); for (int i = 0; i < BONES * 12; i++) one((double)b[i]); (void)at; }
 void quad(int m, int t, double x, double y, double z, double rot, double sx, double sy, V3 c, double a, double q0, double q1, double q2, double q3, double ex, double ey, double ez) { rec(3, m, t, x, y, z, rot, sx, sy, c, a, q0, q1, q2, q3, ex, ey, ez); }
+bool near(double x, double, double z, double r) { return hypotv(x - View::N.cam.x, z - View::N.cam.z) < 24 + r; } // 두 쪽이 같은 것을 부르는지만 본다
 void light(double x, double y, double z, V3 c, double k, double r) { rec(4, x, y, z, c, k, r); }
 void frame(const Mood &m, GLuint) {
   rec(5, m.time, m.glow, m.night, m.altar, m.gray, m.hurt, m.shift, m.lid, m.altarCol, m.tint, m.flame);

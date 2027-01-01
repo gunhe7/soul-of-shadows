@@ -7,8 +7,8 @@ struct Knot { double x = 0, y = 0, z = 0, px = 0, py = 0, pz = 0; };
 /** 유닛 하나의 움직임을 담는 그릇 */
 struct Body {
   int k = 0;
-  Pose p{}, from{};
-  double run = 0, ph = 0, t = 0, sp = 1, stay = 1, show = 0, kneel = 0, t0 = 0, wx = 0, wz = 0;
+  Pose p{}, from{}, v{};
+  double run = 0, ph = 0, t = 0, sp = 1, stay = 1, show = 0, kneel = 0, t0 = 0, wx = 0, wz = 0, yw = 0, ax = 0, az = 0, tn = 0, wy = 0;
   char act = 0;
   Knot a[5], b[5];
   bool fresh = true, posed = false; // posed: 한 번이라도 뼈를 놓았는지

@@ -9,7 +9,7 @@ namespace {
 constexpr double TILE = 1.2;
 struct Part { GLsizei off = 0, n = 0; double lo[3]{1e9, 1e9, 1e9}, hi[3]{-1e9, -1e9, -1e9}; };
 struct Mesh { string name; GLuint vao = 0, inst = 0; GLsizei n = 0, solid = 0; vector<std::array<Part, 3>> parts; vector<float> data; int k = 0, foes = 0; bool neck = false; };
-struct Hero { GLuint vao = 0, inst = 0; double size = 1, px = 0; vector<std::pair<int, int>> parts; float data[12 * 16]{}; int k = 0, foes = 0; };
+struct Hero { GLuint vao = 0, inst = 0, skin[3]{}; double size = 1, px = 0; vector<std::pair<int, int>> parts; float data[12 * 16]{}; int k = 0, foes = 0; };
 struct Quads { vector<float> a = vector<float>(MAXQ * IF); int n = 0; } flat, bill;
 
 std::unordered_map<string, Program> programs;
@@ -18,7 +18,7 @@ std::unordered_map<string, int> meshAt;
 vector<Hero> heroes;
 vector<Light> lights;
 vector<double> lodStep;
-vector<int> small, movers, necks;
+vector<int> small, movers, necks, woods; // woods: 숲. 땅과 함께 그린다
 int envMesh = -1, glassMesh = -1;
 GLuint boneTex = 0, fxVao = 0, fxBuf = 0, empty = 0, floorVao = 0, lidVao = 0, backVao = 0;
 GLsizei floorN = 0, lidN = 0;
@@ -97,7 +97,7 @@ vector<std::array<Part, 3>> tiles(const float *v, vector<u32> &idx, double size 
     if (fresh) cells.push_back({key, {}});
     Cell &c = cells[f->second].second;
     const double m = jround(at(k, 8));
-    const int g = m == 23 || m > 32 ? 2 : std::max({at(k, 1), at(k + 1, 1), at(k + 2, 1)}) > 0 ? 0 : 1;
+    const int g = m == 23 || m == 33 ? 2 : std::max({at(k, 1), at(k + 1, 1), at(k + 2, 1)}) > 0 ? 0 : 1;
     for (int q = 0; q < 3; q++) {
       c.list[g].push_back(idx[k + q]);
       for (int o = 0; o < 3; o++) { const double x = at(k + q, o); c.part[g].lo[o] = std::min(c.part[g].lo[o], x), c.part[g].hi[o] = std::max(c.part[g].hi[o], x); }
@@ -143,9 +143,20 @@ void upload(const Pack &pack, const string &name) {
   if (name == "env") envMesh = id;
   else if (name == "glass") glassMesh = id;
   else if (m.neck && m.solid) necks.push_back(id);
+  else if (name.rfind("wood", 0) == 0) woods.push_back(id);
   else if (name == "minion" || name == "sword" || name == "dagger" || name == "staff") {}
   else movers.push_back(id);
   meshes.push_back(std::move(m));
+}
+/** 눌러 둔 그림(BC7, 법선은 BC5)을 작은 것까지 모두 올린다. 앞의 4바이트가 크기 */
+GLuint skin(const vector<u8> &d, int kind) {
+  GLuint t;
+  int n = d[0] | d[1] << 8, l = 0;
+  glGenTextures(1, &t), bindTex(0, t);
+  for (size_t o = 4; o < d.size(); l++) { const int w = std::max(1, n >> l), z = ((w + 3) / 4) * ((w + 3) / 4) * 16; glCompressedTexImage2D(GL_TEXTURE_2D, l, kind == 0 ? GL_COMPRESSED_SRGB_ALPHA_BPTC_UNORM : kind == 1 ? GL_COMPRESSED_RG_RGTC2 : GL_COMPRESSED_RGBA_BPTC_UNORM, w, w, 0, z, &d[o]), o += z; }
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, l - 1), glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR), glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE), glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE), glTexParameterf(GL_TEXTURE_2D, ANISOTROPY, 4);
+  return t;
 }
 void hatch(const Pack &pack, const Json &d) {
   const string &id = d["id"].str;
@@ -160,6 +171,7 @@ void hatch(const Pack &pack, const Json &d) {
   for (const auto &a : at) glEnableVertexAttribArray(a.l), glVertexAttribPointer(a.l, a.n, a.t, a.norm, 20, (void *)a.o);
   glEnableVertexAttribArray(9), glVertexAttribIPointer(9, 4, GL_UNSIGNED_BYTE, 20, (void *)16);
   glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, b[1]), glBufferData(GL_ELEMENT_ARRAY_BUFFER, i.size(), i.data(), GL_STATIC_DRAW);
+  if (d["tex"]) for (int k = 0; k < 3; k++) h.skin[k] = skin(pack.get("hero/" + id + "." + "cnm"[k]), k);
   h.inst = b[2];
   glBindBuffer(GL_ARRAY_BUFFER, h.inst), glBufferData(GL_ARRAY_BUFFER, sizeof h.data, nullptr, GL_DYNAMIC_DRAW);
   for (int k = 0; k < 4; k++) glEnableVertexAttribArray(4 + k), glVertexAttribPointer(4 + k, 4, GL_FLOAT, GL_FALSE, 64, (void *)(size_t)(k * 16)), glVertexAttribDivisor(4 + k, 1);
@@ -230,6 +242,7 @@ void shade() {
     glDrawBuffers(1, &none);
   }
 }
+int samples = 0; // 점 하나를 나누어 그리는 수
 /** 화면 크기에 맞춰 그릴 곳들을 새로 만든다 */
 void targets() {
   for (GLuint *f : {&F.msaa, &F.main, &F.refl}) if (*f) glDeleteFramebuffers(1, f), *f = 0;
@@ -240,6 +253,7 @@ void targets() {
   GLint most = 0;
   glGetInternalformativ(GL_RENDERBUFFER, GL_RGBA16F, GL_SAMPLES, 1, &most);
   const int n = std::min<int>(gfx.aa, most);
+  samples = n;
   const auto rb = [](int samples, GLenum fmt, int w, int h) { GLuint r; glGenRenderbuffers(1, &r), glBindRenderbuffer(GL_RENDERBUFFER, r), glRenderbufferStorageMultisample(GL_RENDERBUFFER, samples, fmt, w, h); return r; };
   T.rbC = rb(n, GL_RGBA16F, W, H), T.rbD = rb(n, GL_DEPTH_COMPONENT24, W, H);
   glGenFramebuffers(1, &F.msaa), glBindFramebuffer(GL_FRAMEBUFFER, F.msaa);
@@ -291,6 +305,11 @@ void drawMeshes(const vector<int> &list, bool foes = false) {
 void drawNecks(bool cloth) {
   for (int k : necks) { const Mesh &m = meshes[k]; const GLsizei n = cloth ? m.n - m.solid : m.solid; if (m.k && n) glBindVertexArray(m.vao), glDrawElementsInstanced(GL_TRIANGLES, n, GL_UNSIGNED_INT, (void *)(size_t)(cloth ? m.solid * 4 : 0), m.k); }
 }
+/** 숲의 깊이. 잎 사이로 뒤가 비친다. samples = 점 하나를 몇으로 나누어 그리는지. 덮인 만큼만 채운다 */
+void drawWoods(const M4 &VP, double time, int samples) {
+  const Program &q = programs["woodD"];
+  q.use(), q.f1("uTime", time), q.f1("uMirror", 0), q.f1("uHard", samples), q.m4("uVP", VP), drawMeshes(woods);
+}
 /** 땅에서 보이는 칸만. groups 는 0 바닥 위, 1 바닥 아래, 2 구멍이 뚫리는 것. 이어진 것은 한 번에 그린다 */
 void drawLand(const M4 &VP, std::initializer_list<int> groups, bool flip = false) {
   const Mesh &m = meshes[envMesh];
@@ -306,18 +325,20 @@ void drawLand(const M4 &VP, std::initializer_list<int> groups, bool flip = false
     }
   flush();
 }
-/** 유닛을 모두 그린다. scale 은 1m 가 몇 점으로 그려지는지에 곱하는 값, fixed 가 있으면 그 값. 어긋남이 점의 절반보다 작은 가장 성긴 모양을 쓴다 */
-void drawHeroes(const Program &p, const M4 &VP, bool mirror, bool foes = false, double scale = 1, double fixed = 0) {
+/** 유닛을 모두 그린다. tex 는 구운 그림을 입은 유닛에 쓰는 셰이더. scale 은 1m 가 몇 점으로 그려지는지에 곱하는 값, fixed 가 있으면 그 값. 어긋남이 점의 절반보다 작은 가장 성긴 모양을 쓴다 */
+void drawHeroes(const Program &plain, const Program &tex, const M4 &VP, bool mirror, bool foes = false, double scale = 1, double fixed = 0) {
   if (!boneK) return;
-  p.use(), p.m4("uVP", VP), p.f1("uMirror", mirror), p.f1("uFill", state.fill);
-  bindTex(5, boneTex), p.i1("uBones", 5);
+  for (const Program *q : {&tex, &plain}) q->use(), q->m4("uVP", VP), q->f1("uMirror", mirror), q->f1("uFill", state.fill), q->i1("uBones", 5), q->i1("uC", 0), q->i1("uN", 1), q->i1("uM", 2);
+  bindTex(5, boneTex);
   for (const Hero &m : heroes) {
+    const Program &p = m.skin[0] ? tex : plain;
     const int n = foes ? m.foes : m.k;
     if (!n) continue;
     const double px = fixed > 0 ? fixed : m.px * scale;
     size_t l = 0;
     while (l < lodStep.size() && lodStep[l] * px < 0.45) l++;
-    p.f1("uSize", m.size), glBindVertexArray(m.vao), glDrawElementsInstanced(GL_TRIANGLES, m.parts[l].second, GL_UNSIGNED_SHORT, (void *)(size_t)(m.parts[l].first * 2), n);
+    if (m.skin[0] && &tex != &plain) for (int k = 0; k < 3; k++) bindTex(k, m.skin[k]);
+    p.use(), p.f1("uUvK", m.skin[0] ? 1 : 32767 / 8000.0), p.f1("uSize", m.size), glBindVertexArray(m.vao), glDrawElementsInstanced(GL_TRIANGLES, m.parts[l].second, GL_UNSIGNED_SHORT, (void *)(size_t)(m.parts[l].first * 2), n);
   }
 }
 void common(const Program &p, double time, const M4 &LVP) {
@@ -454,6 +475,7 @@ void quad(int mode, int type, double x, double y, double z, double rot, double s
   float *d = &L.a[L.n++ * IF];
   for (int i = 0; i < IF; i++) d[i] = (float)v[i];
 }
+bool near(double x, double y, double z, double r) { return near_(x, y, z, r); }
 void light(double x, double y, double z, V3 c, double k, double r) { if (near_(x, y, z, r)) lights.push_back({x, y, z, c, k, r}); }
 
 void frame(const Mood &opt, GLuint target) {
@@ -488,16 +510,16 @@ void frame(const Mood &opt, GLuint target) {
   // 그림자
   bindTex(3, 0);
   const int n = gfx.shadow ? gfx.shadow : 16;
-  const Program &ld = programs["landD"], &pc = programs["piece"], &he = programs["hero"];
+  const Program &ld = programs["landD"], &pc = programs["piece"], &he = programs["hero"], &ht = programs["heroT"], &hd = programs["heroD"], &hf = programs["heroE"];
   ld.use(), ld.f1("uTime", time), ld.f1("uMirror", 0);
   if (gfx.shadow && cast) {
     glViewport(0, 0, n, n), glEnable(GL_POLYGON_OFFSET_FILL), glPolygonOffset(1.6f, 3);
-    if (fresh) glBindFramebuffer(GL_FRAMEBUFFER, F.still), glClear(GL_DEPTH_BUFFER_BIT), ld.m4("uVP", LVP), drawLand(LVP, {0, 1}), drawMeshes(necks);
+    if (fresh) glBindFramebuffer(GL_FRAMEBUFFER, F.still), glClear(GL_DEPTH_BUFFER_BIT), ld.m4("uVP", LVP), drawLand(LVP, {0, 1}), drawMeshes(necks), drawWoods(LVP, time, 1);
     glBindFramebuffer(GL_READ_FRAMEBUFFER, F.still), glBindFramebuffer(GL_DRAW_FRAMEBUFFER, F.shadow), glBlitFramebuffer(0, 0, n, n, 0, 0, n, n, GL_DEPTH_BUFFER_BIT, GL_NEAREST);
     glBindFramebuffer(GL_FRAMEBUFFER, F.shadow);
     const Program &de = programs["depth"];
     de.use(), de.f1("uTime", time), de.f1("uMirror", 0), de.m4("uVP", LVP);
-    drawMeshes(movers), drawMeshes(small), drawHeroes(programs["heroD"], LVP, false, false, 1, n / 50.0);
+    drawMeshes(movers), drawMeshes(small), drawHeroes(hd, hd, LVP, false, false, 1, n / 50.0);
     glDisable(GL_POLYGON_OFFSET_FILL);
   } else if (!gfx.shadow && !bare.shadow) glBindFramebuffer(GL_FRAMEBUFFER, F.shadow), glViewport(0, 0, n, n), glClear(GL_DEPTH_BUFFER_BIT);
   bare.shadow = !gfx.shadow;
@@ -508,7 +530,7 @@ void frame(const Mood &opt, GLuint target) {
   if (mirror || wipe) glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
   pc.use(), common(pc, time, LVP), pc.m4("uVP", cam.VP), pc.f1("uMirror", 1);
   if (mirror) drawMeshes(movers), drawMeshes(necks), drawMeshes(small), drawLand(cam.VP, {0, 2}, true);
-  if (boneK) { he.use(), common(he, time, LVP); if (mirror) drawHeroes(he, cam.VP, true, false, 0.5); }
+  if (boneK) { he.use(), common(he, time, LVP), ht.use(), common(ht, time, LVP); if (mirror) drawHeroes(he, ht, cam.VP, true, false, 0.5); }
   bindTex(2, T.refl.id);
   if (mirror || wipe) glGenerateMipmap(GL_TEXTURE_2D), bare.refl = !gfx.refl;
   // 본 장면
@@ -518,7 +540,7 @@ void frame(const Mood &opt, GLuint target) {
   if (wheel) Wheel::body(lamp, LVP, T.shadow.id, bright);
   pc.use(), pc.f1("uMirror", 0), drawMeshes(movers), drawNecks(true);
   // 땅의 깊이를 먼저 깔아, 가려진 바닥과 구조물은 칠하지 않는다
-  ld.use(), ld.m4("uVP", cam.VP), glColorMask(0, 0, 0, 0), drawNecks(false), drawLand(cam.VP, {0, 1}), glColorMask(1, 1, 1, 1);
+  ld.use(), ld.m4("uVP", cam.VP), glColorMask(0, 0, 0, 0), drawNecks(false), drawLand(cam.VP, {0, 1}), drawWoods(cam.VP, time, samples), glColorMask(1, 1, 1, 1);
   const Program &fl = programs["floor"];
   fl.use(), common(fl, time, LVP), fl.m4("uVP", cam.VP);
   bindTex(0, T.A.id), bindTex(1, T.B.id), bindTex(2, T.refl.id);
@@ -526,14 +548,14 @@ void frame(const Mood &opt, GLuint target) {
   glBindVertexArray(floorVao), glDrawArrays(GL_TRIANGLES, 0, floorN);
   const Program &la = programs["land"];
   la.use(), common(la, time, LVP), la.m4("uVP", cam.VP);
-  glDepthFunc(GL_LEQUAL), glDepthMask(GL_FALSE), drawNecks(false), drawLand(cam.VP, {0, 1}), glDepthFunc(GL_LESS), glDepthMask(GL_TRUE);
+  glDepthFunc(GL_LEQUAL), glDepthMask(GL_FALSE), drawNecks(false), drawLand(cam.VP, {0, 1}), glDepthFunc(GL_EQUAL), drawMeshes(woods), glDepthFunc(GL_LESS), glDepthMask(GL_TRUE);
   pc.use(), drawLand(cam.VP, {2});
   const Program &bk = programs["back"];
   bk.use(), bk.m4("uVP", cam.VP), bk.f1("uTime", time), bk.f3("uEye", cam.eye), bk.f1("uNight", night);
   glBindVertexArray(backVao), glDrawArrays(GL_TRIANGLES, 0, 6);
   // 유닛. 적은 조금 부푼 붉은 모습을 먼저 깔아 테두리를 두른다
   glDepthMask(GL_FALSE);
-  if (boneK) { const Program &e = programs["heroE"]; e.use(), e.f1("uGrow", 0.05), drawHeroes(e, cam.VP, false, true); }
+  if (boneK) hf.use(), hf.f1("uGrow", 0.05), drawHeroes(hf, hf, cam.VP, false, true);
   if (std::any_of(small.begin(), small.end(), [](int k) { return meshes[k].foes > 0; })) {
     const Program &pe = programs["pieceE"];
     const double w = 0.088 / std::tan(cam.fov / 2);
@@ -541,7 +563,7 @@ void frame(const Mood &opt, GLuint target) {
     for (int i = 0; i < 8; i++) pe.f2("uOff", (std::cos((i * TAU) / 8) * w * H) / W, std::sin((i * TAU) / 8) * w), drawMeshes(small, true);
   }
   glDepthMask(GL_TRUE);
-  if (boneK) drawHeroes(he, cam.VP, false);
+  if (boneK) drawHeroes(he, ht, cam.VP, false);
   pc.use(), drawMeshes(small);
   // 유리
   if (wheel) {

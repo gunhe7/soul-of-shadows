@@ -364,8 +364,11 @@ static void frame() {
   const auto &panes = Ui::split();
   haze = Ui::haze();
   if (haze > 0) for (Ui::Rect &r : Ui::doc.stains) r = {r.x - haze * 3, r.y - haze * 3, r.w + haze * 6, r.h + haze * 6}; // 흐려진 뒤쪽은 둘레로 번진다
-  if (afterFrame) painted = Ui::doc.stains;
-  if (!Ui::doc.stains.empty()) { const auto at = std::move(Ui::doc.stains); Ui::doc.stains.clear(), ink(at); }
+  // 메뉴를 고칠 때마다 그래픽카드를 기다린다. 싸우는 동안 점수판이 깜빡이는 것처럼 줄곧 바뀌는 곳은 1초에 예순 번 남짓이면 충분하니, 장면이 그보다 자주 나올 때는 모아 두었다가 그린다
+  static double inked = 0;
+  const bool later = App::fighting() && !App::paused() && haze <= 0 && panes.empty() && now - inked < 13;
+  if (afterFrame) painted = later ? vector<Ui::Rect>{} : Ui::doc.stains;
+  if (!later && !Ui::doc.stains.empty()) { const auto at = std::move(Ui::doc.stains); Ui::doc.stains.clear(), ink(at), inked = now; }
   lap(4), veil.theirs({{0, 0, (double)W, (double)H}});
   const El &over = *$("#over");
   const bool said = over.shown && over.l().opacity > 0;

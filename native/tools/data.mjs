@@ -23,7 +23,7 @@ const scene = read(['util', 'map', 'mesh', 'arena', 'decor', 'shaders', 'herogls
 export const art = JSON.parse(vm.runInNewContext(`${scene}
 ;buildAll();
 JSON.stringify({
-  FXT, FLAMES, LAMPS, SHOP, STATUES, HEROES_AT, FLOATS, REEDS, GATE_AT, HALL_R, NECK_OF, PORT_R, PORT_HOME, ORB_Y,
+  FXT, FLAMES, LAMPS, SHOP, STATUES, HEROES_AT, WOODS, WOOD_KIT, WOOD_BALL, REEDS, GATE_AT, HALL_R, NECK_OF, PORT_R, PORT_HOME, ORB_Y,
   ORB_ART: ORB_ORDER.map((id) => ({ id, ...ORB_ART[id] })), FATE_ART: FATES.map((f) => ({ id: f.id, ...FATE_ART[f.id] })),
   HEROES: Motion.HERO.map((h) => ({ ...h, bones: HERO_DATA[h.id].bones, top: HERO_DATA[h.id].top })),
   BEASTS: BEAST_IDS.map((id) => ({ id, names: Beasts.RIG[id].N, bones: Beasts.RIG[id].J, par: Beasts.RIG[id].par, act: Beasts.ACT[id], top: BEAST_DATA[id].top })),

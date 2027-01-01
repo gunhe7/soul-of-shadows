@@ -40,6 +40,7 @@ void inst(int id, const Thing &o);
 inline void inst(std::string_view name, const Thing &o) { inst(mesh(name), o); }
 void hero(int k, const Body &o, const float *bones); // bones = 뼈마다 3x4
 void quad(int mode, int type, double x, double y, double z, double rot, double sx, double sy, V3 c, double a, double q0 = 0, double q1 = 0, double q2 = 0, double q3 = 0, double ex = 0, double ey = 0, double ez = 0);
+bool near(double x, double y, double z, double r); // 반지름 r 인 공이 화면에 걸치는지
 void light(double x, double y, double z, V3 c, double k, double r);
 void look(double x, double z, double dist, double dx = 0, double dy = 0);
 V3 ground(double px, double py, double y = 0.4); // 화면 자리 -> 높이 y 의 바닥

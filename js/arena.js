@@ -1,4 +1,4 @@
-// 맵의 구조물: 구름 바다 위에 떠 있는 대륙들. 가운데의 광장은 판과 같은 보라 대리석과 금테로 쌓고, 둘레는 이끼 낀 들과 절벽이다.
+// 맵의 구조물: 숲이 우거진 골짜기에서 솟은 대륙들. 가운데의 광장은 판과 같은 보라 대리석과 금테로 쌓고, 둘레는 이끼 낀 들과 절벽이다.
 // 부딪히는 것의 자리는 map.js 에 있고, 여기서는 그 자리에 맞춰 모양만 만든다.
 'use strict';
 /** 대륙마다 다리가 닿는 곳: i 대륙, g 다리 쌍의 번호, (dx, dz) 가운데에서 본 방향 */
@@ -17,6 +17,7 @@ const FLAMES = [
   ...BRAZIER.map(([x, z, s]) => ({ x, y: 2.02, z, s: 1.15, k: 8, r: 11, p: s < 0 ? 0 : 1 })),
   ...[-1, 1].map((a) => ({ x: a * 4.9, y: 2.02, z: -16.5 + NORTH, s: 0.85, k: 4.5, r: 7, p: -1 })),
 ];
+const FLAMES_OWN = FLAMES.length; // 이 뒤로 숲의 모닥불이 이어진다 (decor.js)
 /** 빛나는 수정등: 다리 어귀의 기둥 (빛 번짐은 view.js) */
 const LAMPS = [];
 
@@ -57,6 +58,7 @@ function buildArena() {
   const b = new Builder(), M = MAT;
   meshSeed = 90217;
   (LAMPS.length = SHOP.orbs.length = SHOP.keeper.length = HEROES_AT.length = 0), (DECOR = planDecor());
+  plantWoods();
   const post = (x, z, big) => {
     const h = big ? 0.92 : 0.5, r = big ? 0.3 : 0.19;
     b.lathe([[r * 1.35, -0.4], [r * 1.35, 0.1], [r * 1.2, 0.17], [r * 0.9, 0.22]], [M.MARBLE, M.GOLD, M.STONE], 8, 1, [x, 0.12, z]);
@@ -166,10 +168,9 @@ function buildArena() {
   for (const [i, q] of POSTS.entries()) portalBase(b, q.x, q.pz, 1, i);
   for (const list of DOORS) for (const [i, d] of list.entries()) portalBase(b, d.x, d.z, PORT_HOME, i);
 
-  decorate(b);
-
-  // ------------------------------------------------ 구름 위를 떠도는 조각섬
-  for (const [x, y, z, r, k] of [[-33.5, -5, -10.8, 1.9, 1], [33.5, -5.5, -10.4, 1.8, 0], [-33, -6, 10, 1.7, 0], [33, -5, 10.8, 1.9, 1], [-14.6, -6.5, 9.6, 1.4, 0], [14.6, -7, -9.8, 1.4, 0], [-14.4, -7.5, -9.6, 1.3, 1], [14.6, -6.5, 9.8, 1.4, 1], [-12.4, -6, 29.4, 2.4, 1], [12.8, -7, 29.8, 2.1, 0], [-34.4, -5.5, 24.6, 2.5, 0], [35, -6, 24, 2.6, 1], [-35.4, -4.5, -24.4, 2.7, 1], [35.2, -6, -25, 2.3, 0], [-24, -6, -30.4, 2.2, 0], [24, -5, -31, 2.3, 1], [-54.6, -6, 11, 2.5, 1], [54.8, -5, -11, 2.5, 1], [-54.4, -5, -12, 1.9, 0], [54.4, -6, 12, 1.9, 0], [0, -7.5, 35.4, 2.3, 0], [-24.5, -6, 31, 2.0, 1], [24.5, -5.5, 31.4, 2.1, 0]].map(([x, y, z, r, k]) => [x * 1.43, y, z * 1.43, r * 1.15, k]).filter(([x, , z, r]) => ISLES.every((s, i) => Math.hypot(x - s.x, z - s.z) > coast(i, Math.atan2(x - s.x, z - s.z)) + r + 0.3) && BRIDGES.every((b) => { const t = clamp((x - b.x0) * b.dx + (z - b.z0) * b.dz, 0, b.len); return Math.hypot(x - b.x0 - b.dx * t, z - b.z0 - b.dz * t) > BRIDGE_W + 1.1 + r; }))) islet(b, x, y, z, r, k);
+  decorate(b), valley(b);
+  for (const [x, y, z, s, warm] of LAMPS.slice(WOOD_LAMPS)) if (warm) WARMTH.push([x, y * 0.4, z, 3.2 + s]);
+  for (const v of b.v) if (v.mat === M.TURF || v.mat === M.ROCK) v.edge = 9 + Math.min(1, warmAt(...v.p)); // 등불의 빛을 들에 구워 둔다
   return b;
 }
 /** 단 아래로 자라난 바위 뿌리 하나 */
@@ -179,10 +180,10 @@ function root(b, x, y, z, r, sz) {
   for (let j = 0; j < lev.length - 1; j++) for (let q = 0; q < n; q++) { const e = (q + 1) % n; b.facet(pt[j][q], pt[j][e], pt[j + 1][e], MAT.ROCK), b.facet(pt[j][q], pt[j + 1][e], pt[j + 1][q], MAT.ROCK); }
 }
 
-// ---------------------------------------------------------------- 떠 있는 대륙
+// ---------------------------------------------------------------- 골짜기에서 솟은 대륙
 /** 광장을 둘러싼 땅: 이끼 낀 들, 들쭉날쭉한 해안, 층층이 깎인 절벽, 구름 속으로 늘어진 바위 */
 function land(b, S, si, gaps) {
-  const M = MAT, R = S.r, N = Math.round(56 + R * 7), k = Math.min(1.35, R / 7), away = (a) => Math.min(...gaps.map((g) => Math.abs(((a - g.a + Math.PI * 3) % TAU) - Math.PI) - g.h)), rim = Array.from({ length: N }, (_, q) => coast(si, (q * TAU) / N));
+  const M = MAT, R = S.r, N = Math.round(56 + R * 7), away = (a) => Math.min(...gaps.map((g) => Math.abs(((a - g.a + Math.PI * 3) % TAU) - Math.PI) - g.h)), rim = Array.from({ length: N }, (_, q) => coast(si, (q * TAU) / N));
   const at = (q, r, y) => { const a = (q * TAU) / N; return [S.x + Math.sin(a) * r, y, S.z + Math.cos(a) * r]; };
   { // 들
     b.part();
@@ -194,40 +195,32 @@ function land(b, S, si, gaps) {
     b.grid(s, N + 1, J + 1), b.smoothNormals(is, N + 1);
     for (let i = s; i < b.nv; i++) if (b.v[i].n[1] < 0) b.v[i].n = V.mul(b.v[i].n, -1);
   }
-  // 절벽: 바위 층이 번갈아 튀어나온다
-  const lev = [[-0.37, 1, 0], [-0.8, 1.02, 0.02], [-1.25, 0.985, 0.03], [-1.7, 1.03, 0.04], [-2.7, 0.93, 0.05], [-3.7 - k * 0.6, 0.86, 0.06], [-5 - k * 1.5, 0.62, 0.08], [-6.2 - k * 2.8, 0.36, 0.09], [-7 - k * 4.2, 0.1, 0.04]];
+  // 절벽: 바위 층이 번갈아 튀어나오며 골짜기의 바닥까지 내려간다
+  const lev = [[-0.37, 1, 0], [-0.8, 1.02, 0.02], [-1.25, 0.985, 0.03], [-1.7, 1.03, 0.03], [-2.7, 1, 0.03], [-3.6, 1.05, 0.03], [-5.6, 1.08, 0.02]];
   const pt = lev.map(([y, m, w], j) => Array.from({ length: N }, (_, q) => {
-    const low = j < 2 && away((q * TAU) / N) < 0 ? 0.14 : 0, lobe = j > 3 ? 0.09 * Math.sin(q * 0.55 + j + si) : 0;
+    const low = j < 2 && away((q * TAU) / N) < 0 ? 0.14 : 0, lobe = j > 3 ? 0.025 * Math.sin(q * 0.55 + j + si) : 0;
     return at(q, rim[q] * (m + mrnd(-w, w) + lobe), y - low + (j ? mrnd(-0.12, 0.12) * (1 + j * 0.3) : 0));
   }));
   for (let j = 0; j < lev.length - 1; j++) for (let q = 0; q < N; q++) { const r = (q + 1) % N; b.facet(pt[j][q], pt[j][r], pt[j + 1][r], M.ROCK), b.facet(pt[j][q], pt[j + 1][r], pt[j + 1][q], M.ROCK); }
-  for (let i = 0; i < 7 + R; i++) { const a = mrnd(0, TAU), r = R * mrnd(0.25, 0.92); fang(b, [S.x + Math.sin(a) * r, -2.6 - (1 - r / R) * 5, S.z + Math.cos(a) * r], mrnd(0.7, 1.5) * k, mrnd(3.2, 7)); }
-  // 들에 놓인 것: 수정, 바위, 달빛 나무
+  // 들에 돋은 수정. 나무와 덤불과 바위는 decor.js 가 심는다
   for (let i = 0; i < N; i++) {
     const a = ((i + mrnd(0.1, 0.9)) * TAU) / N, w = coast(si, a) - R, g = away(a);
-    if (w < 1.3 || g < 0.09 || (S.kind === 'spring' && (w > 2.9 || Math.abs(Math.cos(a)) > 0.4)) || (S.kind === 'home' && Math.cos(a) < -0.72)) continue; // 반달 단과 상점, 회랑이 놓인 자리는 비운다
-    if (w > 3 && Math.cos(a) < -0.25 && mrnd() < 0.5) { // 뒤쪽 가장자리의 산
-      const c = [S.x + Math.sin(a) * (R + w * 0.68), -0.3, S.z + Math.cos(a) * (R + w * 0.68)], H = mrnd(1.1, 2.5);
-      if (!decorFree(c[0], c[2], 1)) continue;
-      for (let j = 0; j < 4; j++) { const e = j ? mrnd(0.35, 0.7) : 1; crystal(b, V.add(c, j ? [mrnd(-0.9, 0.9), 0, mrnd(-0.5, 0.8)] : [0, 0, 0]), [mrnd(-0.25, 0.25), 1, mrnd(-0.25, 0.25)], H * e, H * e * 0.34, M.ROCK, 7, i + j); }
-      crystal(b, V.add(c, [mrnd(-0.7, 0.7), 0, 0.8]), [mrnd(-0.4, 0.4), 1, 0.3], mrnd(0.6, 1.1), 0.13, M.CRYSTAL, 5, i);
-      continue;
-    }
-    const r = R + mix(0.75, w - 0.35, mrnd()), p = [S.x + Math.sin(a) * r, -0.16, S.z + Math.cos(a) * r], what = mrnd(), front = Math.cos(a) > 0.2;
+    if (w < 1.3 || g < 0.09 || mrnd() > 0.15 || (S.kind === 'spring' && (w > 2.9 || Math.abs(Math.cos(a)) > 0.4)) || (S.kind === 'home' && Math.cos(a) < -0.72)) continue; // 반달 단과 상점, 회랑이 놓인 자리는 비운다
+    const r = R + mix(0.75, w - 0.35, mrnd()), p = [S.x + Math.sin(a) * r, -0.16, S.z + Math.cos(a) * r], front = Math.cos(a) > 0.2;
     if (!decorFree(p[0], p[2], 0.3)) continue;
-    if (what < 0.16 && w > 1.9 && r > R + 1.1) tree(b, p, mrnd(0.8, 1.15) * (front ? 0.78 : 1.15));
-    else if (what < 0.42) for (let j = 0; j < 3; j++) crystal(b, V.add(p, [mrnd(-0.25, 0.25), 0, mrnd(-0.25, 0.25)]), [mrnd(-0.5, 0.5), 1, mrnd(-0.5, 0.5)], mrnd(0.3, 0.85) * (front ? 0.8 : 1.2), mrnd(0.07, 0.13), M.CRYSTAL, 5, i + j);
-    else if (what < 0.72) { const s = mrnd(0.16, 0.42); crystal(b, V.add(p, [0, -s * 0.4, 0]), [mrnd(-0.6, 0.6), 1, mrnd(-0.6, 0.6)], s * 1.5, s, M.ROCK, 6, i); }
+    for (let j = 0; j < 3; j++) crystal(b, V.add(p, [mrnd(-0.25, 0.25), 0, mrnd(-0.25, 0.25)]), [mrnd(-0.5, 0.5), 1, mrnd(-0.5, 0.5)], mrnd(0.3, 0.85) * (front ? 0.8 : 1.2), mrnd(0.07, 0.13), M.CRYSTAL, 5, i + j);
   }
-  for (let q = 0; q < N; q += 5) { // 절벽에 박힌 수정
+  for (let q = 0; q < N; q += 5) { // 절벽에 뿌리박고 위로 돋은 수정 한 무더기
     const p = pt[2 + (q % 3)][q], h = mrnd(0.5, 1.3), n = V.norm([p[0] - S.x, 0, p[2] - S.z]);
-    crystal(b, p, [n[0] * 0.8, mrnd(-0.7, 0.4), n[2] * 0.8], h, h * 0.16, M.CRYSTAL, 5, q);
+    const up = 0.85 + mrnd(-0.7, 0.4) * 0.5;
+    for (const [j, k, t] of [[0, 1, 0], [1, 0.62, 0.55], [2, 0.48, -0.6]]) { // 셋 모두 밑동이 바위 속에 있다
+      const d = V.norm([n[0] * 0.8 + n[2] * t, up, n[2] * 0.8 - n[0] * t]), l = h * k;
+      crystal(b, V.sub(p, V.add(V.mul(n, 0.22), V.mul(d, l * 0.25))), d, l * 1.15, l * 0.17, M.CRYSTAL, 5, q + j);
+    }
   }
-  // 빛의 폭포: 샘에서 흘러 절벽 아래 구름으로 떨어진다
-  for (const a of { spring: [S.p ? 0.3 : -0.3], home: [S.p ? -0.62 : 0.62, S.p ? 0.7 : -0.7], tower: [S.x < 0 ? -0.42 : 0.42], wild: [S.z > 0 ? 0.5 : -0.95, S.z > 0 ? -0.62 : 0.95], moon: [0.46, -0.46] }[S.kind]) {
-    let best = a;
-    for (let d = 0; d < 1; d += 0.04) { const c = [a + d, a - d].find((x) => away(x) > 0.09); if (c !== undefined) { best = c; break; } }
-    const rc = coast(si, best), dir = [Math.sin(best), 0, Math.cos(best)], side = [dir[2], 0, -dir[0]], path = [[R + 0.42, 0.0], [mix(R, rc, 0.55), -0.05], [rc - 0.1, -0.24], [rc + 0.2, -0.5], [rc + 0.36, -1.2], [rc + 0.42, -2.6], [rc + 0.4, -5], [rc + 0.3, -8], [rc + 0.2, -11]], s = b.nv;
+  // 빛의 폭포: 샘에서 흘러 절벽 아래의 못으로 떨어진다
+  for (const [, best, rc] of FALLS_AT.filter(([i]) => i === si)) {
+    const dir = [Math.sin(best), 0, Math.cos(best)], side = [dir[2], 0, -dir[0]], path = [[R + 0.42, 0.0], [mix(R, rc, 0.55), -0.05], [rc - 0.1, -0.24], [rc + 0.25, -0.5], [rc + 0.55, -1.2], [rc + 0.8, -2.6], [rc + 0.95, POND_Y - 0.1]], s = b.nv;
     let len = 0;
     path.forEach(([r, y], j) => {
       if (j) len += Math.hypot(r - path[j - 1][0], y - path[j - 1][1]);
@@ -238,22 +231,6 @@ function land(b, S, si, gaps) {
     b.lathe([[0.36, -0.1], [0.36, 0.1], [0.3, 0.15], [0.2, 0.1], [0, 0.08]], [M.MARBLE, M.GOLD, M.GOLD, M.FALL], 12, 1, [S.x + dir[0] * (R + 0.42), 0.02, S.z + dir[2] * (R + 0.42)]);
   }
 }
-/** 아래로 자란 뾰족한 바위 */
-function fang(b, p, r, len) {
-  const n = 7, lev = [[0, 1], [-0.32, 0.72], [-0.68, 0.34]], pt = lev.map(([y, m]) => Array.from({ length: n }, (_, q) => { const a = (q * TAU) / n, k = r * m * mrnd(0.78, 1.2); return [p[0] + Math.sin(a) * k, p[1] + y * len + mrnd(-0.2, 0.2), p[2] + Math.cos(a) * k]; })), tip = [p[0] + mrnd(-0.2, 0.2), p[1] - len, p[2] + mrnd(-0.2, 0.2)];
-  for (let q = 0; q < n; q++) { const e = (q + 1) % n; for (let j = 0; j < 2; j++) b.facet(pt[j][q], pt[j][e], pt[j + 1][e], MAT.ROCK), b.facet(pt[j][q], pt[j + 1][e], pt[j + 1][q], MAT.ROCK); b.facet(pt[2][q], pt[2][e], tip, MAT.ROCK); }
-}
-/** 달빛 나무: 층층이 처진 잎 */
-function tree(b, p, s) {
-  crystal(b, p, [0, 1, 0], 0.7 * s, 0.07 * s, MAT.ROCK, 5, 0);
-  const n = 7, turn = mrnd(0, TAU);
-  for (let l = 0; l < 3; l++) {
-    const y = p[1] + (0.34 + l * 0.42) * s, r = (0.52 - l * 0.13) * s, top = [p[0], y + 0.66 * s, p[2]], mid = [p[0], y + 0.1 * s, p[2]];
-    const e = Array.from({ length: n }, (_, q) => { const a = turn + l + (q * TAU) / n, k = r * mrnd(0.82, 1.15); return [p[0] + Math.sin(a) * k, y - mrnd(0, 0.09) * s, p[2] + Math.cos(a) * k]; });
-    for (let q = 0; q < n; q++) b.facet(e[q], e[(q + 1) % n], top, MAT.TURF, 0, 1, 0.5, 1), b.facet(e[(q + 1) % n], e[q], mid, MAT.TURF, 0, 1, 0.5, 0.4);
-  }
-}
-
 /** 다리의 절반. z 가 상대 대륙 쪽이고, 똑같은 것을 돌려 놓으면 가운데에서 빈틈없이 이어진다 */
 function buildNeck(len, no) {
   const b = new Builder(), M = MAT, h = len / 2, W = BRIDGE_W, up = [0, 1, 0];
@@ -280,8 +257,9 @@ function buildNeck(len, no) {
     const pt = [line, ...lev.map(([y, m, w]) => line.map((p) => [p[0] * (1 - m - mrnd(-w, w) * p[3]), y + mrnd(-0.12, 0.12) * p[3], p[2]]))];
     for (let j = 0; j < pt.length - 1; j++) for (let q = 0; q < rowsZ; q++) b.facet(pt[j][q], pt[j][q + 1], pt[j + 1][q + 1], M.ROCK), b.facet(pt[j][q], pt[j + 1][q + 1], pt[j + 1][q], M.ROCK);
   }
-  for (let i = 0; i < 3 + h; i++) fang(b, [mrnd(-W, W) * 0.72, -2.3, mrnd(0.4, h * 0.8)], mrnd(0.4, 0.8), mrnd(1.4, 3));
-  for (const s of [-1, 1]) for (let i = 0; i < h; i++) { const t = mrnd(0.15, 0.85), x = s * mix(W + 0.2, edge(s, t), 0.6); if (mrnd() < 0.5) crystal(b, [x, -0.16, t * h], [mrnd(-0.4, 0.4), 1, mrnd(-0.4, 0.4)], mrnd(0.22, 0.5), mrnd(0.05, 0.09), M.CRYSTAL, 5, i); else { const k = mrnd(0.1, 0.22); crystal(b, [x, -0.2, t * h], [mrnd(-0.6, 0.6), 1, mrnd(-0.6, 0.6)], k * 1.5, k, M.ROCK, 6, i); } }
+  // 골짜기에 뿌리를 박은 돌다릿발
+  b.box([0, -3.2, h * 0.42], [W * 0.8, 2.1, 0.62], M.STONE, 0, 0), b.box([0, -1.75, h * 0.42], [W * 0.92, 0.22, 0.8], M.MARBLE, 0, 0.05);
+  for (const s of [-1, 1]) for (let i = 0; i < h * 0.5; i++) { const t = mrnd(0.15, 0.85), x = s * mix(W + 0.2, edge(s, t), 0.6); if (mrnd() < 0.5) crystal(b, [x, -0.16, t * h], [mrnd(-0.4, 0.4), 1, mrnd(-0.4, 0.4)], mrnd(0.22, 0.5), mrnd(0.05, 0.09), M.CRYSTAL, 5, i); else { const k = mrnd(0.1, 0.22); crystal(b, [x, -0.2, t * h], [mrnd(-0.6, 0.6), 1, mrnd(-0.6, 0.6)], k * 1.5, k, M.ROCK, 6, i); } }
   return b;
 }
 /** 본진 타워가 무너질 때 튀는 땅 조각: 깨진 바닥돌 밑에 바위가 붙어 있다 */
@@ -508,28 +486,6 @@ function brokenWall(b, w) {
   }
   b.add(k, [w.x, 0, w.z], 1, yaw);
 }
-/** 떠도는 조각섬: 깨진 바닥돌과 바위 뿌리, 부러진 기둥이나 수정 */
-function islet(b, x, y, z, r, kind) {
-  const M = MAT, n = 11, top = [], mid = [], low = [];
-  for (let i = 0; i < n; i++) {
-    const a = (i * TAU) / n, k = r * mrnd(0.8, 1.12);
-    top.push([x + Math.sin(a) * k, y, z + Math.cos(a) * k]);
-    mid.push([x + Math.sin(a) * k * 0.95, y - 0.5 - mrnd(0, 0.3), z + Math.cos(a) * k * 0.95]);
-    low.push([x + Math.sin(a) * k * 0.5, y - r * mrnd(0.9, 1.3), z + Math.cos(a) * k * 0.5]);
-  }
-  const tip = [x + mrnd(-0.3, 0.3), y - r * 2.1, z];
-  for (let i = 0; i < n; i++) {
-    const j = (i + 1) % n;
-    b.facet(top[i], top[j], [x, y + 0.02, z], M.MARBLE);
-    b.facet(top[j], top[i], mid[i], M.GOLD), b.facet(top[j], mid[i], mid[j], M.STONE);
-    b.facet(mid[j], mid[i], low[i], M.ROCK), b.facet(mid[j], low[i], low[j], M.ROCK), b.facet(low[j], low[i], tip, M.ROCK);
-  }
-  if (kind) {
-    flute(b, x - r * 0.25, z - r * 0.1, y, y + mrnd(1.4, 2.4), 0.42, 0.38, 12, true);
-    b.lathe([[0.6, y], [0.6, y + 0.16], [0.46, y + 0.26]], [M.MARBLE, M.GOLD], 12, 1, [x - r * 0.25, 0, z - r * 0.1]);
-  } else for (let i = 0; i < 4; i++) crystal(b, [x + mrnd(-0.5, 0.5), y - 0.05, z + mrnd(-0.5, 0.5)], [mrnd(-0.5, 0.5), 1, mrnd(-0.4, 0.4)], mrnd(0.7, 1.6), mrnd(0.12, 0.2), M.CRYSTAL, 6, i * 1.7);
-}
-
 /** 맵 안의 기둥: 홈을 판 대리석 몸에 금 고리, 꼭대기에 달빛 수정 */
 function buildColumn() {
   const b = new Builder(), M = MAT;

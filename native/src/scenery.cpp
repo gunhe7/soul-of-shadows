@@ -146,7 +146,7 @@ static Motion::Body statue(int k, double yaw, double s) {
 }
 /** 기둥, 석상, 화로, 수정, 차원문, 달풀 */
 void scenery(const Seen &v, double d) {
-  static const int piece = R::mesh("piece"), lamp = R::mesh("lamp"), reed = R::mesh("reed"), crystal = R::mesh("crystal"), orrery = R::mesh("orrery"), halo = R::mesh("halo"), column = R::mesh("column");
+  static const int piece = R::mesh("piece"), reed = R::mesh("reed"), crystal = R::mesh("crystal"), orrery = R::mesh("orrery"), halo = R::mesh("halo"), column = R::mesh("column");
   static const V3 ORB_TINT[5] = {{1.2, 0.7, 0.3}, {0.4, 0.7, 1.5}, {0.9, 0.4, 1.4}, {0.4, 1.2, 0.8}, {1.3, 0.5, 0.7}};
   static vector<Motion::Body> stones;
   static std::optional<Motion::Body> idols[TEAM];
@@ -155,7 +155,7 @@ void scenery(const Seen &v, double d) {
   for (size_t i = 0; i < A.flames.size(); i++) {
     const Flame &f = A.flames[i];
     const double s = f.s, k = 0.9 + 0.12 * sin(time * 11 + i * 4) + 0.08 * sin(time * 17 + i);
-    const V3 c = f.p < 0 ? violet : f.p != N.me ? V3{1.5, 0.35, 0.16} : V3{0.25, 0.5, 1.6};
+    const V3 c = f.p < -1 ? AMBER : f.p < 0 ? violet : f.p != N.me ? V3{1.5, 0.35, 0.16} : V3{0.25, 0.5, 1.6};
     R::light(f.x * 0.97, f.y + 0.8, f.z * 0.97, c, f.k * k * dim, f.r);
     if (!close(f.x, f.z, 1.2)) continue;
     R::quad(1, FLAME, f.x, f.y + s * 0.75, f.z, 0, s * 0.6, s, c, 1, 0, i * 0.37);
@@ -183,11 +183,9 @@ void scenery(const Seen &v, double d) {
     if (!idols[h.k]) idols[h.k] = statue(h.k, 0, 1.7);
     R::hero(h.k, {.x = h.x, .y = h.y, .z = h.z, .s = 1.7, .c = TEAM_COL[h.p], .seed = 0.2 + h.k * 0.13, .hot = -1}, idols[h.k]->out.data());
   }
-  // 대륙 사이를 떠도는 등불
-  for (size_t i = 0; i < A.floats.size(); i++) if (const LampAt &f = A.floats[i]; close(f.x, f.z, 1.25)) {
-    const double X = f.x + 0.7 * sin(time * 0.11 + i * 2), Y = f.y + 0.4 * sin(time * 0.4 + i * 1.7), Z = f.z + 0.5 * cos(time * 0.13 + i);
-    R::inst(lamp, {.x = X, .y = Y, .z = Z, .s = f.s, .seed = 0.5, .yaw = time * 0.2 + i, .roll = 0.08 * sin(time * 0.7 + i), .kind = 5}), R::quad(1, GLOW, X, Y, Z, 0, 1.1 * f.s, 1.1 * f.s, AMBER, 0.3 * dim);
-  }
+  // 둘레의 숲
+  static const vector<int> trees = [] { vector<int> l; for (const auto &k : A.kit) l.push_back(R::mesh(k.name)); return l; }();
+  for (const Wood &w : A.woods) if (const Art::Kit &k = A.kit[w.k]; R::near(w.x, w.y + k.y * w.s, w.z, k.r * w.s)) R::inst(trees[w.k], {.x = w.x, .y = w.y, .z = w.z, .s = w.s, .c = w.c, .seed = w.seed, .yaw = w.yaw, .kind = 2});
   // 달풀: 내 유닛이 들어가면 옆으로 눕고 비쳐 보인다
   const Unit *own[TEAM * 2];
   int owns = 0;

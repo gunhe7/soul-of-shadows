@@ -1,13 +1,11 @@
 {
-  "version": "2.7.0",
-  "setup": 231164416,
+  "version": "2.8.0",
+  "setup": 236568064,
   "notes": [
-    "이제 게임은 SHADOW.net에서 켭니다. 바탕 화면의 아이콘을 누르면 SHADOW.net이 이 게임의 화면으로 열립니다",
-    "SHADOW.net에는 SHADOW 아이디로 로그인합니다. 아이디가 없으면 그 자리에서 만들고, 이 컴퓨터에서 하던 기록을 이어 갈 수 있습니다",
-    "SHADOW.net이 없으면 홈페이지에서 받아 설치하세요"
+    "게임을 켤 때 나오는 로고가 안개 속의 돌기둥 SHADOW로 바뀌었습니다"
   ],
   "files": [
-    { "name": "Soul of Shadows.exe", "url": "https://github.com/gunhe7/soul-of-shadows/releases/download/v2.7.0/SoulOfShadows.exe", "size": 5147648, "sha256": "b6cb98b2423c649272b045a5228477e0cdebd033a0e04e9a9831472c9a390ec7" },
-    { "name": "game.pak", "url": "https://github.com/gunhe7/soul-of-shadows/releases/download/v2.7.0/game.pak", "size": 224259513, "sha256": "64969308fb3587a7e37d5dae7f1817ce4052020507ec271b6af00d927305b2d5" }
+    { "name": "Soul of Shadows.exe", "url": "https://github.com/gunhe7/soul-of-shadows/releases/download/v2.8.0/SoulOfShadows.exe", "size": 5156864, "sha256": "b88a97f06c0103e8831ecd941a1afdbbabc4c553d9f5ade99704abd487bdaf39" },
+    { "name": "game.pak", "url": "https://github.com/gunhe7/soul-of-shadows/releases/download/v2.8.0/game.pak", "size": 229653775, "sha256": "a6789ff4dd67d8c29d0e6134c74fe3271af82b1479fc37a86454453a60606ca8" }
   ]
 }
